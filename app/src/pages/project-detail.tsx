@@ -544,7 +544,7 @@ export default function ProjectDetailPage() {
             )}
             {pane === "sources" && (
               <>
-                {p.mode !== "ai" && <SourcesCard api={api} p={p} active={active} onQueued={() => refetch()} />}
+                {p.mode !== "ai" && p.mode !== "studio" && <SourcesCard api={api} p={p} active={active} onQueued={() => refetch()} />}
                 {p.ai && (
                   <Panel title={t.ai.card} bodyClassName="space-y-1 text-[13px] leading-5">
                     {p.ai.topic && <div>{p.ai.episode ? `${t.ai.episode(p.ai.episode)} · ${p.ai.topic}` : p.ai.topic}</div>}
@@ -561,6 +561,27 @@ export default function ProjectDetailPage() {
                     </div>
                     {p.ai.needs_review && (
                       <div className="text-amber">{p.ai.provider === "fal" && p.ai.clip_provider === "heygen" ? t.ai.clipReviewNote : t.ai.reviewNote}</div>
+                    )}
+                  </Panel>
+                )}
+                {p.studio && (
+                  <Panel title={t.studioVideo.card} bodyClassName="space-y-1 text-[13px] leading-5">
+                    {p.studio.topic && <div>{p.studio.topic}</div>}
+                    <div className="text-muted-foreground">
+                      {p.studio.style_title ? `${p.studio.style_title}${p.studio.collection ? ` · ${p.studio.collection}` : ""}` : t.studioVideo.auto}
+                      {!!p.studio.events && ` · ${t.studioVideo.effects(p.studio.events)}`}
+                    </div>
+                    {p.studio.issues.length > 0 ? (
+                      <div className="text-amber">
+                        {t.studioVideo.issues(p.studio.issues.length)}
+                        <ul className="mt-1 list-disc pl-5 text-xs leading-[18px]">
+                          {p.studio.issues.slice(0, 5).map((x) => (
+                            <li key={x}>{x}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      p.status === "done" && <div className="text-muted-foreground">{t.studioVideo.clean}</div>
                     )}
                   </Panel>
                 )}
@@ -771,7 +792,7 @@ export default function ProjectDetailPage() {
 
 /** The line a project runs through, as chips: the steps done ticked, the one it is on lit, the gate it waits at named. */
 function StepChips({ p, status, step }: { p: ProjectDetail; status: string; step: string | null }) {
-  const steps = p.mode === "ai" ? ["script", "voice", "render"] : ["search", "download", "transcribe", "script", "voice", "render"];
+  const steps = p.mode === "ai" || p.mode === "studio" ? ["script", "voice", "render"] : ["search", "download", "transcribe", "script", "voice", "render"];
   const gate = p.status === "review" ? p.meta.review : null;
   // Where the line is: the step running or failed, the step after the gate it waits at, or past the end.
   const at =

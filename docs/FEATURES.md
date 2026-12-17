@@ -40,6 +40,10 @@ sent to Postiz on its own.
     sounds stay under the French voice.
   - Old burned-in subtitles are blurred: only the subtitle band, found automatically or drawn by you, never a logo.
   - **Play both** compares the original part with the dub; each French line is editable.
+- **Studio video**: no source footage and no pictures. Pick one of 132 styles drawn in code (Canvas / WebGL / 3D) or let
+  Claude choose; Claude writes the French narration, the voice times it, Claude adapts the style's page to it and
+  headless Chrome plays it frame by frame with a music bed and sound effects (-14 LUFS). Layout is checked and repaired
+  before the render. Needs Node.js and Chrome on the engine's machine. Details and licences: `docs/STUDIO.md`.
 - **AI video**: no source footage. Claude writes scenes (spoken line, English picture prompt, camera move), an image
   model draws one 9:16 picture per scene, and the usual voice and render steps add Ken Burns moves and captions.
   - Pictures come from Settings → AI pictures: **fal** (default, Seedream 5 Pro, about $0.07 per picture),

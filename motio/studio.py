@@ -124,6 +124,16 @@ def browser() -> Path:
     return exe
 
 
+def ready() -> tuple[bool, str]:
+    """Whether Node.js and a browser are on this machine; the second value says what is missing."""
+    try:
+        node()
+        browser()
+    except StudioError as e:
+        return False, str(e)
+    return True, ""
+
+
 def work() -> Path:
     """A writable copy of the copied project (`data/studio/work-<rev>/`): the scripts find `node_modules` next to
     them, and the pages Claude writes go in `scenes/`. Rebuilt when REV changes."""
@@ -456,11 +466,12 @@ def build_scene(pid: int, style_id: str, title: str, topic: str, wins: list[dict
 
 # ───────────────────────────── drawing and sound ─────────────────────────────
 
-def draw(rel: str | Path, out: Path, aspect: str, progress=None) -> dict:
+def draw(rel: str | Path, out: Path, aspect: str, progress=None, duration: float | None = None) -> dict:
     """Play a page of the work folder into a silent MP4 (and a poster): {duration, events}."""
     poster = out.with_suffix(".jpg")
+    more = ["--duration", str(duration)] if duration else []  # a short trial of a page
     return _node("render.mjs", [str(rel), "--aspect", aspect, "--fps", str(FPS), "--out", str(out), "--poster",
-                                str(poster)], NODE_TIMEOUT, progress)
+                                str(poster), *more], NODE_TIMEOUT, progress)
 
 
 def _srt(wins: list[dict]) -> str:
@@ -518,7 +529,7 @@ def make(pid: int, plan: dict, nar: dict, out: Path, step, *, style_id: str, top
 
 # ───────────────────────────── the project ─────────────────────────────
 
-def create(topic_text: str, duration: int = 80, style_id: str = "", repo: str = "") -> int:
+def create(topic_text: str, duration: int = 80, style_id: str = "") -> int:
     """Create a Studio project (not started). ValueError (translated) when something is missing or wrong. `style_id`
     empty = Claude picks one when the script is written."""
     text = re.sub(r"\s+", " ", str(topic_text or "")).strip()[:300]

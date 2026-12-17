@@ -840,4 +840,30 @@ VI = {
         "đậm ở phần dưới, từ khoá màu vàng (viết chúng giữa dấu *sao*), giống nhau ở mọi tập.",
     "Quiet captions, a flat dark frame instead of the blurred picture, a slow sideways drift.":
         "Phụ đề kín đáo, nền tối phẳng thay cho hình mờ, trôi chậm sang bên.",
+    # Studio (videos drawn in code)
+    "Claude is choosing a Studio style for the topic": "Claude đang chọn kiểu Studio cho chủ đề",
+    "Studio style: {style}": "Kiểu Studio: {style}",
+    "Claude is writing the French narration for the style “{style}”":
+        "Claude đang viết lời dẫn tiếng Pháp cho kiểu “{style}”",
+    "Voice is {length} s: the last scene holds until {min} s":
+        "Giọng đọc dài {length} s: cảnh cuối giữ lại đến {min} s",
+    "Unknown Studio style: {style}": "Kiểu Studio không có: {style}",
+    "Scenes": "Cảnh",
+    "Node.js is not installed: the Studio needs it (nodejs.org), then try again":
+        "Chưa cài Node.js: Studio cần nó (nodejs.org), cài rồi thử lại",
+    "Google Chrome, Chromium or Microsoft Edge is not installed: the Studio needs a browser":
+        "Chưa cài Google Chrome, Chromium hay Microsoft Edge: Studio cần một trình duyệt",
+    "The scene could not be drawn: {error}": "Không vẽ được cảnh: {error}",
+    "The layout check could not run: {error}": "Không chạy được bước kiểm tra bố cục: {error}",
+    "Claude is adapting the style “{style}” to the narration": "Claude đang chỉnh kiểu “{style}” theo lời dẫn",
+    "Fixing {n} layout problems (round {round})": "Đang sửa {n} lỗi bố cục (lượt {round})",
+    "Drawing the {aspect} video": "Đang vẽ video {aspect}",
+    "Enter a topic for the Studio video": "Nhập chủ đề cho video Studio",
+    "Duration must be 70, 80 or 90 seconds": "Độ dài phải là 70, 80 hoặc 90 giây",
+    "This style is too large to adapt yet: pick another": "Kiểu này còn quá nặng để chỉnh: chọn kiểu khác",
+    "Studio video: {topic} · {duration} s": "Video Studio: {topic} · {duration} s",
+    "Checking the layout (round {n})": "Đang kiểm tra bố cục (lượt {n})",
+    "The scene page reported an error: {error}": "Trang cảnh báo lỗi: {error}",
+    "The scene took too long to draw and was stopped": "Vẽ cảnh quá lâu nên đã dừng",
+    "Claude's scene page was refused: {problems}": "Trang cảnh Claude viết bị từ chối: {problems}",
 }

@@ -55,6 +55,7 @@ from . import (
     search,
     settings,
     shots,
+    studio,
     toolbox,
     topic,
     trending,
@@ -98,6 +99,14 @@ class AiIn(BaseModel):
     cast: str = ""  # nhân vật riêng của video này, mỗi dòng "Tên: ngoại hình" (tiếng Anh, hư cấu), thêm vào cast kênh
     same_face: bool = True  # làm ảnh cảnh từ ảnh chân dung tham chiếu của từng nhân vật (cùng mặt)
     template: str | None = None  # mẫu video (video_templates.py): None = mẫu mặc định của kênh, "none" = không dùng mẫu
+
+
+class StudioIn(BaseModel):
+    topic: str  # chủ đề của video Studio (mọi ngôn ngữ)
+    duration: int = 80  # 70 | 80 | 90 giây
+    style: str = ""  # id kiểu (studio.catalog); trống = Claude chọn
+    channel: int | None = None  # như ProduceIn
+    template: str | None = None  # như AiIn
 
 
 class DubIn(BaseModel):
@@ -336,6 +345,7 @@ def _project_out(p: dict, full: bool = False) -> dict:
         out["dub"] = dub.view(p)
         out["clip"] = clipper.view(p)
         out["ai"] = creator.view(p)
+        out["studio"] = studio.view(p)
         out["source_sound"] = pipeline.source_sound(p)
         out["masks"] = masks.view(p)
         out["effects"] = effects.view(p)
@@ -770,6 +780,37 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
                 aiclips.check_ready()  # the channel's clips need the key too: say so before the project exists
             pid = creator.create(body.topic, body.duration, body.clips, body.review_shots, body.cast, body.same_face)
         except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        channels.attach(pid, ch, template=body.template)
+        jobs.submit(_run_job, pipeline.produce, pid)
+        return {"project_id": pid}
+
+    @app.get("/api/studio/styles", dependencies=[Depends(auth)])
+    def studio_styles():
+        """The 132 Studio styles (id, collection, palette, best for, preview) and whether Node + a browser are ready."""
+        ready, why = studio.ready()
+        styles = [{**x, "preview": studio.preview(x["id"]) is not None} for x in studio.catalog()]
+        return {"collections": studio.collections(), "styles": styles, "ready": ready, "why": why}
+
+    @app.get("/api/studio/styles/{style_id}/preview", dependencies=[Depends(auth_or_query)])
+    def studio_preview(style_id: str):
+        f = studio.preview(style_id)
+        if not f:
+            raise HTTPException(404, tr("File not found"))
+        return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+    @app.post("/api/studio", status_code=202, dependencies=[Depends(auth)])
+    def create_studio(body: StudioIn):
+        """Video drawn in code (Canvas / WebGL page in one of the Studio styles): Claude writes the narration, the
+        voice times it, Claude adapts the style's page to it, headless Chrome plays it frame by frame."""
+        ch = _channel_for(body.channel)
+        _preflight()
+        ready, why = studio.ready()
+        if not ready:
+            raise HTTPException(409, why)
+        try:
+            pid = studio.create(body.topic, body.duration, body.style)
+        except (ValueError, KeyError) as e:
             raise HTTPException(400, str(e)) from e
         channels.attach(pid, ch, template=body.template)
         jobs.submit(_run_job, pipeline.produce, pid)

@@ -37,6 +37,7 @@ Every video lasts 62–90 s. A few modes have another length (noted below).
 | Explainer | Projects → New video, or *Make video* on a Trending / Followed video | A French explainer from a topic and/or video links (70 / 80 / 90 s) |
 | French dub | New video → *French dub* | One video dubbed in French; pictures, music and sounds kept. *Whole video* keeps the full length |
 | AI video | New video → *AI video* | Scenes drawn by an image model (no source footage); any length 30 s–30 min |
+| Studio | New video → *Studio* | A video drawn in code in one of 132 styles (Canvas / WebGL), with narration, music bed and sound effects; needs Node.js and Chrome |
 | Clip | New video → *Clip*, or Clip Studio | The best moments of a long video as vertical clips with the original sound (15–90 s) |
 | News | News topics (off by default, `NEWS_TOPICS`) | A French video from a NewsNow hot topic |
 

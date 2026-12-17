@@ -53,6 +53,12 @@ as authoritative for scope and milestones.
     own characters (`meta.ai.cast`, `series.for_project`); same faces (`meta.ai.same_face`, on by default, `plan["same_face"]`):
     one reference portrait per character in `out/cast/` and every scene that names them is made from it (`creator.faces`,
     redo a portrait or edit a look on the picture review)
+  - `studio.py` + `studio_audio.py` + `assets/studio/` Studio mode (`mode = "studio"`, owner 2026-12-17: copy of doorlessai/explainer-video,
+    MIT, credits and licences in `docs/STUDIO.md`): 132 code-drawn styles (Canvas / WebGL pages that are a pure function of
+    time) played frame by frame by the copied Node scripts (`render.mjs`, `readcheck.mjs`) in headless Chrome; Claude writes the
+    French narration, the voice times it, Claude rewrites the style's page to the narration (`adapt`, `validate` refuses unsafe
+    pages, layout check + up to 3 repairs), `studio_audio.master` mixes voice, bed and sound effects at -14 LUFS. 70 / 80 / 90 s
+    only. Needs Node.js and a browser (`studio.ready`); neither is bundled. The upstream promotional text was not copied.
   - `qa.py` quality check after every render (ffprobe + FFmpeg blackdetect / silencedetect / ebur128, saved as `meta.qa`) and
     warnings for a source, title or script used in the last 30 days; a `fail` holds the video at the gate when the channel
     has Postiz (`pipeline._why_held`), a warning is only shown
