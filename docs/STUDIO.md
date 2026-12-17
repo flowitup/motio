@@ -26,6 +26,25 @@ Lengths are the 70 / 80 / 90 s presets (62-90 s rule). The post keeps "Voix off 
 of real people. Five styles are very large pages Claude cannot rewrite in one answer (`vox-halftone`,
 `finance-diorama-3d`, `polity-year-morph`, `eastory-frontline-map`, `geopolitics-chokepoint`): they ship but cannot be picked.
 
+## Guided styles (279 more, owner 2026-12-17)
+
+Owner: "lấy hết từ lemo, lumreels, stickman, motion-skills". Styles with no demo page, only a written description:
+`studio.catalog()` lists them after the 132 ready pages (`guided: true`, `source`). `studio.adapt` gives Claude the
+description plus one reference page (`skeleton`: a small 2D page, or the smallest non-heavy Three.js demo) for the
+runtime API, and Claude writes a new page from scratch (`GUIDED_PROMPT`); validate, layout check and repair are the same.
+
+| Source | Styles | Licence | What was taken |
+|---|---|---|---|
+| lumreels | 163 | MIT | each style's own guidance file (`guided/lumreels/<id>.md`) and thumbnail (converted to a poster) |
+| lemo-opuscar | 98 | code MIT, **every `.md` CC BY-NC 4.0** | style and group names only, with descriptions written by us (ideas) |
+| stickman-video-director | 18 | MIT | style names and our own one-line descriptions; no assets, scripts or model-engine pipelines |
+| motion-skills (iart-ai) | 7 playbooks | MIT | `explainer-video`, `repo-launch-video`, `chart-animation`, `animated-infographic`, `javascript-animation`, `motion-art-direction`, `animation-principles` as notes in Claude's prompt (`knowledge/motion-skills/`) |
+
+Lemo's STYLE.md / DEMO.md text is CC BY-NC: its extra permission covers only the owner and the people making a film, not
+bundling in an app or installers, so none of it is copied (a commercial licence from the author would allow it).
+"Mascot Screencast" is skipped (Anthropic's Clawd). video-shotcraft and video-talkcraft are PolyForm Noncommercial and
+two other repos are AGPL: ideas only, nothing copied. Lemo and stickman tiles have no poster (palette strip).
+
 ## What needs what
 
 - Node.js and Google Chrome / Chromium / Edge on the machine that runs the engine (`studio.ready()`); the engine does
@@ -45,7 +64,8 @@ of real people. Five styles are very large pages Claude cannot rewrite in one an
 
 ## Credits and licences
 
-explainer-video: MIT, Copyright (c) 2026 Crazy Mei (`motio/assets/studio/LICENSE-explainer-video`). three.js: MIT
+lumreels, motion-skills and stickman-video-director: MIT (`LICENSE-lumreels`, `LICENSE-motion-skills`,
+`LICENSE-stickman-video-director`). explainer-video: MIT, Copyright (c) 2026 Crazy Mei (`motio/assets/studio/LICENSE-explainer-video`). three.js: MIT
 (`LICENSE-three`). playwright-core: Apache-2.0 (`LICENSE-playwright-core`). The upstream skill's promotional text and
 tracking links were not copied. Not copied: the paid-voice adapter and edge-tts helper (Motio has ElevenLabs and
 Gemini), the MCP server, the gallery / trailer / marketing tooling. Not done yet: the "GitHub repo to launch video" payload.

@@ -69,8 +69,20 @@ def _size(folder: Path) -> int:
 
 
 @lru_cache(maxsize=1)
+def _guided() -> tuple[dict, ...]:
+    """Styles that have no demo page, only a written description for Claude to draw from (`assets/studio/guided/`):
+    LumReels' guidance files (MIT), looks named after Lemo-Opuscar's groups and stickman styles (descriptions ours)."""
+    try:
+        data = json.loads((ASSETS / "guided" / "catalog.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    return tuple({**d, "heavy": False, "guided": True} for d in data if isinstance(d, dict) and d.get("id"))
+
+
+@lru_cache(maxsize=1)
 def catalog() -> list[dict]:
-    """The 132 styles: id, collection, title, tagline, palette, background bed, best-for lines. In catalogue order."""
+    """Every style: id, source, collection, title, tagline, palette, background bed, best-for lines. In catalogue order:
+    the 132 styles with a demo page first, then the guided ones (`guided: True`)."""
     rows = []
     for f in sorted((ASSETS / "styles").glob("*/style.json")):
         try:
@@ -82,8 +94,9 @@ def catalog() -> list[dict]:
                      "tagline": d.get("taglineEn") or "", "palette": [c for c in d.get("palette") or [] if
                                                                        isinstance(c, str)][:6],
                      "bgm": d.get("bgm") or "editorial_pulse", "best_for": d.get("bestForEn") or [],
-                     "order": int(d.get("order") or 0), "heavy": _size(f.parent) > HEAVY})
-    return sorted(rows, key=lambda r: (r["order"], r["id"]))
+                     "order": int(d.get("order") or 0), "heavy": _size(f.parent) > HEAVY,
+                     "source": "explainer-video", "guided": False})
+    return sorted(rows, key=lambda r: (r["order"], r["id"])) + [dict(g) for g in _guided()]
 
 
 def style(style_id: str) -> dict:
@@ -200,15 +213,32 @@ def _node(script: str, args: list[str], timeout: float, on_progress=None) -> dic
 
 # ───────────────────────────── Claude's part ─────────────────────────────
 
-@lru_cache(maxsize=1)
-def knowledge() -> str:
-    """The skill's playbooks, as one block for Claude's instructions."""
+@lru_cache(maxsize=8)
+def knowledge(extra: tuple[str, ...] = ()) -> str:
+    """The skill's playbooks, as one block for Claude's instructions. `extra`: motion-skills playbooks (MIT, iart.ai)
+    by name, each cut to 9,000 characters."""
     parts = []
     for name in ("workflow", "retention-hooks", "director-playbook", "dual-aspect-qa"):
         f = ASSETS / "knowledge" / f"{name}.md"
         if f.is_file():
             parts.append(f.read_text(encoding="utf-8").strip())
+    for name in extra:
+        f = ASSETS / "knowledge" / "motion-skills" / name / "SKILL.md"
+        if f.is_file():
+            parts.append(re.sub(r"\A---.*?---\s*", "", f.read_text(encoding="utf-8"), flags=re.S)[:9000].strip())
     return "\n\n---\n\n".join(parts)
+
+
+_DATA_WORDS = re.compile(r"chart|graph|data|stat|figure|number|ticker|finance|map|timeline", re.I)
+
+
+def playbooks(s: dict, guide: str = "") -> tuple[str, ...]:
+    """Which motion-skills playbooks go with a guided style: direction and easing always, chart / infographic ones when
+    the style is about data."""
+    names = ["motion-art-direction", "animation-principles"]
+    if _DATA_WORDS.search(f"{s.get('title', '')} {s.get('tagline', '')} {' '.join(s.get('best_for') or [])}"):
+        names += ["chart-animation", "animated-infographic"]
+    return tuple(names)
 
 
 SCRIPT_SYSTEM = """Tu es créateur de vidéos explicatives pour une chaîne francophone (TikTok, Reels, Shorts), sur tous
@@ -289,6 +319,34 @@ Narration lines (the voice speaks them in this order; windows in seconds):
 
 Return the complete adapted page."""
 
+GUIDED_PROMPT = """STYLE: {id} · {title} — {tagline}
+
+This style has no ready page. Below is its written description, then ONE reference page that shows how this runtime
+works (imports, ExplainerStage, scenes, captions, events, the quality bar). WRITE A NEW PAGE from scratch that has the
+look, layout, colours, motion and rhythm of the description, using the reference page only for the runtime's API and
+structure. The description may be written for another engine (slots, files, fonts, timings of its own): take its
+look and motion, ignore its engine instructions, and use only the fonts and libraries the reference page uses.
+
+STYLE DESCRIPTION:
+<style>
+{guide}
+</style>
+
+REFERENCE PAGE (API and structure only, not the look):
+<demo>
+{demo}
+</demo>
+
+THE VIDEO TO MAKE
+Title (French): {video_title}
+Topic: {topic}
+Aspect: 9:16 portrait (1080×1920), 30 fps.
+DURATION = {total:.2f} seconds.
+Narration lines (the voice speaks them in this order; windows in seconds):
+{lines}
+
+Return the complete new page."""
+
 REPAIR_PROMPT = """The page below was checked and has problems. Fix ONLY what the problems need (move or shorten text,
 change coordinates, split a crowded beat, repair the error) and return the COMPLETE corrected page, nothing else.
 
@@ -333,8 +391,42 @@ def windows(plan: dict, nar: dict, total: float) -> list[dict]:
     return out
 
 
+def skeleton(technique: list[str]) -> str:
+    """The demo page a guided style is written from: a small 2D page, or the smallest Three.js one for a 3D look."""
+    want3d = any(t in ("three", "webgl-shader") for t in technique or [])
+    best, size = "infographics-flat-motion", None
+    if want3d:
+        for c in catalog():
+            f = ASSETS / "styles" / c["id"] / "demo" / "index.html"
+            if c.get("guided") or c["heavy"] or not f.is_file():
+                continue
+            txt = f.read_text(encoding="utf-8")
+            if "from 'three'" in txt or 'from "three"' in txt:
+                if size is None or len(txt) < size:
+                    best, size = c["id"], len(txt)
+    return (ASSETS / "styles" / best / "demo" / "index.html").read_text(encoding="utf-8")
+
+
+def guide_text(s: dict) -> str:
+    """The written description of a guided style: LumReels' guidance file, or ours (group, palette, one line)."""
+    if s.get("guide"):
+        return (ASSETS / "guided" / s["guide"]).read_text(encoding="utf-8")[:14000]
+    pal = ", ".join(s.get("palette") or [])
+    return (f"Look: {s['title']} ({'; '.join(s.get('best_for') or [])}).\n{s['tagline']}\n"
+            f"Suggested palette: {pal}.\nNo reference page exists: design the look yourself from this name and "
+            "description, with what Canvas 2D or Three.js can draw. Keep one clear idea per beat.")
+
+
 def adapt(style_id: str, title: str, topic: str, wins: list[dict], total: float) -> str:
     s = style(style_id)
+    if s.get("guided"):
+        lines = "\n".join(f"{i + 1}. [{w['start']:.2f}–{w['end']:.2f}] {w['text']}" for i, w in enumerate(wins))
+        system = ADAPT_SYSTEM.replace("{knowledge}", knowledge(playbooks(s)))
+        out = llm.complete(GUIDED_PROMPT.format(id=s["id"], title=s["title"], tagline=s["tagline"],
+                                                guide=guide_text(s), demo=skeleton(s.get("technique") or []),
+                                                video_title=title, topic=topic, total=total, lines=lines),
+                           system, max_tokens=SCENE_TOKENS, effort="low")
+        return _clean_page(out)
     base = ASSETS / "styles" / s["id"]
     demo = (base / "demo" / "index.html").read_text(encoding="utf-8")
     style_md = (base / "STYLE.md").read_text(encoding="utf-8")[:6000] if (base / "STYLE.md").is_file() else ""

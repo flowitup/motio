@@ -59,6 +59,8 @@ as authoritative for scope and milestones.
     French narration, the voice times it, Claude rewrites the style's page to the narration (`adapt`, `validate` refuses unsafe
     pages, layout check + up to 3 repairs), `studio_audio.master` mixes voice, bed and sound effects at -14 LUFS. 70 / 80 / 90 s
     only. Needs Node.js and a browser (`studio.ready`); neither is bundled. The upstream promotional text was not copied.
+    Guided styles (279: lumreels, lemo names, stickman names, `assets/studio/guided/`): no demo page, Claude writes the page
+    from a description (`studio.adapt`, `GUIDED_PROMPT`); lemo's CC BY-NC text is never copied; motion-skills playbooks in `knowledge/`.
   - `qa.py` quality check after every render (ffprobe + FFmpeg blackdetect / silencedetect / ebur128, saved as `meta.qa`) and
     warnings for a source, title or script used in the last 30 days; a `fail` holds the video at the gate when the channel
     has Postiz (`pipeline._why_held`), a warning is only shown

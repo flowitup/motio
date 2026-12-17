@@ -10,22 +10,44 @@ import { t } from "@/i18n";
  *  `value` is a style id, or "" for "let Claude choose". Styles too large to adapt are shown but cannot be picked. */
 export function StudioStyles({ api, value, onChange }: { api: Api; value: string; onChange: (id: string) => void }) {
   const { data, isLoading } = useQuery({ queryKey: ["studio-styles"], queryFn: () => api.studioStyles(), staleTime: 600_000 });
+  const [source, setSource] = useState("all");
   const [collection, setCollection] = useState("all");
   const [search, setSearch] = useState("");
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (data?.styles ?? []).filter(
       (s) =>
+        (source === "all" || s.source === source) &&
         (collection === "all" || s.collection === collection) &&
         (!q || `${s.title} ${s.tagline} ${s.best_for.join(" ")} ${s.id}`.toLowerCase().includes(q)),
     );
-  }, [data, collection, search]);
+  }, [data, source, collection, search]);
+  const inSource = (data?.collections ?? []).filter((c) => source === "all" || data?.styles.some((s) => s.collection === c.id && s.source === source));
   if (isLoading || !data) return <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.studioVideo.loading} />;
   const chosen = data.styles.find((s) => s.id === value);
   return (
     <div className="grid gap-3">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.studioVideo.sources}>
+        {["all", "explainer-video", "lumreels", "lemo", "stickman"].map((id) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={source === id}
+            onClick={() => {
+              setSource(id);
+              setCollection("all");
+            }}
+            className={cn(
+              "rounded-md border px-2.5 py-1 text-xs leading-4 font-medium transition-colors",
+              source === id ? "border-foreground bg-foreground text-ground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.studioVideo.sourceNames[id]} · {id === "all" ? data.styles.length : data.styles.filter((s) => s.source === id).length}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.studioVideo.collections}>
-        {[{ id: "all", title: t.studioVideo.all, count: data.styles.length }, ...data.collections].map((c) => (
+        {[{ id: "all", title: t.studioVideo.all, count: shownCount(data.styles, source) }, ...inSource].map((c) => (
           <button
             key={c.id}
             type="button"
@@ -36,7 +58,7 @@ export function StudioStyles({ api, value, onChange }: { api: Api; value: string
               collection === c.id ? "border-foreground bg-tint/12 text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {c.title} · {c.count}
+            {c.title} · {c.id === "all" ? c.count : data.styles.filter((x) => x.collection === c.id).length}
           </button>
         ))}
       </div>
@@ -59,13 +81,17 @@ export function StudioStyles({ api, value, onChange }: { api: Api; value: string
           <StyleTile key={s.id} selected={value === s.id} disabled={s.heavy} onClick={() => onChange(s.id)}>
             <Preview api={api} style={s} />
             <div className="mt-2 text-[13px] leading-5 font-semibold">{s.title}</div>
-            <div className="line-clamp-2 text-xs leading-[18px] text-muted-foreground">{s.heavy ? t.studioVideo.heavy : s.best_for[0] ?? s.tagline}</div>
+            <div className="line-clamp-2 text-xs leading-[18px] text-muted-foreground">{s.heavy ? t.studioVideo.heavy : s.guided ? t.studioVideo.described : s.best_for[0] ?? s.tagline}</div>
           </StyleTile>
         ))}
       </div>
       {chosen && <p className="max-w-[672px] text-xs leading-[18px] text-muted-foreground">{chosen.tagline}</p>}
     </div>
   );
+}
+
+function shownCount(styles: StudioStyle[], source: string) {
+  return source === "all" ? styles.length : styles.filter((s) => s.source === source).length;
 }
 
 function StyleTile({ selected, disabled, onClick, children }: { selected: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {

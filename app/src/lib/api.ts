@@ -331,6 +331,8 @@ export type StudioStyle = {
   best_for: string[];
   heavy: boolean; // trang quá lớn để Claude viết lại: chưa chọn được
   preview: boolean; // có ảnh xem trước
+  source: "explainer-video" | "lumreels" | "lemo" | "stickman"; // nguồn của kiểu
+  guided: boolean; // không có trang mẫu: Claude vẽ từ mô tả bằng chữ
 };
 export type StudioStyles = { collections: { id: string; title: string; count: number }[]; styles: StudioStyle[]; ready: boolean; why: string };
 export type StudioView = {

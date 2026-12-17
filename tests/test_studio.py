@@ -23,12 +23,51 @@ def _narration(n: int = 8, words: int = 20) -> dict:
 
 # ---------- the copied styles ----------
 def test_catalog_holds_the_132_styles_in_8_collections():
-    rows = studio.catalog()
+    rows = [r for r in studio.catalog() if not r["guided"]]
     assert len(rows) == 132 and len({r["id"] for r in rows}) == 132
-    assert len(studio.collections()) == 8
+    assert len({r["collection"] for r in rows}) == 8
     assert all((studio.ASSETS / "styles" / r["id"] / "demo" / "index.html").is_file() for r in rows)
     heavy = {r["id"] for r in rows if r["heavy"]}
     assert 3 <= len(heavy) <= 8 and "vox-halftone" in heavy
+
+
+def test_guided_styles_come_from_four_sources_with_their_licences():
+    rows = studio.catalog()
+    by = {k: [r for r in rows if r["source"] == k] for k in ("explainer-video", "lumreels", "lemo", "stickman")}
+    assert [len(by[k]) for k in by] == [132, 163, 98, 18]
+    assert len({r["id"] for r in rows}) == len(rows)
+    assert all(r["guided"] for k in ("lumreels", "lemo", "stickman") for r in by[k])
+    for r in by["lumreels"]:
+        assert (studio.ASSETS / "guided" / r["guide"]).read_text("utf-8").strip()
+    # Anthropic's character is not copied
+    assert not any("clawd" in (r["title"] + r.get("description", "")).lower() for r in rows)
+    assert "lemo-mascot-screencast" not in {r["id"] for r in rows}
+    for lic in ("LICENSE-lumreels", "LICENSE-motion-skills", "LICENSE-stickman-video-director"):
+        assert "MIT License" in (studio.ASSETS / lic).read_text("utf-8")
+    assert studio.style("lumreels-001")["technique"]
+    assert studio.preview("lumreels-001")
+
+
+def test_lemo_style_text_is_not_copied():
+    """Lemo-Opuscar's STYLE.md files are CC BY-NC: only the group and style names, with descriptions of our own."""
+    for r in studio.catalog():
+        if r["source"] == "lemo":
+            assert r["guide"] is None and len(r["tagline"]) < 100
+    assert not list((studio.ASSETS / "guided").glob("lemo*"))
+
+
+def test_a_guided_style_is_written_from_its_description(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(llm, "complete", lambda prompt, system, **kw: seen.update(p=prompt, s=system) or
+                        "Voici :\n<!DOCTYPE html><html>x</html>")
+    wins = [{"text": "Bonjour", "start": 0.25, "end": 2.0}]
+    page = studio.adapt("lumreels-001", "Titre", "Trous noirs", wins, 8.0)
+    assert page == "<!DOCTYPE html><html>x</html>"
+    assert "STYLE DESCRIPTION" in seen["p"] and "black hole" in seen["p"].lower() and "ExplainerStage" in seen["p"]
+    assert "Trous noirs" in seen["p"] and "[0.25–2.00] Bonjour" in seen["p"]
+    assert "motion" in seen["s"].lower()  # the motion-skills playbooks ride along
+    studio.adapt("lemo-ukiyo-e", "Titre", "Vagues", wins, 8.0)
+    assert "design the look yourself" in seen["p"]
 
 
 def test_unknown_and_heavy_styles_are_refused():
@@ -48,7 +87,7 @@ def test_no_promotion_or_tracking_links_were_copied():
 
 
 def test_every_demo_page_passes_the_safety_check_except_a_few():
-    flagged = [r["id"] for r in studio.catalog() if not r["heavy"]
+    flagged = [r["id"] for r in studio.catalog() if not r["heavy"] and not r["guided"]
                and studio.validate((studio.ASSETS / "styles" / r["id"] / "demo" / "index.html").read_text("utf-8"))]
     assert len(flagged) <= 8, flagged  # a handful use external fonts or are very long: Claude rewrites the page anyway
 
@@ -193,7 +232,8 @@ def client(fake, monkeypatch):
 def test_api_lists_the_styles_and_starts_a_video(client, fake):
     assert client.get("/api/studio/styles").status_code == 401
     r = client.get("/api/studio/styles", headers=H).json()
-    assert len(r["styles"]) == 132 and len(r["collections"]) == 8 and r["ready"] is True
+    assert len(r["styles"]) == 411 and len(r["collections"]) == 28 and r["ready"] is True
+    assert {x["source"] for x in r["styles"]} == {"explainer-video", "lumreels", "lemo", "stickman"}
     assert client.post("/api/studio", headers=H, json={"topic": "", "duration": 80}).status_code == 400
     assert client.post("/api/studio", headers=H, json={"topic": "Pandas", "style": "x"}).status_code == 400
     r = client.post("/api/studio", headers=H, json={"topic": "Les pandas", "style": "infographics-flat-motion"})
