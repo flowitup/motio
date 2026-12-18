@@ -261,6 +261,7 @@ def test_every_sound_effect_and_bed_is_made():
     assert bed.shape[0] >= int(3.0 * studio_audio.SR) - 2
 
 
+@pytest.mark.skipif(not config.find("ffmpeg"), reason="needs FFmpeg")
 def test_master_mixes_voice_bed_and_effects_to_the_target_length(tmp_path):
     sr = studio_audio.SR
     t = np.arange(int(2 * sr)) / sr
