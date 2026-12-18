@@ -1,0 +1,7138 @@
+[
+{
+"id": "lumreels-001",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Hypothetical black hole",
+"tagline": "Cosmic shader for a \"what if\" question. A single number ticks up on a gauge card.",
+"palette": [
+"#05060A",
+"#1A1C2E",
+"#FFFFFF",
+"#000000",
+"#FFF4DC"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"space science / \"what if\""
+],
+"order": 1000,
+"technique": [
+"webgl-shader",
+"svg",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/001.md"
+},
+{
+"id": "lumreels-002",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Sunbeams under the ocean",
+"tagline": "Turquoise water, sunbeams cutting down, a huge creature swimming slowly and sending out thin sonar rings.",
+"palette": [
+"#7FE3E8",
+"#2E8FA6",
+"#1A5C78",
+"#06121E",
+"#C8FAFF"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"nature storytelling / ocean"
+],
+"order": 1001,
+"technique": [
+"webgl-shader",
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/002.md"
+},
+{
+"id": "lumreels-003",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Bold-outline flat animation, time slipping by",
+"tagline": "Bold-outline vector cartoon: one room, a clock jumping ahead, light drifting from night to morning.",
+"palette": [
+"#2A2140",
+"#2B2B5E",
+"#3A3570",
+"#3FD0B0",
+"#C9506E"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"situational comedy / everyday meme"
+],
+"order": 1002,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/003.md"
+},
+{
+"id": "lumreels-004",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Mystery file, stormy night",
+"tagline": "Slanting rain on a stormy night, a shadowy shape in the waves, typewriter text, circled clues, red stamps.",
+"palette": [
+"#1B2128",
+"#3A434C",
+"#121820",
+"#07090C",
+"#0A0C0F"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"mystery / unsolved case"
+],
+"order": 1003,
+"technique": [
+"webgl-shader",
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/004.md"
+},
+{
+"id": "lumreels-005",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Cosmic scale zoom",
+"tagline": "The camera keeps pulling back, from a hilltop all the way out to the galaxy.",
+"palette": [
+"#1C1B45",
+"#121233",
+"#7ED957",
+"#3E9B4F",
+"#B9B3E6"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"popular science / cosmic scale"
+],
+"order": 1004,
+"technique": [
+"canvas2d",
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/005.md"
+},
+{
+"id": "lumreels-006",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Parchment map, chibi showdown",
+"tagline": "Old parchment map, a red wax seal pressed down, two toy chibi figures and marching routes.",
+"palette": [
+"#D9B98A",
+"#7A5A35",
+"#B58B57",
+"#5E8C99",
+"#4A3520"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"history / ancient warfare"
+],
+"order": 1005,
+"technique": [
+"canvas2d",
+"svg",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/006.md"
+},
+{
+"id": "lumreels-007",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Text-message story",
+"tagline": "A family story told on a chat screen, one message at a time.",
+"palette": [
+"#2A1838",
+"#5A2E2A",
+"#A0583A",
+"#2B2B30",
+"#F6F1E7"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"text-message story / family emotions"
+],
+"order": 1006,
+"technique": [
+"dom",
+"svg"
+],
+"difficulty": 2,
+"guide": "lumreels/007.md"
+},
+{
+"id": "lumreels-008",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Kawaii pastel magnifier peek",
+"tagline": "Pastel kawaii art with thick brown outlines: an animal in the room, a magnifier showing what is inside.",
+"palette": [
+"#3B2A3A",
+"#BFF0DC",
+"#F2C9D9",
+"#F7C9DA",
+"#F8EFE4"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"kids' science"
+],
+"order": 1007,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/008.md"
+},
+{
+"id": "lumreels-009",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Green terminal board, compound interest",
+"tagline": "Black-and-green dashboard: a big number counting up, a curve drawing itself, comparison bars to close.",
+"palette": [
+"#050B08",
+"#0E1F16",
+"#22E27A",
+"#0F6B3C",
+"#F2C94C"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"personal finance"
+],
+"order": 1008,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 2,
+"guide": "lumreels/009.md"
+},
+{
+"id": "lumreels-010",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Pixel 8-bit CRT platformer",
+"tagline": "Sunset pixel platformer inside a CRT frame, coin-score HUD, title dropping letter by letter.",
+"palette": [
+"#F47A2B",
+"#E04A5A",
+"#7A3E8C",
+"#FFD23F",
+"#5B3A7E"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"games / countdown list"
+],
+"order": 1009,
+"technique": [
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/010.md"
+},
+{
+"id": "lumreels-011",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Paper cutout explainer",
+"tagline": "Notebook paper, tape and cutout characters explaining one psychology idea.",
+"palette": [
+"#F3ECDD",
+"#D8DCE3",
+"#E59A9A",
+"#E4DCCB",
+"#26315C"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"psychology explainer / self-development"
+],
+"order": 1010,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/011.md"
+},
+{
+"id": "lumreels-012",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Ink-wash quote",
+"tagline": "Brush strokes paint mountains and a traveler to illustrate one quote.",
+"palette": [
+"#EFE9DA",
+"#F7F4EC",
+"#D9D3C4",
+"#151515",
+"#8C887E"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"inspiration / philosophical quotes"
+],
+"order": 1011,
+"technique": [
+"webgl-shader",
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/012.md"
+},
+{
+"id": "lumreels-014",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Low-poly 3D night-city drone",
+"tagline": "Camera flies over a low-poly 3D city at night, drops onto an orange pin, an orange route draws itself.",
+"palette": [
+"#141A33",
+"#1C2442",
+"#3B4A8A",
+"#F2C77A",
+"#E8EEF8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"real estate advertising"
+],
+"order": 1012,
+"technique": [
+"three",
+"svg",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/014.md"
+},
+{
+"id": "lumreels-015",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "3D construction time-lapse diorama",
+"tagline": "Isometric block of land above a sea of clouds, cranes build in stages, the sky turns from day to night.",
+"palette": [
+"#5DBB3A",
+"#8A4A26",
+"#6A3418",
+"#3A3D44",
+"#E8B61E"
+],
+"bgm": "finance_drive",
+"best_for": [
+"construction contractor advertising"
+],
+"order": 1013,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/015.md"
+},
+{
+"id": "lumreels-016",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Glossy 3D color-swap toy",
+"tagline": "A soft glossy 3D product drops onto a round stand, swaps through 3 colors with the background, the new price slams in.",
+"palette": [
+"#FDEAF2",
+"#F6B8D3",
+"#E6FBF1",
+"#A9EFD2",
+"#EEE8FF"
+],
+"bgm": "finance_drive",
+"best_for": [
+"e-commerce / retail"
+],
+"order": 1014,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/016.md"
+},
+{
+"id": "lumreels-017",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Comic-book superhero",
+"tagline": "A service ad told as a battle, with rapid-fire comic sound effects.",
+"palette": [
+"#1E2340",
+"#4FD6D9",
+"#9BEFF0",
+"#5ED9DC",
+"#7FE4E5"
+],
+"bgm": "finance_drive",
+"best_for": [
+"healthcare / dental"
+],
+"order": 1015,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/017.md"
+},
+{
+"id": "lumreels-018",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Pink liquid marble with gold veins",
+"tagline": "Pink-ivory liquid marble with gold veins swirling, rippling droplets, thin serif type.",
+"palette": [
+"#F3EFEA",
+"#E8B8B8",
+"#D49A9C",
+"#D9B45A",
+"#F4DE8E"
+],
+"bgm": "finance_drive",
+"best_for": [
+"spa / aesthetics"
+],
+"order": 1016,
+"technique": [
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/018.md"
+},
+{
+"id": "lumreels-019",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Neon gym on a brick wall",
+"tagline": "Neon signs on a dark brick wall, a neon-line figure doing reps, an LED counter ticking up.",
+"palette": [
+"#16131C",
+"#0C0A10",
+"#B23CFF",
+"#FF3FA4",
+"#120A1E"
+],
+"bgm": "finance_drive",
+"best_for": [
+"fitness / gym"
+],
+"order": 1017,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/019.md"
+},
+{
+"id": "lumreels-020",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Top-down wooden table with milk-foam art",
+"tagline": "Straight down onto a wooden table: milk foam draws itself in the cup, side dishes slide in.",
+"palette": [
+"#A8784C",
+"#B98A5A",
+"#9C6A48",
+"#B07B62",
+"#6E4A30"
+],
+"bgm": "finance_drive",
+"best_for": [
+"food & drink / cafe, bakery"
+],
+"order": 1018,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/020.md"
+},
+{
+"id": "lumreels-021",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Seeds become a home",
+"tagline": "Warm flat illustration: a seed sprouts and the tree grows into a house.",
+"palette": [
+"#FBF1E2",
+"#F8D6B4",
+"#FBE27A",
+"#FDF0B8",
+"#FFF8EE"
+],
+"bgm": "finance_drive",
+"best_for": [
+"finance / home loans"
+],
+"order": 1019,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/021.md"
+},
+{
+"id": "lumreels-022",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Midnight VHS tape",
+"tagline": "Static, tracking errors, white subtitles. Analog horror.",
+"palette": [
+"#5E6A5E",
+"#3E4A40",
+"#2C342C",
+"#151A16",
+"#B8C2B0"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"analog horror"
+],
+"order": 1020,
+"technique": [
+"webgl-shader",
+"svg",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/022.md"
+},
+{
+"id": "lumreels-023",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Storytelling clay vase",
+"tagline": "A 3D clay vase turns under a spotlight while the paintings on it come alive.",
+"palette": [
+"#0B0906",
+"#2A2618",
+"#D8692A",
+"#F08A3A",
+"#7A3418"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"mythology / ancient history"
+],
+"order": 1021,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/023.md"
+},
+{
+"id": "lumreels-024",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Cave wall by torchlight",
+"tagline": "Torchlight on rough rock, old ochre drawings moving in the firelight, the camera gliding along the wall.",
+"palette": [
+"#9A8466",
+"#3A2C1E",
+"#0D0906",
+"#F4DDA0",
+"#C9A060"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"history / prehistory"
+],
+"order": 1022,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/024.md"
+},
+{
+"id": "lumreels-025",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Folk woodblock print",
+"tagline": "Indigo waves curling into foam, a folk tale told in flat blocks of color.",
+"palette": [
+"#1C2438",
+"#3E4C68",
+"#D9D6CA",
+"#E9E4D6",
+"#F0C7B0"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"folk tales / East Asian mythology"
+],
+"order": 1023,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/025.md"
+},
+{
+"id": "lumreels-026",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Felt bedtime story",
+"tagline": "A hand-stitched felt world, slow pace, warm lamplight.",
+"palette": [
+"#F2EAD8",
+"#26306E",
+"#1E2758",
+"#F2D27A",
+"#9C8CC8"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"children's stories / bedtime"
+],
+"order": 1024,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/026.md"
+},
+{
+"id": "lumreels-027",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "3D mechanical teardown",
+"tagline": "A metal object splits layer by layer under studio lights, with callout labels.",
+"palette": [
+"#0C0C0E",
+"#3A3530",
+"#D9A93A",
+"#F6D77A",
+"#3A3D44"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"technical / science explainer"
+],
+"order": 1025,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/027.md"
+},
+{
+"id": "lumreels-028",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Medieval manuscript",
+"tagline": "An old book page with gilded letters and margin drawings that come to life.",
+"palette": [
+"#EFE3C4",
+"#E2D2AC",
+"#D9C29A",
+"#2A2018",
+"#B8322A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"fun history"
+],
+"order": 1026,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/028.md"
+},
+{
+"id": "lumreels-029",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Silent horror film",
+"tagline": "Black and white, a crooked staircase, a shadow peeling itself off the wall.",
+"palette": [
+"#8FA3C4",
+"#B8C8E0",
+"#4A5878",
+"#0B0E14",
+"#050505"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"short horror story"
+],
+"order": 1027,
+"technique": [
+"svg",
+"dom",
+"canvas2d"
+],
+"difficulty": 3,
+"guide": "lumreels/029.md"
+},
+{
+"id": "lumreels-030",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "3D kinetic sand cutting",
+"tagline": "A knife slices a block of layered colored sand. Oddly satisfying.",
+"palette": [
+"#E9B49C",
+"#D9A08A",
+"#F6D8C8",
+"#F4E8E2",
+"#D99C8A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"oddly satisfying video"
+],
+"order": 1028,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/030.md"
+},
+{
+"id": "lumreels-031",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Flipping azulejo tile painting",
+"tagline": "A wall of blue tiles flips column by column to change the scene.",
+"palette": [
+"#2E4FB8",
+"#1F3A8F",
+"#5B78CF",
+"#A9B9E8",
+"#F4F6FB"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"language and culture"
+],
+"order": 1029,
+"technique": [
+"three",
+"canvas2d",
+"svg"
+],
+"difficulty": 4,
+"guide": "lumreels/031.md"
+},
+{
+"id": "lumreels-032",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Perforated paper shadow puppets",
+"tagline": "Perforated paper shadow puppets behind an amber screen, a silhouetted audience below.",
+"palette": [
+"#E9A95A",
+"#B8692E",
+"#9C6A44",
+"#1A0F0A",
+"#E8B86A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"children's fable"
+],
+"order": 1030,
+"technique": [
+"svg",
+"dom",
+"canvas2d"
+],
+"difficulty": 3,
+"guide": "lumreels/032.md"
+},
+{
+"id": "lumreels-033",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Vintage travel poster",
+"tagline": "A fanned sun, snowy peaks, a train rushing through the clouds.",
+"palette": [
+"#F3E6CF",
+"#EFE2C8",
+"#3A2A24",
+"#F6C79E",
+"#F6E3B8"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"travel"
+],
+"order": 1031,
+"technique": [
+"svg",
+"dom",
+"canvas2d"
+],
+"difficulty": 3,
+"guide": "lumreels/033.md"
+},
+{
+"id": "lumreels-034",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "3D clay meme",
+"tagline": "Clay characters with faces, short meme beats and a twist ending.",
+"palette": [
+"#F3DDB8",
+"#C7B4E0",
+"#BFE3F2",
+"#9ED97A",
+"#6CCB5F"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"meme comedy"
+],
+"order": 1032,
+"technique": [
+"three",
+"dom",
+"canvas2d"
+],
+"difficulty": 5,
+"guide": "lumreels/034.md"
+},
+{
+"id": "lumreels-035",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "3D little shop on a rainy night",
+"tagline": "A small shop glowing yellow on a rainy night street, wet road reflections, the camera pushing slowly to the counter.",
+"palette": [
+"#1E2140",
+"#2A2C44",
+"#141628",
+"#E8C878",
+"#E89A5A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"everyday storytelling"
+],
+"order": 1033,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/035.md"
+},
+{
+"id": "lumreels-036",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "3D busy night street",
+"tagline": "Picture-book 3D night street: a lit shop, a queue around the corner, the camera rising then zooming in.",
+"palette": [
+"#E89A5A",
+"#5A3020",
+"#B8492E",
+"#8E1F1F",
+"#F6E7C8"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"everyday storytelling"
+],
+"order": 1034,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/036.md"
+},
+{
+"id": "lumreels-037",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Ten materials, one composition",
+"tagline": "One scene redrawn through ten materials in a row: oil paint, LED, dither, oscilloscope, plastic beads…",
+"palette": [
+"#111111",
+"#121212",
+"#F2C94C",
+"#4B3E9A",
+"#2A2018"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"style showcase / design"
+],
+"order": 1035,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"svg",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/037.md"
+},
+{
+"id": "lumreels-038",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Eight materials, one leap",
+"tagline": "The same motion redrawn through eight shader materials.",
+"palette": [
+"#F2A03A",
+"#F3E9D6",
+"#F2C25A",
+"#F4EBCB",
+"#2F6B45"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"style showcase / AI image generation"
+],
+"order": 1036,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/038.md"
+},
+{
+"id": "lumreels-039",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Parody action trailer",
+"tagline": "A small-shop ad cut like a movie trailer: fire, slow motion, huge type.",
+"palette": [
+"#0E3A3C",
+"#082426",
+"#F7A83A",
+"#FFE7A8",
+"#5A2A10"
+],
+"bgm": "finance_drive",
+"best_for": [
+"local service advertising (laundromat)"
+],
+"order": 1037,
+"technique": [
+"three",
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/039.md"
+},
+{
+"id": "lumreels-040",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Three-color linocut print",
+"tagline": "Black, red and cream linocut, a figure punching to the beat, stamped slab type, poster rays.",
+"palette": [
+"#141210",
+"#EFE6D2",
+"#C8282A",
+"#D9705A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"gym / sports advertising"
+],
+"order": 1038,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/040.md"
+},
+{
+"id": "lumreels-041",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Tilt-shift miniature model",
+"tagline": "A 3D night street corner like a toy model, tilt-shift blur top and bottom, the camera diving into the oven.",
+"palette": [
+"#3B3466",
+"#2A2650",
+"#5E587A",
+"#D98A72",
+"#A9584E"
+],
+"bgm": "finance_drive",
+"best_for": [
+"restaurant advertising"
+],
+"order": 1039,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/041.md"
+},
+{
+"id": "lumreels-042",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Bauhaus myth-busting poster",
+"tagline": "A giant number gets slashed apart and the true statement appears.",
+"palette": [
+"#EDE6D6",
+"#D8D0BE",
+"#D63A34",
+"#2D55A5",
+"#EFC12E"
+],
+"bgm": "finance_drive",
+"best_for": [
+"home-loan brokerage"
+],
+"order": 1040,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 2,
+"guide": "lumreels/042.md"
+},
+{
+"id": "lumreels-043",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Ironbow thermal-camera HUD",
+"tagline": "Purple-red-yellow thermal image with a measuring HUD, the body cooling as the readings drop.",
+"palette": [
+"#0B0618",
+"#2A0F4A",
+"#3D1670",
+"#120626",
+"#5B1A9E"
+],
+"bgm": "finance_drive",
+"best_for": [
+"dentistry"
+],
+"order": 1041,
+"technique": [
+"webgl-shader",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/043.md"
+},
+{
+"id": "lumreels-044",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "3D paper-cut pop-up book",
+"tagline": "A pop-up book on a wooden table: the old page folds down and a new paper scene springs up.",
+"palette": [
+"#7A3E1C",
+"#4A2310",
+"#2A140A",
+"#FFD9A0",
+"#3F5E45"
+],
+"bgm": "finance_drive",
+"best_for": [
+"kitchen remodeling / interiors"
+],
+"order": 1042,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/044.md"
+},
+{
+"id": "lumreels-045",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Black-and-white halftone manga page",
+"tagline": "Black-and-white halftone manga panels, big sound-effect type slamming in, a red banner at the end.",
+"palette": [
+"#F2EEE4",
+"#111111",
+"#C8102E"
+],
+"bgm": "finance_drive",
+"best_for": [
+"climbing gym / sports"
+],
+"order": 1043,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/045.md"
+},
+{
+"id": "lumreels-046",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Watercolor sketch",
+"tagline": "Ink lines sketch themselves, then watercolor washes bleed in.",
+"palette": [
+"#F1EBDD",
+"#2B2620",
+"#5E7898",
+"#E6A894",
+"#F0C49A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"luxury real estate"
+],
+"order": 1044,
+"technique": [
+"svg",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/046.md"
+},
+{
+"id": "lumreels-047",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Origami that folds itself under a desk lamp",
+"tagline": "Paper sheets fold themselves into 3D origami on a warm wooden desk, a paper crane flying across.",
+"palette": [
+"#4E3C3C",
+"#5B4644",
+"#7A3D22",
+"#9B5530",
+"#FFF2C8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"real estate brokerage"
+],
+"order": 1045,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/047.md"
+},
+{
+"id": "lumreels-048",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Cut-and-paste photocopy zine",
+"tagline": "Black-and-white halftone zine pages with red-orange accents: ransom-note letters, scissors cutting stickers, tape.",
+"palette": [
+"#E9E6DF",
+"#141414",
+"#E8461E",
+"#E8E2CF"
+],
+"bgm": "finance_drive",
+"best_for": [
+"streetwear / fashion retail"
+],
+"order": 1046,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/048.md"
+},
+{
+"id": "lumreels-049",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Floating isometric voxel island",
+"tagline": "An isometric island of cubes bursts into hundreds of blocks, then rebuilds itself.",
+"palette": [
+"#7E8A3E",
+"#5F6B2E",
+"#6B4A2A",
+"#5A3A22",
+"#6E6658"
+],
+"bgm": "finance_drive",
+"best_for": [
+"garden / landscape design"
+],
+"order": 1047,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/049.md"
+},
+{
+"id": "lumreels-050",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "3D twisted balloon animal",
+"tagline": "Balloon-animal characters in a pastel room, funny and cute.",
+"palette": [
+"#F2C6CC",
+"#EEBFC6",
+"#E8C89A",
+"#F2EEEE",
+"#B89AD8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"home loan brokerage"
+],
+"order": 1048,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/050.md"
+},
+{
+"id": "lumreels-051",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Gold Art Deco poster",
+"tagline": "Symmetrical black-and-gold Art Deco frame, gold line art turning into metallic sunrays.",
+"palette": [
+"#0E0C0A",
+"#C9A65A",
+"#8F7640",
+"#F3DFA0",
+"#C9A050"
+],
+"bgm": "finance_drive",
+"best_for": [
+"beauty (lash extensions, brow shaping)"
+],
+"order": 1049,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/051.md"
+},
+{
+"id": "lumreels-052",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Old-film rubber-hose cartoon",
+"tagline": "Sepia 1930s-style black-and-white cartoon: rubber-hose characters, film grain, iris close.",
+"palette": [
+"#E6E0CC",
+"#B5AE98",
+"#5E5A50",
+"#1E1C18",
+"#0E0D0B"
+],
+"bgm": "finance_drive",
+"best_for": [
+"home insurance"
+],
+"order": 1050,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/052.md"
+},
+{
+"id": "lumreels-053",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Sparkling anime food",
+"tagline": "Close-up of glossy, sparkling anime-style food, steam rising, then pulling back to a night eatery.",
+"palette": [
+"#E0A050",
+"#C87A30",
+"#FFF4C0",
+"#C8505A",
+"#A83A48"
+],
+"bgm": "finance_drive",
+"best_for": [
+"restaurant / eatery"
+],
+"order": 1051,
+"technique": [
+"canvas2d",
+"svg",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/053.md"
+},
+{
+"id": "lumreels-054",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Antique botanical engraving",
+"tagline": "Antique botanical plate on aged paper: ink lines draw themselves, watercolor spreads, italic Latin names.",
+"palette": [
+"#EFE8D6",
+"#E2D4B4",
+"#5A4A3A",
+"#3E3226",
+"#F0B070"
+],
+"bgm": "finance_drive",
+"best_for": [
+"spa / skin care"
+],
+"order": 1052,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/054.md"
+},
+{
+"id": "lumreels-055",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Fluffy 3D candy world",
+"tagline": "Pink-purple pastel 3D world: a matted furry subject goes into a machine and comes out white and fluffy.",
+"palette": [
+"#F7DDEB",
+"#E6CDF0",
+"#D9B8E6",
+"#F0B8D6",
+"#E3C9F2"
+],
+"bgm": "finance_drive",
+"best_for": [
+"mobile pet grooming service"
+],
+"order": 1053,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/055.md"
+},
+{
+"id": "lumreels-056",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "90s pixel computer screen",
+"tagline": "90s pixel-art desktop: a cursor opens a file, an install dialog, windows popping in hard.",
+"palette": [
+"#B9B4AE",
+"#4FD06B",
+"#3B1C4E",
+"#7A2E5C",
+"#E07A3A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"online shop / handmade products"
+],
+"order": 1054,
+"technique": [
+"dom",
+"canvas2d",
+"svg"
+],
+"difficulty": 3,
+"guide": "lumreels/056.md"
+},
+{
+"id": "lumreels-057",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Children's crayon drawing",
+"tagline": "Shaky child's crayon drawing with paper showing through, the scene scrolling from a bedroom to outer space.",
+"palette": [
+"#F4F2EE",
+"#D8302A",
+"#2E55C8",
+"#3BA84A",
+"#6A3AB8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"pediatric dentistry / services for kids"
+],
+"order": 1055,
+"technique": [
+"svg",
+"canvas2d",
+"webgl-shader"
+],
+"difficulty": 3,
+"guide": "lumreels/057.md"
+},
+{
+"id": "lumreels-058",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "3D glass object slicing",
+"tagline": "A knife slices clear glass fruit on a dark wooden table, colored caustics rippling over the wood.",
+"palette": [
+"#5A3A22",
+"#2A1A10",
+"#1A100A",
+"#E8762A",
+"#7ED83A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"glass fruit slicing ASMR"
+],
+"order": 1056,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/058.md"
+},
+{
+"id": "lumreels-059",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Windswept anime backdrop",
+"tagline": "Hand-painted anime backdrop: windswept grassy hills, giant clouds, the camera tilting up after something flying toward the sun.",
+"palette": [
+"#3E8FD8",
+"#9CCBEB",
+"#FFF8EC",
+"#D8DCF2",
+"#8E8CC8"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"anime story / inspirational"
+],
+"order": 1057,
+"technique": [
+"canvas2d",
+"webgl-shader",
+"svg",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/059.md"
+},
+{
+"id": "lumreels-060",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "3D bedroom light shift",
+"tagline": "A 3D kid's bedroom at night: a small light chases away the dark, the room shifting from warm shadow to soft blue.",
+"palette": [
+"#5A3A2A",
+"#3A2418",
+"#FFF0B0",
+"#F2D8A0",
+"#1E3466"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"bedtime story for kids"
+],
+"order": 1058,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/060.md"
+},
+{
+"id": "lumreels-061",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Y2K glossy blue sky",
+"tagline": "Blue sky, green hills, glass bubbles and shiny chrome rings, clear Y2K style.",
+"palette": [
+"#2E8BE0",
+"#A8D8F5",
+"#FFFFFF",
+"#D8ECFA",
+"#7ED83A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"drinks / sparkling water"
+],
+"order": 1059,
+"technique": [
+"canvas2d",
+"svg",
+"dom",
+"webgl-shader"
+],
+"difficulty": 3,
+"guide": "lumreels/061.md"
+},
+{
+"id": "lumreels-062",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "3-color risograph poster",
+"tagline": "Orange-blue-yellow risograph poster with misregistration, halftone dots, a vinyl record spinning to the beat.",
+"palette": [
+"#E8603A",
+"#2A7AA8",
+"#F2E030",
+"#F2EDE0",
+"#2A3A40"
+],
+"bgm": "finance_drive",
+"best_for": [
+"record shop / music event"
+],
+"order": 1060,
+"technique": [
+"svg",
+"canvas2d",
+"webgl-shader",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/062.md"
+},
+{
+"id": "lumreels-063",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "60s color horror movie poster",
+"tagline": "A flat, saturated 1960s comedy-horror scene, film grain, an orb shifting from purple to green.",
+"palette": [
+"#6A1A3A",
+"#8A2A50",
+"#6A3A9A",
+"#B07AD0",
+"#B8E040"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"comedy horror / Halloween"
+],
+"order": 1061,
+"technique": [
+"svg",
+"canvas2d",
+"webgl-shader",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/063.md"
+},
+{
+"id": "lumreels-064",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Flat striped circus poster with rays",
+"tagline": "Flat vector circus stage, radiating red-and-cream stripes, an animal leaping through a ring of fire.",
+"palette": [
+"#D8322E",
+"#F4E6D0",
+"#1E2550",
+"#E8B030",
+"#F2C860"
+],
+"bgm": "finance_drive",
+"best_for": [
+"play center / birthday party planning"
+],
+"order": 1062,
+"technique": [
+"svg",
+"dom",
+"canvas2d"
+],
+"difficulty": 2,
+"guide": "lumreels/064.md"
+},
+{
+"id": "lumreels-065",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Stop-motion knitted fabric",
+"tagline": "The whole frame is V-stitch knitting: yarn hills, a crochet rug, raised knitted objects wobbling in stop-motion.",
+"palette": [
+"#9CCFD6",
+"#E8EEE8",
+"#A8D898",
+"#7EBE7A",
+"#F2A8B8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"yarn shop / handmade goods"
+],
+"order": 1063,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/065.md"
+},
+{
+"id": "lumreels-066",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Melting frosted glass revealing warm light",
+"tagline": "Feathery frost covers a night-blue window, then a melting hole reveals a warm, blurry yellow-lit cafe.",
+"palette": [
+"#1E4A78",
+"#122E50",
+"#E8F4FF",
+"#A8CCEC",
+"#8A4A20"
+],
+"bgm": "finance_drive",
+"best_for": [
+"coffee shop / hot drinks in cold season"
+],
+"order": 1064,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/066.md"
+},
+{
+"id": "lumreels-067",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Bouncy wobbling translucent 3D jelly",
+"tagline": "Translucent 3D jelly blocks and gummy bears bouncing and wobbling on a pink-purple mirror floor.",
+"palette": [
+"#B488E0",
+"#E8A8EC",
+"#9A6AD0",
+"#B8F040",
+"#7A4AE0"
+],
+"bgm": "finance_drive",
+"best_for": [
+"candy shop / snacks"
+],
+"order": 1065,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/067.md"
+},
+{
+"id": "lumreels-068",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "3D plastic toy mascot assembling a dish",
+"tagline": "A glossy 3D mascot like a plastic toy tosses a dish into a pink-purple sky as ingredients fly in to assemble it.",
+"palette": [
+"#A77BE0",
+"#F2A0D8",
+"#F8B6C8",
+"#F4E6EE",
+"#C9A8D8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"restaurant ad (pizza) in the \"Italian brainrot\" trend"
+],
+"order": 1066,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/068.md"
+},
+{
+"id": "lumreels-069",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Mother-of-pearl desert with serif captions",
+"tagline": "A 3D pearly pastel desert, glowing objects drifting in the sky, serif subtitles appearing phrase by phrase.",
+"palette": [
+"#2A1FB8",
+"#7A3FD8",
+"#C46BE0",
+"#B060D0",
+"#A8D8F8"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"sci-fi short story (micro-fiction)"
+],
+"order": 1067,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/069.md"
+},
+{
+"id": "lumreels-070",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Low-poly tilt-shift street model",
+"tagline": "A candy-colored low-poly 3D neighborhood like a scale model, a sharp middle band, cars zooming around a roundabout.",
+"palette": [
+"#5C6A8C",
+"#F4F4F0",
+"#F2C94C",
+"#EADFC8",
+"#F08A3C"
+],
+"bgm": "finance_drive",
+"best_for": [
+"city tourism promotion"
+],
+"order": 1068,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/070.md"
+},
+{
+"id": "lumreels-071",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Gold velvet-curtain opera stage",
+"tagline": "A gilded stage frame, red velvet curtains part, a signature object appears in the spotlight.",
+"palette": [
+"#120406",
+"#2A0E0A",
+"#B0101A",
+"#4A0408",
+"#FF3A3A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"wine bar/restaurant event teaser"
+],
+"order": 1069,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/071.md"
+},
+{
+"id": "lumreels-072",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "3D macro clay with blurred foreground",
+"tagline": "3D clay characters with fingerprints, 12 fps stop-motion, a blurred macro grass foreground.",
+"palette": [
+"#F2A271",
+"#F2808A",
+"#C8262E",
+"#F07A3A",
+"#F6D2A8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"stationery / gift shop ad"
+],
+"order": 1070,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/072.md"
+},
+{
+"id": "lumreels-073",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Focus-pulled beaded-scale macro",
+"tagline": "Macro close-up of beaded blue-purple scales, razor-thin depth of field, one round pattern pulling into focus.",
+"palette": [
+"#3FA8F0",
+"#2F5FE0",
+"#6A3FD0",
+"#8FD0F8",
+"#4A2AB0"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"nature / fun facts (macro)"
+],
+"order": 1071,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/073.md"
+},
+{
+"id": "lumreels-074",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Copper Art Deco corridor",
+"tagline": "A symmetrical 3D corridor of red stone, brass and chrome, the camera flying through to a glowing arch.",
+"palette": [
+"#8A0E10",
+"#C0201A",
+"#4A0606",
+"#E04A2A",
+"#F2B83A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"cocktail bar / lounge ad"
+],
+"order": 1072,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/074.md"
+},
+{
+"id": "lumreels-075",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "70s TV ad spirograph flower",
+"tagline": "A checkered table in afternoon sun from above, a gear drawing flowers, an old rounded TV film layer, warm grain.",
+"palette": [
+"#E8862A",
+"#F6D8A0",
+"#F0B060",
+"#7A3A2A",
+"#4A2A28"
+],
+"bgm": "finance_drive",
+"best_for": [
+"art supplies / creative toy store ad"
+],
+"order": 1073,
+"technique": [
+"canvas2d",
+"svg",
+"webgl-shader",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/075.md"
+},
+{
+"id": "lumreels-076",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Pencil sketch slides away to reveal the real dish",
+"tagline": "A pencil draws the dish on lined paper, then the sheet slides away to reveal the real food in the same spot.",
+"palette": [
+"#E4DECC",
+"#CFC8B4",
+"#3A3836",
+"#8A8680",
+"#9A6A3E"
+],
+"bgm": "finance_drive",
+"best_for": [
+"restaurant ad (ramen)"
+],
+"order": 1074,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/076.md"
+},
+{
+"id": "lumreels-077",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Boiling ballpoint doodle",
+"tagline": "Constantly wobbling ballpoint cartoon on ivory paper, smudged marker fill, one room, one situation.",
+"palette": [
+"#EDEAE2",
+"#1E1E1E",
+"#D8303A",
+"#E87A80",
+"#E8A0A0"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"everyday comedy (cartoon meme)"
+],
+"order": 1075,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 2,
+"guide": "lumreels/077.md"
+},
+{
+"id": "lumreels-078",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Indigo-dyed cloth with spreading color change",
+"tagline": "Rough woven cloth lifts out of a dye vat, green slowly turning indigo as the white pattern shows.",
+"palette": [
+"#8AB82A",
+"#5A8A1E",
+"#D8E87A",
+"#2E8A7A",
+"#3A7AB0"
+],
+"bgm": "finance_drive",
+"best_for": [
+"home decor / handwoven textile ad"
+],
+"order": 1076,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/078.md"
+},
+{
+"id": "lumreels-079",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Mirror-lacquer 3D puppet stage",
+"tagline": "A red-roofed water pavilion with lanterns at night, glossy lacquered 3D puppets performing on the reflecting pond.",
+"palette": [
+"#1A1E5A",
+"#5A3A8A",
+"#E89A9A",
+"#1E3A3A",
+"#2A4A40"
+],
+"bgm": "finance_drive",
+"best_for": [
+"tourism promotion / traditional culture"
+],
+"order": 1077,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/079.md"
+},
+{
+"id": "lumreels-080",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Animated minhwa folk scroll painting",
+"tagline": "Blue silk scroll on ivory paper, dry-brush animals moving like paper cutouts, a red seal to finish.",
+"palette": [
+"#5A3A22",
+"#8A5A3A",
+"#3E6A8A",
+"#C8A860",
+"#EFE4C8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"restaurant ad (Korean BBQ) / grand opening"
+],
+"order": 1078,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/080.md"
+},
+{
+"id": "lumreels-081",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Shattered ceramic reassembling with 3D kintsugi gold",
+"tagline": "3D pottery shards fly back into a bowl in slanting sunlight as liquid gold runs along the cracks.",
+"palette": [
+"#2A1A10",
+"#0E0805",
+"#4A3220",
+"#3A2216",
+"#8A5A3A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"pottery class / handicraft"
+],
+"order": 1079,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/081.md"
+},
+{
+"id": "lumreels-082",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Self-painting Madhubani folk art",
+"tagline": "Double-outlined flat folk art paints itself on handmade paper, symmetrical around the center line.",
+"palette": [
+"#3A2A1E",
+"#E9E0C8",
+"#D8CDB0",
+"#3C4FA8",
+"#C8283A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"sweets shop / wedding gifts"
+],
+"order": 1080,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/082.md"
+},
+{
+"id": "lumreels-083",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Ebru needle-pulled paint on water",
+"tagline": "From above, a tray of water dotted with paint: a needle pulls the color into flowers, then paper lifts the print.",
+"palette": [
+"#4A2A18",
+"#EDE6D6",
+"#DCD4C2",
+"#C2412D",
+"#2E9A86"
+],
+"bgm": "finance_drive",
+"best_for": [
+"coffee shop / drinks"
+],
+"order": 1081,
+"technique": [
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/083.md"
+},
+{
+"id": "lumreels-084",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Egyptian wall painting by torchlight",
+"tagline": "An old cracked, stained wall painting under flickering torches, cutout figures working in rows.",
+"palette": [
+"#E8C89A",
+"#6A4A30",
+"#1E140C",
+"#9A8C7A",
+"#A84A2A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"bakery / food"
+],
+"order": 1082,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/084.md"
+},
+{
+"id": "lumreels-085",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Loom weaving fabric stitch by stitch",
+"tagline": "A loom weaves row by row, patterned strips join into cloth, then a scarf on a mannequin.",
+"palette": [
+"#3A2A1E",
+"#1A120C",
+"#D9B020",
+"#1E8A3A",
+"#B8202E"
+],
+"bgm": "finance_drive",
+"best_for": [
+"tailor shop / festive fashion"
+],
+"order": 1083,
+"technique": [
+"canvas2d",
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/085.md"
+},
+{
+"id": "lumreels-086",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Bold-outline vector art under the moon",
+"tagline": "Flat vector with thick black outlines, a wooden creature turning from dull to vivid by a moonlit windowsill.",
+"palette": [
+"#1A1420",
+"#24185A",
+"#4A2E70",
+"#EDE2B0",
+"#D8CC98"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"children's story / lullaby"
+],
+"order": 1084,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/086.md"
+},
+{
+"id": "lumreels-087",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Hand-painted fileteado sign",
+"tagline": "A glossy black hand-painted sign, gold scrolling vines growing, lettered ribbons and product badges.",
+"palette": [
+"#D8CFB4",
+"#B8AE94",
+"#3A8AA8",
+"#2E7090",
+"#0C0C10"
+],
+"bgm": "finance_drive",
+"best_for": [
+"bakery / restaurant"
+],
+"order": 1085,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/087.md"
+},
+{
+"id": "lumreels-088",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Diagonal crayon Futurist poster",
+"tagline": "Flat crayon blocks in Futurist style, speed-repeat shadows, sound-effect words and diagonal sunrays.",
+"palette": [
+"#E8E0CC",
+"#D8A838",
+"#D02828",
+"#2C4CA8",
+"#A8B0B8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"espresso coffee shop"
+],
+"order": 1086,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/088.md"
+},
+{
+"id": "lumreels-089",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Living brushstroke impressionist painting",
+"tagline": "A riverside cafe terrace painted entirely in constantly moving impressionist strokes, purple shadows, sparkling water.",
+"palette": [
+"#D84A4A",
+"#F2ECDC",
+"#B8DCE8",
+"#D8C0D8",
+"#3A8A3A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"riverside cafe / relaxing space"
+],
+"order": 1087,
+"technique": [
+"canvas2d",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/089.md"
+},
+{
+"id": "lumreels-090",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Rainbow neon chicha poster",
+"tagline": "Black poster with fluorescent block letters in rainbow bands slamming onto a brick wall, bouncing to the beat and glitching.",
+"palette": [
+"#3A2A2E",
+"#7A2A50",
+"#3A6A3A",
+"#0E0E0E",
+"#FF2A9A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"music club / night event"
+],
+"order": 1088,
+"technique": [
+"svg",
+"dom",
+"canvas2d"
+],
+"difficulty": 3,
+"guide": "lumreels/090.md"
+},
+{
+"id": "lumreels-091",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Tattoo flash sheet popping into stickers",
+"tagline": "A classic tattoo flash sheet under a hanging lamp, each design peeling off as a white-edged sticker and landing back.",
+"palette": [
+"#5A3A22",
+"#2A1A10",
+"#3A6A3A",
+"#E8DCC0",
+"#C8B08A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"tattoo shop / lifestyle service"
+],
+"order": 1089,
+"technique": [
+"svg",
+"dom",
+"canvas2d"
+],
+"difficulty": 3,
+"guide": "lumreels/091.md"
+},
+{
+"id": "lumreels-092",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Cyanotype print with brushed edges",
+"tagline": "Single-tone Prussian blue print on brush-edged watercolor paper, whales under sunbeams, text appearing like a developing photo.",
+"palette": [
+"#16305E",
+"#24477E",
+"#5A7EB0",
+"#B8CCE4",
+"#E6EEF6"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"nature / science facts"
+],
+"order": 1090,
+"technique": [
+"canvas2d",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/092.md"
+},
+{
+"id": "lumreels-093",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "3D stop-motion plastic bricks",
+"tagline": "Glossy 3D plastic bricks snap together in macro stop-motion, studded lettering, colorful bokeh.",
+"palette": [
+"#D0201C",
+"#1E5AC8",
+"#F2B81C",
+"#2EA82E",
+"#F2F0EA"
+],
+"bgm": "finance_drive",
+"best_for": [
+"toy store / kids event"
+],
+"order": 1091,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/093.md"
+},
+{
+"id": "lumreels-094",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "PS1 low-poly 3D gameplay",
+"tagline": "A jittery low-poly 3D game screen with a score HUD, a boxy character, an item unlock on a neon pedestal.",
+"palette": [
+"#6A2FB8",
+"#E8508F",
+"#FF9A3C",
+"#FFE14A",
+"#C9623A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"sporting goods retail / skateboards"
+],
+"order": 1092,
+"technique": [
+"three",
+"dom",
+"canvas2d"
+],
+"difficulty": 4,
+"guide": "lumreels/094.md"
+},
+{
+"id": "lumreels-095",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Pulp halftone magazine cover",
+"tagline": "An old horror magazine cover in off-register halftone, a cartoon monster, a red stamp slamming down.",
+"palette": [
+"#E9D79A",
+"#C8262C",
+"#F0C63A",
+"#7FB3A2",
+"#6E4A6A"
+],
+"bgm": "finance_drive",
+"best_for": [
+"pest control / home services"
+],
+"order": 1093,
+"technique": [
+"svg",
+"dom",
+"canvas2d"
+],
+"difficulty": 3,
+"guide": "lumreels/095.md"
+},
+{
+"id": "lumreels-096",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "3D molten metal macro",
+"tagline": "Warm 3D close-up: glowing molten metal pours into a mold, a white flash, the mirror-polished piece turning on black.",
+"palette": [
+"#5A2A12",
+"#C4601E",
+"#1A0A04",
+"#080604",
+"#FFF4C8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"jewelry / goldsmith shop"
+],
+"order": 1094,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/096.md"
+},
+{
+"id": "lumreels-097",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Anime cel sunset showdown",
+"tagline": "2D anime cel fight: strikes lunge at the camera, speed lines, shockwaves, a sunset.",
+"palette": [
+"#1E2440",
+"#5FA6E0",
+"#F6E3A8",
+"#F2C27A",
+"#C8B8E8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"martial arts school / sports class"
+],
+"order": 1095,
+"technique": [
+"svg",
+"dom",
+"canvas2d"
+],
+"difficulty": 4,
+"guide": "lumreels/097.md"
+},
+{
+"id": "lumreels-098",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "Red velvet card table, antique print",
+"tagline": "Three old lithograph cards on red velvet beside a candle, the middle card flips and zooms, a cream card to close.",
+"palette": [
+"#5A0E10",
+"#120406",
+"#B08A44",
+"#F4EAD0",
+"#FFB060"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"horoscope / daily tarot"
+],
+"order": 1096,
+"technique": [
+"svg",
+"dom",
+"canvas2d"
+],
+"difficulty": 3,
+"guide": "lumreels/098.md"
+},
+{
+"id": "lumreels-099",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Glowing 3D circuit board macro",
+"tagline": "3D circuit-board close-up, sparks and orange light racing along the traces, the case closes and the screen turns on.",
+"palette": [
+"#2E8A3E",
+"#4FAE5A",
+"#1A1A1A",
+"#D8A040",
+"#8A8E92"
+],
+"bgm": "finance_drive",
+"best_for": [
+"phone repair / technical services"
+],
+"order": 1097,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/099.md"
+},
+{
+"id": "lumreels-100",
+"source": "lumreels",
+"collection": "lumreels-faceless",
+"collection_title": "LumReels · Faceless explainers",
+"title": "LiDAR scan point cloud",
+"tagline": "A point cloud from above: a scan line sweeps, the cover dissolves into rays, revealing a structure in blue-yellow dots.",
+"palette": [
+"#0C2A26",
+"#06110F",
+"#1E5A2E",
+"#5AA23A",
+"#D8C44A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"history / archaeology / science"
+],
+"order": 1098,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/100.md"
+},
+{
+"id": "lumreels-101",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Art Nouveau lithograph poster",
+"tagline": "Art Nouveau lithograph poster: a figure in an arched frame with an ornate halo, flowers bursting out and folding back.",
+"palette": [
+"#E8DFC6",
+"#2E6A5A",
+"#D88A8A",
+"#D8A84A",
+"#A8CBA8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"flower shop / handmade gifts"
+],
+"order": 1099,
+"technique": [
+"svg",
+"dom",
+"canvas2d"
+],
+"difficulty": 3,
+"guide": "lumreels/101.md"
+},
+{
+"id": "lumreels-102",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Melting psychedelic poster",
+"tagline": "Loud 1960s psychedelic poster: wavy warped type, the whole frame melting into a swirl and a paisley background.",
+"palette": [
+"#E0208A",
+"#A8E83A",
+"#F28A1A",
+"#F6C83A",
+"#3A3AD8"
+],
+"bgm": "finance_drive",
+"best_for": [
+"drinks / smoothie shop"
+],
+"order": 1100,
+"technique": [
+"svg",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/102.md"
+},
+{
+"id": "lumreels-103",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Long-exposure light trails",
+"tagline": "Dark room, a blurry figure, LEDs on hands and feet painting long-exposure neon trails that write glowing words.",
+"palette": [
+"#0E121C",
+"#1A2030",
+"#E04A8A",
+"#8A5AD8",
+"#4AC8C0"
+],
+"bgm": "finance_drive",
+"best_for": [
+"dance studio / evening movement class"
+],
+"order": 1101,
+"technique": [
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/103.md"
+},
+{
+"id": "lumreels-104",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Transit map glyph drawing",
+"tagline": "Flat metro map: a vehicle icon draws colored lines through stations that join into one giant glyph.",
+"palette": [
+"#EEF0EC",
+"#F6F7F4",
+"#E2E5E0",
+"#D2E8CC",
+"#C6DCE6"
+],
+"bgm": "finance_drive",
+"best_for": [
+"delivery / urban logistics"
+],
+"order": 1102,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/104.md"
+},
+{
+"id": "lumreels-105",
+"source": "lumreels",
+"collection": "lumreels-ads",
+"collection_title": "LumReels · Ads & promos",
+"title": "Corner-street 3D illusion LED billboard",
+"tagline": "An anamorphic 3D LED billboard wrapping a building corner on a rainy night: product and mascot seem to burst out of the screen.",
+"palette": [
+"#2E2438",
+"#F2D08A",
+"#C8D8F2",
+"#2A1A3A",
+"#F2EEE2"
+],
+"bgm": "finance_drive",
+"best_for": [
+"ice cream / snacks / F&B"
+],
+"order": 1103,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/105.md"
+},
+{
+"id": "lumreels-106",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Fishing-line vector field",
+"tagline": "",
+"palette": [
+"#050608",
+"#4FE3FF",
+"#FF3D8B",
+"#FFD23F",
+"#CFD8E0"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"explainer / music / motion data"
+],
+"order": 1104,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/106.md"
+},
+{
+"id": "lumreels-107",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Hang Trong folk-print weather",
+"tagline": "",
+"palette": [
+"#EFE0C2",
+"#5A3A1A",
+"#2A1C12",
+"#C8324A",
+"#EDB4C2"
+],
+"bgm": "bento_warm",
+"best_for": [
+"bulletin / seasonal tips / forecast"
+],
+"order": 1105,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/107.md"
+},
+{
+"id": "lumreels-108",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Postage stamp unboxing",
+"tagline": "",
+"palette": [
+"#C79A62",
+"#E3C48D",
+"#8D6131",
+"#F6EEDB",
+"#1F5A66"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"unboxing / price reveal / shopping comparison"
+],
+"order": 1106,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 2,
+"guide": "lumreels/108.md"
+},
+{
+"id": "lumreels-109",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Manga chart",
+"tagline": "",
+"palette": [
+"#F6F2E8",
+"#111111",
+"#19C46A",
+"#7FE3AE"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"finance / rising-falling figures / breaking news"
+],
+"order": 1107,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/109.md"
+},
+{
+"id": "lumreels-110",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Clay water puppets",
+"tagline": "",
+"palette": [
+"#F6C7A0",
+"#F2A77A",
+"#E98E6E",
+"#D97A66",
+"#E9987A"
+],
+"bgm": "bento_warm",
+"best_for": [
+"explainer / culture / life tips"
+],
+"order": 1108,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/110.md"
+},
+{
+"id": "lumreels-111",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Kaleidoscope of likes",
+"tagline": "",
+"palette": [
+"#FFE6EE",
+"#FF2E74",
+"#B44CFF",
+"#FF9AB8",
+"#FFC2D6"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"social media / milestone / big number"
+],
+"order": 1109,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/111.md"
+},
+{
+"id": "lumreels-112",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Glitch lacquer",
+"tagline": "",
+"palette": [
+"#5A140C",
+"#2A0806",
+"#0B0302",
+"#B8893A",
+"#2A0D08"
+],
+"bgm": "bento_warm",
+"best_for": [
+"explainer / value / craft"
+],
+"order": 1110,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/112.md"
+},
+{
+"id": "lumreels-113",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Logistics stamp",
+"tagline": "",
+"palette": [
+"#ECEAE4",
+"#D6D3CB",
+"#161616",
+"#2F5FD0",
+"#E2332F"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"process / checklist / progress"
+],
+"order": 1111,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/113.md"
+},
+{
+"id": "lumreels-114",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Bamboo zoetrope scanner",
+"tagline": "",
+"palette": [
+"#E9E5D6",
+"#B98A4A",
+"#6B4A22",
+"#3A2A16",
+"#D9B46A"
+],
+"bgm": "bento_warm",
+"best_for": [
+"process / craft / education"
+],
+"order": 1112,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/114.md"
+},
+{
+"id": "lumreels-115",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Sonar pin screen",
+"tagline": "",
+"palette": [
+"#CFD4D8",
+"#E3E7EA",
+"#AEB5BA",
+"#C9CFD3",
+"#14191D"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"discovery / quiz / number reveal"
+],
+"order": 1113,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/115.md"
+},
+{
+"id": "lumreels-116",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Bark-paper ECG",
+"tagline": "",
+"palette": [
+"#EFE6D2",
+"#17120E",
+"#FFD88A",
+"#FFFBEC",
+"#FFCF78"
+],
+"bgm": "bento_warm",
+"best_for": [
+"general health / life rhythm / personal finance"
+],
+"order": 1114,
+"technique": [
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/116.md"
+},
+{
+"id": "lumreels-117",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Bamboo kite aerodynamic comic strip",
+"tagline": "",
+"palette": [
+"#F4E9CF",
+"#8FD0E0",
+"#D9F0EE",
+"#EEF3F1",
+"#1F6FB2"
+],
+"bgm": "bento_warm",
+"best_for": [
+"kids' science / study tips / journey"
+],
+"order": 1115,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/117.md"
+},
+{
+"id": "lumreels-118",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Spreadsheet aquarium",
+"tagline": "",
+"palette": [
+"#BFF0E0",
+"#6CC8B4",
+"#2A8F80",
+"#0F4B47",
+"#D9C7A3"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"personal finance / number comparison"
+],
+"order": 1116,
+"technique": [
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/118.md"
+},
+{
+"id": "lumreels-119",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Clay tablet messages",
+"tagline": "",
+"palette": [
+"#4A362A",
+"#16100C",
+"#6E3219",
+"#D08055",
+"#C4704A"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"workplace communication / etiquette tips / personal finance"
+],
+"order": 1117,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/119.md"
+},
+{
+"id": "lumreels-120",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Living grid notebook",
+"tagline": "",
+"palette": [
+"#FCFAF4",
+"#7A6A40",
+"#D8D0BE",
+"#DDD3F2",
+"#B6A5E3"
+],
+"bgm": "bento_warm",
+"best_for": [
+"study tips / money tips / education"
+],
+"order": 1118,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 2,
+"guide": "lumreels/120.md"
+},
+{
+"id": "lumreels-121",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Cloisonne forecast",
+"tagline": "",
+"palette": [
+"#26B2A8",
+"#1A4AAA",
+"#0E2660",
+"#F5BE28",
+"#D63A22"
+],
+"bgm": "bento_warm",
+"best_for": [
+"forecast / event calendar / personal finance"
+],
+"order": 1119,
+"technique": [
+"webgl-shader",
+"svg",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/121.md"
+},
+{
+"id": "lumreels-122",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Denim patch",
+"tagline": "",
+"palette": [
+"#2D4C7C",
+"#4A6A9C",
+"#1F3A66",
+"#E48A2A",
+"#FFD9A8"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"upcycling / fashion / personal finance / reveal"
+],
+"order": 1120,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/122.md"
+},
+{
+"id": "lumreels-123",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Mooncake mold stamping words",
+"tagline": "",
+"palette": [
+"#3B2416",
+"#1A0F08",
+"#A8703C",
+"#7A4A22",
+"#5A3214"
+],
+"bgm": "bento_warm",
+"best_for": [
+"holiday season / gifts / short message / personal finance"
+],
+"order": 1121,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/123.md"
+},
+{
+"id": "lumreels-124",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Ink scoreboard",
+"tagline": "",
+"palette": [
+"#F2ECE0",
+"#0C0A09",
+"#3A3530",
+"#D42A25",
+"#D52B25"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"head-to-head / sports / personal finance"
+],
+"order": 1122,
+"technique": [
+"canvas2d",
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/124.md"
+},
+{
+"id": "lumreels-125",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Liquid Bat Trang blue ceramic",
+"tagline": "",
+"palette": [
+"#E7E2D6",
+"#FFFFFF",
+"#F4F6F8",
+"#E3E8EE",
+"#C9D1DA"
+],
+"bgm": "bento_warm",
+"best_for": [
+"craft / culture / gentle message / personal finance"
+],
+"order": 1123,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/125.md"
+},
+{
+"id": "lumreels-126",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Bronze drum bullet hell",
+"tagline": "",
+"palette": [
+"#4F9480",
+"#2F6B5C",
+"#10302A",
+"#D8B067",
+"#1D4A3F"
+],
+"bgm": "bento_warm",
+"best_for": [
+"challenge / countdown / quick warning"
+],
+"order": 1124,
+"technique": [
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/126.md"
+},
+{
+"id": "lumreels-127",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Dong Ho prints with a health bar",
+"tagline": "",
+"palette": [
+"#EFE2C2",
+"#1D1712",
+"#B8262A",
+"#C8202A",
+"#2E5F63"
+],
+"bgm": "bento_warm",
+"best_for": [
+"saving tips / quest-style challenge"
+],
+"order": 1125,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/127.md"
+},
+{
+"id": "lumreels-128",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Poetry stock ticker board",
+"tagline": "",
+"palette": [
+"#0B0A09",
+"#16130F",
+"#2C261D",
+"#FFB21A",
+"#FFF1D6"
+],
+"bgm": "bento_warm",
+"best_for": [
+"quotes / financial verse"
+],
+"order": 1126,
+"technique": [
+"canvas2d",
+"dom"
+],
+"difficulty": 2,
+"guide": "lumreels/128.md"
+},
+{
+"id": "lumreels-129",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Spinning shadow lantern",
+"tagline": "",
+"palette": [
+"#FFF2C9",
+"#F9CF86",
+"#D9763A",
+"#5E1D0B",
+"#2A0B04"
+],
+"bgm": "bento_warm",
+"best_for": [
+"spending story told in time loops"
+],
+"order": 1127,
+"technique": [
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/129.md"
+},
+{
+"id": "lumreels-130",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Rear-projection chase",
+"tagline": "",
+"palette": [
+"#2B1F4A",
+"#D6336C",
+"#A61E50",
+"#7A4B2E",
+"#3B2218"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"delivery / journey / quick switch"
+],
+"order": 1128,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/130.md"
+},
+{
+"id": "lumreels-131",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Gold mosaic emoji",
+"tagline": "",
+"palette": [
+"#24180C",
+"#FFF3C8",
+"#FFE8B0"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"social media psychology / habits"
+],
+"order": 1129,
+"technique": [
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/131.md"
+},
+{
+"id": "lumreels-132",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "3D sidewalk chalk",
+"tagline": "",
+"palette": [
+"#7C7A76",
+"#A3A09A",
+"#FF8FB1",
+"#D66A8E",
+"#FFC2D4"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"explainer video / growth figures"
+],
+"order": 1130,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/132.md"
+},
+{
+"id": "lumreels-133",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Assembly-line smear frames",
+"tagline": "",
+"palette": [
+"#F3EFE6",
+"#E2DCCF",
+"#15171C",
+"#FFC928",
+"#2F6BFF"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"speed / process / productivity"
+],
+"order": 1131,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/133.md"
+},
+{
+"id": "lumreels-134",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "3D to he dough figurine",
+"tagline": "",
+"palette": [
+"#FFF6EA",
+"#FFD9E4",
+"#C9B8FF",
+"#FF5A4E",
+"#FFD35A"
+],
+"bgm": "bento_warm",
+"best_for": [
+"quick tip / making a result"
+],
+"order": 1132,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/134.md"
+},
+{
+"id": "lumreels-135",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Ferrofluid maze ink",
+"tagline": "",
+"palette": [
+"#EEF0F4",
+"#FBFBFD",
+"#DFE3EA",
+"#AAB3C3",
+"#1A1B22"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"discovery / route choice / security"
+],
+"order": 1133,
+"technique": [
+"webgl-shader",
+"canvas2d",
+"dom"
+],
+"difficulty": 5,
+"guide": "lumreels/135.md"
+},
+{
+"id": "lumreels-136",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Sticker-bomb breaking news",
+"tagline": "",
+"palette": [
+"#8A5F3E",
+"#5E3F28",
+"#5D6168",
+"#3F4248",
+"#2B2D31"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"quick news / tips / everyday money matters"
+],
+"order": 1134,
+"technique": [
+"dom",
+"svg"
+],
+"difficulty": 2,
+"guide": "lumreels/136.md"
+},
+{
+"id": "lumreels-137",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Paper doll outfit change",
+"tagline": "",
+"palette": [
+"#F0E3CF",
+"#C9AB86",
+"#2A1D13",
+"#8A6A4A",
+"#B4472F"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"lifestyle / smart shopping / choice lists"
+],
+"order": 1135,
+"technique": [
+"svg",
+"dom"
+],
+"difficulty": 2,
+"guide": "lumreels/137.md"
+},
+{
+"id": "lumreels-138",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Spectrogram speech balloons",
+"tagline": "",
+"palette": [
+"#12061F",
+"#2A0B3D",
+"#7A2A6E",
+"#FF9A2E",
+"#B8A060"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"short question / quote / podcast / explainer"
+],
+"order": 1136,
+"technique": [
+"canvas2d",
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/138.md"
+},
+{
+"id": "lumreels-139",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Molecular bubble wrap",
+"tagline": "",
+"palette": [
+"#E6ECFF",
+"#FFE0EE",
+"#A9B8F5",
+"#DFE7FF",
+"#F5B8D6"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"chain reaction / achievement / fun science"
+],
+"order": 1137,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/139.md"
+},
+{
+"id": "lumreels-140",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Saigon sign painter",
+"tagline": "",
+"palette": [
+"#D9B77E",
+"#2A211A",
+"#2C5FA8",
+"#0A1F38",
+"#F4EFE2"
+],
+"bgm": "bento_warm",
+"best_for": [
+"everyday stories / small business / tips"
+],
+"order": 1138,
+"technique": [
+"svg",
+"canvas2d"
+],
+"difficulty": 3,
+"guide": "lumreels/140.md"
+},
+{
+"id": "lumreels-141",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Stained-glass cross-section",
+"tagline": "",
+"palette": [
+"#050505",
+"#2A0812",
+"#3A3A3A",
+"#8A8A8A",
+"#F4C542"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"\"what's inside\" explainer / structure / cost breakdown"
+],
+"order": 1139,
+"technique": [
+"webgl-shader",
+"svg",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/141.md"
+},
+{
+"id": "lumreels-142",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Pixel cross-stitch",
+"tagline": "",
+"palette": [
+"#EFE6D0",
+"#F4EDDC",
+"#E2D7BD",
+"#B5233A",
+"#2F6E9C"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"saving tips / gradual accumulation / small habits"
+],
+"order": 1140,
+"technique": [
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/142.md"
+},
+{
+"id": "lumreels-143",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Four seismic panels",
+"tagline": "",
+"palette": [
+"#2F6F6A",
+"#163B38",
+"#FBF3DF",
+"#E7A9A0",
+"#FFCF4A"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"short comedy / cause chain / four steps"
+],
+"order": 1141,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/143.md"
+},
+{
+"id": "lumreels-144",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Data lanterns",
+"tagline": "",
+"palette": [
+"#0E1A3A",
+"#24366A",
+"#5A4A7A",
+"#B8676A",
+"#FFF3CF"
+],
+"bgm": "bento_warm",
+"best_for": [
+"growth numbers / saving / milestone comparison"
+],
+"order": 1142,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/144.md"
+},
+{
+"id": "lumreels-145",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Weird block town",
+"tagline": "A sunny sandbox-style block town, absurd \"In this town…\" rules, keywords turning into 3D gold blocks dropping onto the street.",
+"palette": [
+"#FFE0B0",
+"#7C8FA6",
+"#C9DDF0",
+"#2F8FE8",
+"#8CC8F5"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"\"In this town…\" fable / absurd rules / money tips told as a story"
+],
+"order": 1143,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/145.md"
+},
+{
+"id": "lumreels-146",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Obby jump course",
+"tagline": "A blocky character runs and jumps across candy platforms over lava, one item per platform; it falls, respawns, then the whole course flips 90°.",
+"palette": [
+"#2A1B4D",
+"#FF7A59",
+"#FFE6D0",
+"#FF6A00",
+"#FFC233"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"top-N / challenge / \"don't make this mistake\""
+],
+"order": 1144,
+"technique": [
+"three",
+"webgl-shader",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/146.md"
+},
+{
+"id": "lumreels-147",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Crowd through multiplier gates",
+"tagline": "A tiny crowd runs through +10, ×2, −5 gates like a mobile game ad; a final ×3 gate triples the crowd.",
+"palette": [
+"#7FD3FF",
+"#D9F3FF",
+"#28C7C9",
+"#2F7BFF",
+"#F4F8FF"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"compound interest / stacking habits / right-or-wrong choice"
+],
+"order": 1145,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/147.md"
+},
+{
+"id": "lumreels-148",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Pull the pin for gold",
+"tagline": "A pin-pull puzzle like a game ad: a wrong pin pours lava and rewinds, the right one fills the jar with gold.",
+"palette": [
+"#14244A",
+"#1E3366",
+"#0B1530",
+"#9FB7D6",
+"#0F1B38"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"money priorities / right-or-wrong decision"
+],
+"order": 1146,
+"technique": [
+"canvas2d",
+"svg"
+],
+"difficulty": 3,
+"guide": "lumreels/148.md"
+},
+{
+"id": "lumreels-149",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Claw machine",
+"tagline": "A pink-blue LED claw machine: the first grab slips, the second catches a capsule that pops open into the result text.",
+"palette": [
+"#C94BFF",
+"#FF4FA3",
+"#FF5FB8",
+"#5FE8FF",
+"#FFD6EC"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"luck / picking right / promotions"
+],
+"order": 1147,
+"technique": [
+"three"
+],
+"difficulty": 4,
+"guide": "lumreels/149.md"
+},
+{
+"id": "lumreels-150",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Holo card pack opening",
+"tagline": "Tear a foil pack, three cards slide out, the last ULTRA RARE one lights up in rainbow holo and spins in 3D to show its stats.",
+"palette": [
+"#140F2E",
+"#2A1458",
+"#C9CED8",
+"#5B6B8C",
+"#3A1F7A"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"\"stats\" reveal / rare tips / product"
+],
+"order": 1148,
+"technique": [
+"three",
+"webgl-shader"
+],
+"difficulty": 4,
+"guide": "lumreels/150.md"
+},
+{
+"id": "lumreels-151",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Microscope slime race",
+"tagline": "A pink glitter slime drop races across a microscope field, stretches through a boost gate, then spreads into the final number.",
+"palette": [
+"#05060A",
+"#2B2E36",
+"#4A4F5C",
+"#06283D",
+"#0A4A5E"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"fun facts / speed challenge / fun science"
+],
+"order": 1149,
+"technique": [
+"webgl-shader",
+"svg"
+],
+"difficulty": 4,
+"guide": "lumreels/151.md"
+},
+{
+"id": "lumreels-152",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Merging water beads",
+"tagline": "Hydrogel beads drop into a tray, two of the same size merge into a bigger one; the biggest bead swallows every red badge.",
+"palette": [
+"#F4F7FB",
+"#E3F1FF",
+"#D3E2F3",
+"#FFFFFF",
+"#B8C8DC"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"clearing tasks / merging items / satisfying level-ups"
+],
+"order": 1150,
+"technique": [
+"three",
+"svg"
+],
+"difficulty": 4,
+"guide": "lumreels/152.md"
+},
+{
+"id": "lumreels-153",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Absurd field guide",
+"tagline": "Creatures fused with objects charge into specimen cards, evolve into a boss, then a CLASSIFIED stamp squashes them into stickers.",
+"palette": [
+"#5B2BFF",
+"#3F16D6",
+"#FF4FB8",
+"#FBF8EF",
+"#111111"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"fun classification / hybrid-creature meme"
+],
+"order": 1151,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/153.md"
+},
+{
+"id": "lumreels-154",
+"source": "lumreels",
+"collection": "lumreels-multi-style",
+"collection_title": "LumReels · Multi-style",
+"title": "Inflatable letters obstacle run",
+"tagline": "A word in orange inflatable letters races down a purple track, gets flattened by a foam hammer, squeezes through a narrow gate, then pops into the title.",
+"palette": [
+"#C7B4FF",
+"#FFD6E8",
+"#B9F3E1",
+"#7B3FF2",
+"#9568FF"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"challenge / fun slogan"
+],
+"order": 1152,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/154.md"
+},
+{
+"id": "lumreels-155",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Five-fruit Tet tray stacking",
+"tagline": "3D custard apple, coconut, papaya and mango drop and stack onto a bronze tray like a falling-block game; a full row flashes gold.",
+"palette": [
+"#B3141C",
+"#6E0A10",
+"#F7C531",
+"#E8862A",
+"#5A2E1A"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Tet / balancing a budget"
+],
+"order": 1153,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/155.md"
+},
+{
+"id": "lumreels-156",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Lion dance rhythm combo",
+"tagline": "A papier-mâché lion head bobs to a rhythm game on the drum face; at a ×10 combo it leaps up a pole to grab a red envelope as red confetti bursts.",
+"palette": [
+"#1B1440",
+"#3A1F5C",
+"#5C1830",
+"#FFE9A6",
+"#E8302A"
+],
+"bgm": "bento_warm",
+"best_for": [
+"step-by-step challenge / grand opening, Mid-Autumn"
+],
+"order": 1154,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/156.md"
+},
+{
+"id": "lumreels-157",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Motorbike hauling a mountain of stuff",
+"tagline": "A motorbike rides down a sunny street, things pile onto the rack into a swaying tower, a gauge blows past budget, the camera pulls back to show the whole heap.",
+"palette": [
+"#8FD3F4",
+"#E6F6FF",
+"#F2C14E",
+"#9ED9C3",
+"#F4A3A8"
+],
+"bgm": "bento_warm",
+"best_for": [
+"hidden costs / everyday stories"
+],
+"order": 1155,
+"technique": [
+"three",
+"canvas2d",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/157.md"
+},
+{
+"id": "lumreels-158",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Sunset karaoke VCD",
+"tagline": "A hazy sunset beach like an early-2000s karaoke disc, four count-in dots, thick-outlined lyrics filling in color for MALE / FEMALE parts.",
+"palette": [
+"#FF8A3D",
+"#FF5E8A",
+"#6A3FA0",
+"#FFF1B0",
+"#3B2E6E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"funny punchline / 80s-90s nostalgia"
+],
+"order": 1156,
+"technique": [
+"webgl-shader",
+"dom"
+],
+"difficulty": 2,
+"guide": "lumreels/158.md"
+},
+{
+"id": "lumreels-159",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Bài chòi game show",
+"tagline": "Three thatched bamboo huts from Central Vietnam turned into a game show: cards pop out of a tube, flip in 3D, a WINNER flag goes up.",
+"palette": [
+"#FFE2A3",
+"#FFB27A",
+"#F3D9A4",
+"#D7262E",
+"#F6C12E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"quiz / tips on cards / prize win"
+],
+"order": 1157,
+"technique": [
+"svg",
+"dom",
+"three"
+],
+"difficulty": 3,
+"guide": "lumreels/159.md"
+},
+{
+"id": "lumreels-160",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Bánh mì cart pit stop",
+"tagline": "A street bánh mì cart becomes a pit-stop crew: colored gloves add each priced layer, a red timer flashes, the sandwich crosses the finish line.",
+"palette": [
+"#F6E7B8",
+"#E9D497",
+"#9A9A94",
+"#1F9E8F",
+"#F5C531"
+],
+"bgm": "bento_warm",
+"best_for": [
+"cost breakdown / quick process"
+],
+"order": 1158,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/160.md"
+},
+{
+"id": "lumreels-161",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Bánh chưng wrapping race",
+"tagline": "Wrapping a Tet rice cake as a speedrun: leaves folded crease by crease, tied with strings, then the string cuts the cake into 4 portions.",
+"palette": [
+"#C99A63",
+"#B4844F",
+"#2F7D32",
+"#4FA34F",
+"#7FB069"
+],
+"bgm": "bento_warm",
+"best_for": [
+"4-step process / splitting a budget"
+],
+"order": 1159,
+"technique": [
+"svg",
+"canvas2d",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/161.md"
+},
+{
+"id": "lumreels-162",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Domino wave of roof tiles",
+"tagline": "Yin-yang roof tiles in the old quarter flip like dominoes, a light wave running diagonally; when two chains meet, the roof reveals giant letters.",
+"palette": [
+"#FFD9A0",
+"#F6A98A",
+"#5A2010",
+"#C4572E",
+"#E07A48"
+],
+"bgm": "bento_warm",
+"best_for": [
+"chain reaction / small habits, big results"
+],
+"order": 1160,
+"technique": [
+"three",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/162.md"
+},
+{
+"id": "lumreels-163",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Calligraphy slash",
+"tagline": "Red Tet paper, letter blocks and fruit fly up and get slashed by ink-spraying brush strokes; three slashes form a calligraphy word.",
+"palette": [
+"#C8161D",
+"#A80F16",
+"#E9C46A",
+"#141012",
+"#F2C14E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"greetings / motivation / decisive tips"
+],
+"order": 1161,
+"technique": [
+"canvas2d",
+"svg",
+"dom"
+],
+"difficulty": 3,
+"guide": "lumreels/163.md"
+},
+{
+"id": "lumreels-164",
+"source": "lumreels",
+"collection": "lumreels-viet-nam",
+"collection_title": "LumReels · Vietnamese culture",
+"title": "Diffraction áo dài",
+"tagline": "Two purple Huế áo dài panels curve into an S with grating-like rainbow sheen, swatch cards fly in, a sweep of fabric splits the light into the title.",
+"palette": [
+"#E8F04A",
+"#D7E23A",
+"#5B2A86",
+"#8A55C2",
+"#2E1248"
+],
+"bgm": "bento_warm",
+"best_for": [
+"fashion / shopping / launch"
+],
+"order": 1162,
+"technique": [
+"webgl-shader",
+"svg",
+"dom"
+],
+"difficulty": 4,
+"guide": "lumreels/164.md"
+},
+{
+"id": "lemo-caption-news",
+"source": "lemo",
+"collection": "lemo-edit-documentary",
+"collection_title": "Looks · Edit & Documentary",
+"title": "Caption News",
+"tagline": "News cut driven by big bold captions and lower-third bars.",
+"palette": [
+"#F3EBDD",
+"#1B1B1B",
+"#C8352B",
+"#2B4C7E"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Edit & Documentary"
+],
+"order": 3001,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-1920s-newsreel",
+"source": "lemo",
+"collection": "lemo-edit-documentary",
+"collection_title": "Looks · Edit & Documentary",
+"title": "1920s Newsreel",
+"tagline": "Flickering sepia silent-era newsreel with title cards and iris wipes.",
+"palette": [
+"#F3EBDD",
+"#1B1B1B",
+"#C8352B",
+"#2B4C7E"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Edit & Documentary"
+],
+"order": 3002,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-live-countdown-split-screen",
+"source": "lemo",
+"collection": "lemo-edit-documentary",
+"collection_title": "Looks · Edit & Documentary",
+"title": "Live Countdown Split-screen",
+"tagline": "Split screen with a running countdown clock and live-feed boxes.",
+"palette": [
+"#F3EBDD",
+"#1B1B1B",
+"#C8352B",
+"#2B4C7E"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Edit & Documentary"
+],
+"order": 3003,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-city-symphony",
+"source": "lemo",
+"collection": "lemo-edit-documentary",
+"collection_title": "Looks · Edit & Documentary",
+"title": "City Symphony",
+"tagline": "Rhythmic montage of city motion cut to a visual beat.",
+"palette": [
+"#F3EBDD",
+"#1B1B1B",
+"#C8352B",
+"#2B4C7E"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Edit & Documentary"
+],
+"order": 3004,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-visual-investigation",
+"source": "lemo",
+"collection": "lemo-edit-documentary",
+"collection_title": "Looks · Edit & Documentary",
+"title": "Visual Investigation",
+"tagline": "Evidence board with pinned cards, red string and map pins.",
+"palette": [
+"#F3EBDD",
+"#1B1B1B",
+"#C8352B",
+"#2B4C7E"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Edit & Documentary"
+],
+"order": 3005,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-constructivist-montage",
+"source": "lemo",
+"collection": "lemo-edit-documentary",
+"collection_title": "Looks · Edit & Documentary",
+"title": "Constructivist Montage",
+"tagline": "Angled red, black and cream poster montage with heavy diagonals.",
+"palette": [
+"#F3EBDD",
+"#1B1B1B",
+"#C8352B",
+"#2B4C7E"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Edit & Documentary"
+],
+"order": 3006,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-sports-telestrator",
+"source": "lemo",
+"collection": "lemo-edit-documentary",
+"collection_title": "Looks · Edit & Documentary",
+"title": "Sports Telestrator",
+"tagline": "Freehand arrows, circles and trails drawn over the action.",
+"palette": [
+"#F3EBDD",
+"#1B1B1B",
+"#C8352B",
+"#2B4C7E"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Edit & Documentary"
+],
+"order": 3007,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-broadcast-news-package",
+"source": "lemo",
+"collection": "lemo-edit-documentary",
+"collection_title": "Looks · Edit & Documentary",
+"title": "Broadcast News Package",
+"tagline": "TV news bumpers, tickers, studio graphics and a headline stack.",
+"palette": [
+"#F3EBDD",
+"#1B1B1B",
+"#C8352B",
+"#2B4C7E"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Edit & Documentary"
+],
+"order": 3008,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-crayon-picture-book",
+"source": "lemo",
+"collection": "lemo-painting-illustration",
+"collection_title": "Looks · Painting & Illustration",
+"title": "Crayon Picture Book",
+"tagline": "Waxy crayon strokes on rough paper, picture-book scenes.",
+"palette": [
+"#F6EFE0",
+"#3A6EA5",
+"#E07A3F",
+"#6B8F4E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Painting & Illustration"
+],
+"order": 3009,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-watercolor-brush",
+"source": "lemo",
+"collection": "lemo-painting-illustration",
+"collection_title": "Looks · Painting & Illustration",
+"title": "Watercolor Brush",
+"tagline": "Wet washes, soft bleeds and brush-stroke reveals.",
+"palette": [
+"#F6EFE0",
+"#3A6EA5",
+"#E07A3F",
+"#6B8F4E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Painting & Illustration"
+],
+"order": 3010,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-impasto-oil-painting",
+"source": "lemo",
+"collection": "lemo-painting-illustration",
+"collection_title": "Looks · Painting & Illustration",
+"title": "Impasto Oil Painting",
+"tagline": "Thick oil strokes with visible ridges and a slow painterly build.",
+"palette": [
+"#F6EFE0",
+"#3A6EA5",
+"#E07A3F",
+"#6B8F4E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Painting & Illustration"
+],
+"order": 3011,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-urban-sketch",
+"source": "lemo",
+"collection": "lemo-painting-illustration",
+"collection_title": "Looks · Painting & Illustration",
+"title": "Urban Sketch",
+"tagline": "Loose ink-and-wash location sketches with handwritten notes.",
+"palette": [
+"#F6EFE0",
+"#3A6EA5",
+"#E07A3F",
+"#6B8F4E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Painting & Illustration"
+],
+"order": 3012,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-colored-pencil-science-illustration",
+"source": "lemo",
+"collection": "lemo-painting-illustration",
+"collection_title": "Looks · Painting & Illustration",
+"title": "Colored-Pencil Science Illustration",
+"tagline": "Fine hatched colored-pencil plates with labelled parts.",
+"palette": [
+"#F6EFE0",
+"#3A6EA5",
+"#E07A3F",
+"#6B8F4E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Painting & Illustration"
+],
+"order": 3013,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-one-line-drawing",
+"source": "lemo",
+"collection": "lemo-sketch-board",
+"collection_title": "Looks · Sketch & Board",
+"title": "One-line Drawing",
+"tagline": "A single continuous line that draws each idea.",
+"palette": [
+"#FAFAF5",
+"#222222",
+"#2F6FDE",
+"#E4572E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Sketch & Board"
+],
+"order": 3014,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-whiteboard-explainer",
+"source": "lemo",
+"collection": "lemo-sketch-board",
+"collection_title": "Looks · Sketch & Board",
+"title": "Whiteboard Explainer",
+"tagline": "Marker drawings appearing on a white board, hand-wipe transitions.",
+"palette": [
+"#FAFAF5",
+"#222222",
+"#2F6FDE",
+"#E4572E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Sketch & Board"
+],
+"order": 3015,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-chalkboard",
+"source": "lemo",
+"collection": "lemo-sketch-board",
+"collection_title": "Looks · Sketch & Board",
+"title": "Chalkboard",
+"tagline": "Chalk lines and dust on a dark green board.",
+"palette": [
+"#FAFAF5",
+"#222222",
+"#2F6FDE",
+"#E4572E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Sketch & Board"
+],
+"order": 3016,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-sketchnote",
+"source": "lemo",
+"collection": "lemo-sketch-board",
+"collection_title": "Looks · Sketch & Board",
+"title": "Sketchnote",
+"tagline": "Hand-lettered notes with arrows, banners and doodle icons.",
+"palette": [
+"#FAFAF5",
+"#222222",
+"#2F6FDE",
+"#E4572E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Sketch & Board"
+],
+"order": 3017,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-stick-figure-explainer",
+"source": "lemo",
+"collection": "lemo-sketch-board",
+"collection_title": "Looks · Sketch & Board",
+"title": "Stick-figure Explainer",
+"tagline": "Simple stick figures acting out the idea with labels.",
+"palette": [
+"#FAFAF5",
+"#222222",
+"#2F6FDE",
+"#E4572E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Sketch & Board"
+],
+"order": 3018,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-tablet-sketch-explainer",
+"source": "lemo",
+"collection": "lemo-sketch-board",
+"collection_title": "Looks · Sketch & Board",
+"title": "Tablet Sketch Explainer",
+"tagline": "Digital pen sketches with a visible cursor and undo-style redraws.",
+"palette": [
+"#FAFAF5",
+"#222222",
+"#2F6FDE",
+"#E4572E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Sketch & Board"
+],
+"order": 3019,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-marker-on-paper",
+"source": "lemo",
+"collection": "lemo-sketch-board",
+"collection_title": "Looks · Sketch & Board",
+"title": "Marker on Paper",
+"tagline": "Fat markers on paper with bright flat fills and wobbly lines.",
+"palette": [
+"#FAFAF5",
+"#222222",
+"#2F6FDE",
+"#E4572E"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Sketch & Board"
+],
+"order": 3020,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-chinese-ink-wash",
+"source": "lemo",
+"collection": "lemo-traditional-crafts",
+"collection_title": "Looks · Traditional Crafts",
+"title": "Chinese Ink Wash",
+"tagline": "Black ink washes, empty space and a red seal stamp.",
+"palette": [
+"#F1E4C8",
+"#B3261E",
+"#1D1D1B",
+"#C9A227"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Traditional Crafts"
+],
+"order": 3021,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-shadow-puppetry",
+"source": "lemo",
+"collection": "lemo-traditional-crafts",
+"collection_title": "Looks · Traditional Crafts",
+"title": "Shadow Puppetry",
+"tagline": "Backlit cut-out puppets moving on a glowing screen.",
+"palette": [
+"#F1E4C8",
+"#B3261E",
+"#1D1D1B",
+"#C9A227"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Traditional Crafts"
+],
+"order": 3022,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-ukiyo-e",
+"source": "lemo",
+"collection": "lemo-traditional-crafts",
+"collection_title": "Looks · Traditional Crafts",
+"title": "Ukiyo-e",
+"tagline": "Flat woodblock colour, bold outlines, waves and cartouche titles.",
+"palette": [
+"#F1E4C8",
+"#B3261E",
+"#1D1D1B",
+"#C9A227"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Traditional Crafts"
+],
+"order": 3023,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-red-paper-cut",
+"source": "lemo",
+"collection": "lemo-traditional-crafts",
+"collection_title": "Looks · Traditional Crafts",
+"title": "Red Paper-cut",
+"tagline": "Symmetrical red paper-cut figures unfolding on a plain ground.",
+"palette": [
+"#F1E4C8",
+"#B3261E",
+"#1D1D1B",
+"#C9A227"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Traditional Crafts"
+],
+"order": 3024,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-paper-cut-lightbox",
+"source": "lemo",
+"collection": "lemo-traditional-crafts",
+"collection_title": "Looks · Traditional Crafts",
+"title": "Paper-cut Lightbox",
+"tagline": "Layered paper cut-outs lit from behind in a shadow box.",
+"palette": [
+"#F1E4C8",
+"#B3261E",
+"#1D1D1B",
+"#C9A227"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Traditional Crafts"
+],
+"order": 3025,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-stained-glass",
+"source": "lemo",
+"collection": "lemo-traditional-crafts",
+"collection_title": "Looks · Traditional Crafts",
+"title": "Stained Glass",
+"tagline": "Leaded coloured panes lit from behind with glowing edges.",
+"palette": [
+"#F1E4C8",
+"#B3261E",
+"#1D1D1B",
+"#C9A227"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Traditional Crafts"
+],
+"order": 3026,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-gilded-illumination",
+"source": "lemo",
+"collection": "lemo-traditional-crafts",
+"collection_title": "Looks · Traditional Crafts",
+"title": "Gilded Illumination",
+"tagline": "Manuscript pages with gold leaf, ornate capitals and borders.",
+"palette": [
+"#F1E4C8",
+"#B3261E",
+"#1D1D1B",
+"#C9A227"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Traditional Crafts"
+],
+"order": 3027,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-risograph",
+"source": "lemo",
+"collection": "lemo-print-printmaking",
+"collection_title": "Looks · Print & Printmaking",
+"title": "Risograph",
+"tagline": "Two or three spot inks with misregistration and grain.",
+"palette": [
+"#F4EFE6",
+"#E4572E",
+"#1E5AA8",
+"#222222"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Print & Printmaking"
+],
+"order": 3028,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-halftone-dossier",
+"source": "lemo",
+"collection": "lemo-print-printmaking",
+"collection_title": "Looks · Print & Printmaking",
+"title": "Halftone Dossier",
+"tagline": "Coarse halftone dots, stamped labels and a case-file layout.",
+"palette": [
+"#F4EFE6",
+"#E4572E",
+"#1E5AA8",
+"#222222"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Print & Printmaking"
+],
+"order": 3029,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-woodcut",
+"source": "lemo",
+"collection": "lemo-print-printmaking",
+"collection_title": "Looks · Print & Printmaking",
+"title": "Woodcut",
+"tagline": "Carved black lines on cream paper, chunky and rough.",
+"palette": [
+"#F4EFE6",
+"#E4572E",
+"#1E5AA8",
+"#222222"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Print & Printmaking"
+],
+"order": 3030,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-copperplate-engraving",
+"source": "lemo",
+"collection": "lemo-print-printmaking",
+"collection_title": "Looks · Print & Printmaking",
+"title": "Copperplate Engraving",
+"tagline": "Fine engraved hatching in one ink on aged paper.",
+"palette": [
+"#F4EFE6",
+"#E4572E",
+"#1E5AA8",
+"#222222"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Print & Printmaking"
+],
+"order": 3031,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-silkscreen-travel-poster",
+"source": "lemo",
+"collection": "lemo-print-printmaking",
+"collection_title": "Looks · Print & Printmaking",
+"title": "Silkscreen Travel Poster",
+"tagline": "Flat layered colours, sunburst skies and bold poster type.",
+"palette": [
+"#F4EFE6",
+"#E4572E",
+"#1E5AA8",
+"#222222"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Print & Printmaking"
+],
+"order": 3032,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-scratchboard-long-take",
+"source": "lemo",
+"collection": "lemo-print-printmaking",
+"collection_title": "Looks · Print & Printmaking",
+"title": "Scratchboard Long Take",
+"tagline": "White lines scratched out of black, one slow continuous move.",
+"palette": [
+"#F4EFE6",
+"#E4572E",
+"#1E5AA8",
+"#222222"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Print & Printmaking"
+],
+"order": 3033,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-pop-art",
+"source": "lemo",
+"collection": "lemo-print-printmaking",
+"collection_title": "Looks · Print & Printmaking",
+"title": "Pop Art",
+"tagline": "Comic dots, thick outlines and loud primary colours.",
+"palette": [
+"#F4EFE6",
+"#E4572E",
+"#1E5AA8",
+"#222222"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Print & Printmaking"
+],
+"order": 3034,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-vintage-engraving-collage",
+"source": "lemo",
+"collection": "lemo-print-printmaking",
+"collection_title": "Looks · Print & Printmaking",
+"title": "Vintage Engraving Collage",
+"tagline": "Cut-out old engravings collaged into surreal scenes.",
+"palette": [
+"#F4EFE6",
+"#E4572E",
+"#1E5AA8",
+"#222222"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Print & Printmaking"
+],
+"order": 3035,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-swiss-motion-graphics",
+"source": "lemo",
+"collection": "lemo-graphic-type",
+"collection_title": "Looks · Graphic & Type",
+"title": "Swiss Motion Graphics",
+"tagline": "Grid-based type and shapes with precise, fast movement.",
+"palette": [
+"#F2F0EA",
+"#111111",
+"#D7261E",
+"#1B3A8A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Graphic & Type"
+],
+"order": 3036,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-60s-spy-title-sequence",
+"source": "lemo",
+"collection": "lemo-graphic-type",
+"collection_title": "Looks · Graphic & Type",
+"title": "60s Spy Title Sequence",
+"tagline": "Silhouettes, bold shapes and stylised type in a retro title reel.",
+"palette": [
+"#F2F0EA",
+"#111111",
+"#D7261E",
+"#1B3A8A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Graphic & Type"
+],
+"order": 3037,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-art-deco",
+"source": "lemo",
+"collection": "lemo-graphic-type",
+"collection_title": "Looks · Graphic & Type",
+"title": "Art Deco",
+"tagline": "Gold lines, symmetry, fans and geometric ornament on dark ground.",
+"palette": [
+"#F2F0EA",
+"#111111",
+"#D7261E",
+"#1B3A8A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Graphic & Type"
+],
+"order": 3038,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-pictogram-motion",
+"source": "lemo",
+"collection": "lemo-graphic-type",
+"collection_title": "Looks · Graphic & Type",
+"title": "Pictogram Motion",
+"tagline": "Simple icon people and objects that morph into each other.",
+"palette": [
+"#F2F0EA",
+"#111111",
+"#D7261E",
+"#1B3A8A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Graphic & Type"
+],
+"order": 3039,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-bauhaus-shapes",
+"source": "lemo",
+"collection": "lemo-graphic-type",
+"collection_title": "Looks · Graphic & Type",
+"title": "Bauhaus Shapes",
+"tagline": "Circles, squares and triangles in primaries assembling ideas.",
+"palette": [
+"#F2F0EA",
+"#111111",
+"#D7261E",
+"#1B3A8A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Graphic & Type"
+],
+"order": 3040,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-scale-zoom-explainer",
+"source": "lemo",
+"collection": "lemo-graphic-type",
+"collection_title": "Looks · Graphic & Type",
+"title": "Scale Zoom Explainer",
+"tagline": "Continuous zoom from the very small to the very large.",
+"palette": [
+"#F2F0EA",
+"#111111",
+"#D7261E",
+"#1B3A8A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Graphic & Type"
+],
+"order": 3041,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-text-flash-cuts",
+"source": "lemo",
+"collection": "lemo-graphic-type",
+"collection_title": "Looks · Graphic & Type",
+"title": "Text Flash Cuts",
+"tagline": "Rapid single-word cuts, kinetic type on flat colour.",
+"palette": [
+"#F2F0EA",
+"#111111",
+"#D7261E",
+"#1B3A8A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Graphic & Type"
+],
+"order": 3042,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-silhouette-rhythm",
+"source": "lemo",
+"collection": "lemo-graphic-type",
+"collection_title": "Looks · Graphic & Type",
+"title": "Silhouette Rhythm",
+"tagline": "Flat black silhouettes moving in rhythm against bright fields.",
+"palette": [
+"#F2F0EA",
+"#111111",
+"#D7261E",
+"#1B3A8A"
+],
+"bgm": "editorial_pulse",
+"best_for": [
+"Graphic & Type"
+],
+"order": 3043,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-blueprint",
+"source": "lemo",
+"collection": "lemo-line-diagrams",
+"collection_title": "Looks · Line Diagrams",
+"title": "Blueprint",
+"tagline": "White technical lines on blueprint blue with dimensions.",
+"palette": [
+"#0B3D91",
+"#FFFFFF",
+"#9CC9FF",
+"#F5B700"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Line Diagrams"
+],
+"order": 3044,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-isometric-infographic",
+"source": "lemo",
+"collection": "lemo-line-diagrams",
+"collection_title": "Looks · Line Diagrams",
+"title": "Isometric Infographic",
+"tagline": "Clean isometric blocks and callouts showing a system.",
+"palette": [
+"#0B3D91",
+"#FFFFFF",
+"#9CC9FF",
+"#F5B700"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Line Diagrams"
+],
+"order": 3045,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-exploded-teardown",
+"source": "lemo",
+"collection": "lemo-line-diagrams",
+"collection_title": "Looks · Line Diagrams",
+"title": "Exploded Teardown",
+"tagline": "A product pulled apart part by part with leader lines.",
+"palette": [
+"#0B3D91",
+"#FFFFFF",
+"#9CC9FF",
+"#F5B700"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Line Diagrams"
+],
+"order": 3046,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-line-art-cutaway",
+"source": "lemo",
+"collection": "lemo-line-diagrams",
+"collection_title": "Looks · Line Diagrams",
+"title": "Line-Art Cutaway",
+"tagline": "Thin-line cutaway view revealing the inside.",
+"palette": [
+"#0B3D91",
+"#FFFFFF",
+"#9CC9FF",
+"#F5B700"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Line Diagrams"
+],
+"order": 3047,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-color-coded-mechanism",
+"source": "lemo",
+"collection": "lemo-line-diagrams",
+"collection_title": "Looks · Line Diagrams",
+"title": "Color-Coded Mechanism",
+"tagline": "A mechanism with each part in its own colour, moving in sequence.",
+"palette": [
+"#0B3D91",
+"#FFFFFF",
+"#9CC9FF",
+"#F5B700"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Line Diagrams"
+],
+"order": 3048,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-instruction-manual-art",
+"source": "lemo",
+"collection": "lemo-line-diagrams",
+"collection_title": "Looks · Line Diagrams",
+"title": "Instruction Manual Art",
+"tagline": "Flat-pack manual steps, numbered and arrowed.",
+"palette": [
+"#0B3D91",
+"#FFFFFF",
+"#9CC9FF",
+"#F5B700"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Line Diagrams"
+],
+"order": 3049,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-pen-plotter",
+"source": "lemo",
+"collection": "lemo-line-diagrams",
+"collection_title": "Looks · Line Diagrams",
+"title": "Pen Plotter",
+"tagline": "Thin pen-plotter lines drawn path by path with a moving pen.",
+"palette": [
+"#0B3D91",
+"#FFFFFF",
+"#9CC9FF",
+"#F5B700"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Line Diagrams"
+],
+"order": 3050,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-assembly-line-diagram",
+"source": "lemo",
+"collection": "lemo-line-diagrams",
+"collection_title": "Looks · Line Diagrams",
+"title": "Assembly-Line Diagram",
+"tagline": "Items travelling along a conveyor through labelled stations.",
+"palette": [
+"#0B3D91",
+"#FFFFFF",
+"#9CC9FF",
+"#F5B700"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Line Diagrams"
+],
+"order": 3051,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-1930s-rubber-hose-cartoon",
+"source": "lemo",
+"collection": "lemo-cartoons",
+"collection_title": "Looks · Cartoons",
+"title": "1930s Rubber Hose Cartoon",
+"tagline": "Bouncy noodle limbs, pie eyes and ink-and-paint backgrounds.",
+"palette": [
+"#FFF3C4",
+"#111111",
+"#E63946",
+"#3A86FF"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Cartoons"
+],
+"order": 3052,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-80s-cel-anime",
+"source": "lemo",
+"collection": "lemo-cartoons",
+"collection_title": "Looks · Cartoons",
+"title": "80s Cel Anime",
+"tagline": "Cel shading, speed lines, sunset gradients and glints.",
+"palette": [
+"#FFF3C4",
+"#111111",
+"#E63946",
+"#3A86FF"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Cartoons"
+],
+"order": 3053,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-sci-fi-sitcom-toon",
+"source": "lemo",
+"collection": "lemo-cartoons",
+"collection_title": "Looks · Cartoons",
+"title": "Sci-Fi Sitcom Toon",
+"tagline": "Flat family-sitcom cartoon with retro-futuristic sets.",
+"palette": [
+"#FFF3C4",
+"#111111",
+"#E63946",
+"#3A86FF"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Cartoons"
+],
+"order": 3054,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-mid-century-cartoon",
+"source": "lemo",
+"collection": "lemo-cartoons",
+"collection_title": "Looks · Cartoons",
+"title": "Mid-century Cartoon",
+"tagline": "Limited-animation shapes, textured flats and jazzy colour.",
+"palette": [
+"#FFF3C4",
+"#111111",
+"#E63946",
+"#3A86FF"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Cartoons"
+],
+"order": 3055,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-comic-history-cartoon",
+"source": "lemo",
+"collection": "lemo-cartoons",
+"collection_title": "Looks · Cartoons",
+"title": "Comic History Cartoon",
+"tagline": "Comic-strip history lessons with caricature figures and captions.",
+"palette": [
+"#FFF3C4",
+"#111111",
+"#E63946",
+"#3A86FF"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Cartoons"
+],
+"order": 3056,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-manga-panels",
+"source": "lemo",
+"collection": "lemo-cartoons",
+"collection_title": "Looks · Cartoons",
+"title": "Manga Panels",
+"tagline": "Black-and-white manga panels with screentone and impact lines.",
+"palette": [
+"#FFF3C4",
+"#111111",
+"#E63946",
+"#3A86FF"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Cartoons"
+],
+"order": 3057,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-16-bit-pixel-rpg",
+"source": "lemo",
+"collection": "lemo-games",
+"collection_title": "Looks · Games",
+"title": "16-bit Pixel RPG",
+"tagline": "Pixel-art overworld, dialogue boxes and menu windows.",
+"palette": [
+"#1B1B3A",
+"#69DC9E",
+"#F7B801",
+"#EE4266"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Games"
+],
+"order": 3058,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-2-5d-pixel-art",
+"source": "lemo",
+"collection": "lemo-games",
+"collection_title": "Looks · Games",
+"title": "2.5D Pixel Art",
+"tagline": "Pixel sprites on lit 3D-looking stages with depth.",
+"palette": [
+"#1B1B3A",
+"#69DC9E",
+"#F7B801",
+"#EE4266"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Games"
+],
+"order": 3059,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-microgame-frenzy",
+"source": "lemo",
+"collection": "lemo-games",
+"collection_title": "Looks · Games",
+"title": "Microgame Frenzy",
+"tagline": "Five-second microgames with bold instructions and timers.",
+"palette": [
+"#1B1B3A",
+"#69DC9E",
+"#F7B801",
+"#EE4266"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Games"
+],
+"order": 3060,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-rhythm-game-show",
+"source": "lemo",
+"collection": "lemo-games",
+"collection_title": "Looks · Games",
+"title": "Rhythm Game Show",
+"tagline": "Note lanes, combos and score bursts driven by the beat.",
+"palette": [
+"#1B1B3A",
+"#69DC9E",
+"#F7B801",
+"#EE4266"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Games"
+],
+"order": 3061,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-crt-ascii-terminal",
+"source": "lemo",
+"collection": "lemo-film-tape",
+"collection_title": "Looks · Film & Tape",
+"title": "CRT ASCII Terminal",
+"tagline": "Green glowing terminal text and ASCII art on a curved CRT.",
+"palette": [
+"#14110F",
+"#E8D9B5",
+"#8A7F6A",
+"#C7B27A"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Film & Tape"
+],
+"order": 3062,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-1920s-silent-film",
+"source": "lemo",
+"collection": "lemo-film-tape",
+"collection_title": "Looks · Film & Tape",
+"title": "1920s Silent Film",
+"tagline": "Black-and-white frames, intertitles, flicker and gate weave.",
+"palette": [
+"#14110F",
+"#E8D9B5",
+"#8A7F6A",
+"#C7B27A"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Film & Tape"
+],
+"order": 3063,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-liminal-found-footage",
+"source": "lemo",
+"collection": "lemo-film-tape",
+"collection_title": "Looks · Film & Tape",
+"title": "Liminal Found Footage",
+"tagline": "Low-fi empty-space footage with timestamps and unease.",
+"palette": [
+"#14110F",
+"#E8D9B5",
+"#8A7F6A",
+"#C7B27A"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Film & Tape"
+],
+"order": 3064,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-scratch-film",
+"source": "lemo",
+"collection": "lemo-film-tape",
+"collection_title": "Looks · Film & Tape",
+"title": "Scratch Film",
+"tagline": "Scratched, dusty film stock with bursts of cue marks.",
+"palette": [
+"#14110F",
+"#E8D9B5",
+"#8A7F6A",
+"#C7B27A"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Film & Tape"
+],
+"order": 3065,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-double-exposure",
+"source": "lemo",
+"collection": "lemo-film-tape",
+"collection_title": "Looks · Film & Tape",
+"title": "Double Exposure",
+"tagline": "Two images blended in silhouettes and fades.",
+"palette": [
+"#14110F",
+"#E8D9B5",
+"#8A7F6A",
+"#C7B27A"
+],
+"bgm": "docu_drone",
+"best_for": [
+"Film & Tape"
+],
+"order": 3066,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-dark-tech-keynote",
+"source": "lemo",
+"collection": "lemo-screens-interfaces",
+"collection_title": "Looks · Screens & Interfaces",
+"title": "Dark Tech Keynote",
+"tagline": "Dark stage, huge product type and glowing UI mockups.",
+"palette": [
+"#0F1115",
+"#7DF9FF",
+"#FFFFFF",
+"#FF4D6D"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Screens & Interfaces"
+],
+"order": 3067,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-sci-fi-hologram-hud",
+"source": "lemo",
+"collection": "lemo-screens-interfaces",
+"collection_title": "Looks · Screens & Interfaces",
+"title": "Sci-fi Hologram HUD",
+"tagline": "Cyan hologram panels, scan lines and targeting reticles.",
+"palette": [
+"#0F1115",
+"#7DF9FF",
+"#FFFFFF",
+"#FF4D6D"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Screens & Interfaces"
+],
+"order": 3068,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-tabletop-app-flythrough",
+"source": "lemo",
+"collection": "lemo-screens-interfaces",
+"collection_title": "Looks · Screens & Interfaces",
+"title": "Tabletop App Flythrough",
+"tagline": "Camera gliding over an app interface laid out on a table.",
+"palette": [
+"#0F1115",
+"#7DF9FF",
+"#FFFFFF",
+"#FF4D6D"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Screens & Interfaces"
+],
+"order": 3069,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-spreadsheet-film",
+"source": "lemo",
+"collection": "lemo-screens-interfaces",
+"collection_title": "Looks · Screens & Interfaces",
+"title": "Spreadsheet Film",
+"tagline": "A spreadsheet whose cells animate into the story.",
+"palette": [
+"#0F1115",
+"#7DF9FF",
+"#FFFFFF",
+"#FF4D6D"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Screens & Interfaces"
+],
+"order": 3070,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-1-bit-dither",
+"source": "lemo",
+"collection": "lemo-screens-interfaces",
+"collection_title": "Looks · Screens & Interfaces",
+"title": "1-bit Dither",
+"tagline": "Black-and-white dithered pixels with a vintage Mac feel.",
+"palette": [
+"#0F1115",
+"#7DF9FF",
+"#FFFFFF",
+"#FF4D6D"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Screens & Interfaces"
+],
+"order": 3071,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-circuit-board",
+"source": "lemo",
+"collection": "lemo-light-lines",
+"collection_title": "Looks · Light & Lines",
+"title": "Circuit Board",
+"tagline": "Glowing traces and chips routing signals across a board.",
+"palette": [
+"#05070D",
+"#00F0FF",
+"#FF2E97",
+"#F9F871"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Light & Lines"
+],
+"order": 3072,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-firefly-pointillism",
+"source": "lemo",
+"collection": "lemo-light-lines",
+"collection_title": "Looks · Light & Lines",
+"title": "Firefly Pointillism",
+"tagline": "Thousands of glowing dots forming shapes in the dark.",
+"palette": [
+"#05070D",
+"#00F0FF",
+"#FF2E97",
+"#F9F871"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Light & Lines"
+],
+"order": 3073,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-flow-field-wind-lines",
+"source": "lemo",
+"collection": "lemo-light-lines",
+"collection_title": "Looks · Light & Lines",
+"title": "Flow-field Wind Lines",
+"tagline": "Thin flowing lines following a wind-like field.",
+"palette": [
+"#05070D",
+"#00F0FF",
+"#FF2E97",
+"#F9F871"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Light & Lines"
+],
+"order": 3074,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-oscilloscope-math",
+"source": "lemo",
+"collection": "lemo-light-lines",
+"collection_title": "Looks · Light & Lines",
+"title": "Oscilloscope Math",
+"tagline": "Phosphor-green curves and Lissajous figures on a scope grid.",
+"palette": [
+"#05070D",
+"#00F0FF",
+"#FF2E97",
+"#F9F871"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Light & Lines"
+],
+"order": 3075,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-neon-tubes",
+"source": "lemo",
+"collection": "lemo-light-lines",
+"collection_title": "Looks · Light & Lines",
+"title": "Neon Tubes",
+"tagline": "Bent glowing neon tubes with flicker on a dark wall.",
+"palette": [
+"#05070D",
+"#00F0FF",
+"#FF2E97",
+"#F9F871"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Light & Lines"
+],
+"order": 3076,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-brick-toy",
+"source": "lemo",
+"collection": "lemo-3d-miniature",
+"collection_title": "Looks · 3D & Miniature",
+"title": "Brick Toy",
+"tagline": "Scenes built from chunky snap-together toy bricks.",
+"palette": [
+"#F7F1E3",
+"#FF6F59",
+"#43AA8B",
+"#254441"
+],
+"bgm": "bento_warm",
+"best_for": [
+"3D & Miniature"
+],
+"order": 3077,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-paper-pop-up-book",
+"source": "lemo",
+"collection": "lemo-3d-miniature",
+"collection_title": "Looks · 3D & Miniature",
+"title": "Paper Pop-up Book",
+"tagline": "Pages that fold up into layered paper scenes.",
+"palette": [
+"#F7F1E3",
+"#FF6F59",
+"#43AA8B",
+"#254441"
+],
+"bgm": "bento_warm",
+"best_for": [
+"3D & Miniature"
+],
+"order": 3078,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-tilt-shift-miniature",
+"source": "lemo",
+"collection": "lemo-3d-miniature",
+"collection_title": "Looks · 3D & Miniature",
+"title": "Tilt-Shift Miniature",
+"tagline": "Real-world scenes shrunk with strong depth-of-field blur.",
+"palette": [
+"#F7F1E3",
+"#FF6F59",
+"#43AA8B",
+"#254441"
+],
+"bgm": "bento_warm",
+"best_for": [
+"3D & Miniature"
+],
+"order": 3079,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-low-poly-isometric-island",
+"source": "lemo",
+"collection": "lemo-3d-miniature",
+"collection_title": "Looks · 3D & Miniature",
+"title": "Low-poly Isometric Island",
+"tagline": "A faceted low-poly island seen from a fixed isometric angle.",
+"palette": [
+"#F7F1E3",
+"#FF6F59",
+"#43AA8B",
+"#254441"
+],
+"bgm": "bento_warm",
+"best_for": [
+"3D & Miniature"
+],
+"order": 3080,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-glass-product-render",
+"source": "lemo",
+"collection": "lemo-3d-miniature",
+"collection_title": "Looks · 3D & Miniature",
+"title": "Glass Product Render",
+"tagline": "Glossy glass and chrome product shots with soft reflections.",
+"palette": [
+"#F7F1E3",
+"#FF6F59",
+"#43AA8B",
+"#254441"
+],
+"bgm": "bento_warm",
+"best_for": [
+"3D & Miniature"
+],
+"order": 3081,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-memphis-diorama",
+"source": "lemo",
+"collection": "lemo-3d-miniature",
+"collection_title": "Looks · 3D & Miniature",
+"title": "Memphis Diorama",
+"tagline": "Playful 80s Memphis shapes and patterns as a 3D diorama.",
+"palette": [
+"#F7F1E3",
+"#FF6F59",
+"#43AA8B",
+"#254441"
+],
+"bgm": "bento_warm",
+"best_for": [
+"3D & Miniature"
+],
+"order": 3082,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-isometric-people-scene",
+"source": "lemo",
+"collection": "lemo-3d-miniature",
+"collection_title": "Looks · 3D & Miniature",
+"title": "Isometric People Scene",
+"tagline": "Small isometric people acting out a scene in a cutaway room.",
+"palette": [
+"#F7F1E3",
+"#FF6F59",
+"#43AA8B",
+"#254441"
+],
+"bgm": "bento_warm",
+"best_for": [
+"3D & Miniature"
+],
+"order": 3083,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-crayon-world-3d",
+"source": "lemo",
+"collection": "lemo-3d-miniature",
+"collection_title": "Looks · 3D & Miniature",
+"title": "Crayon World 3D",
+"tagline": "A 3D world textured like children's crayon drawings.",
+"palette": [
+"#F7F1E3",
+"#FF6F59",
+"#43AA8B",
+"#254441"
+],
+"bgm": "bento_warm",
+"best_for": [
+"3D & Miniature"
+],
+"order": 3084,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-satellite-briefing",
+"source": "lemo",
+"collection": "lemo-instruments-evidence",
+"collection_title": "Looks · Instruments & Evidence",
+"title": "Satellite Briefing",
+"tagline": "Satellite imagery with grid overlays, markers and briefing text.",
+"palette": [
+"#0D1B1E",
+"#9AE3A4",
+"#F2C14E",
+"#E4572E"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Instruments & Evidence"
+],
+"order": 3085,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-engineering-briefing-board",
+"source": "lemo",
+"collection": "lemo-instruments-evidence",
+"collection_title": "Looks · Instruments & Evidence",
+"title": "Engineering Briefing Board",
+"tagline": "A board of drawings, specs and sticky annotations.",
+"palette": [
+"#0D1B1E",
+"#9AE3A4",
+"#F2C14E",
+"#E4572E"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Instruments & Evidence"
+],
+"order": 3086,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-lidar-survey",
+"source": "lemo",
+"collection": "lemo-instruments-evidence",
+"collection_title": "Looks · Instruments & Evidence",
+"title": "LiDAR Survey",
+"tagline": "Point-cloud scans building up a space dot by dot.",
+"palette": [
+"#0D1B1E",
+"#9AE3A4",
+"#F2C14E",
+"#E4572E"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Instruments & Evidence"
+],
+"order": 3087,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-under-the-microscope",
+"source": "lemo",
+"collection": "lemo-instruments-evidence",
+"collection_title": "Looks · Instruments & Evidence",
+"title": "Under the Microscope",
+"tagline": "A circular microscope view zooming into cells and textures.",
+"palette": [
+"#0D1B1E",
+"#9AE3A4",
+"#F2C14E",
+"#E4572E"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Instruments & Evidence"
+],
+"order": 3088,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-archive-light-table",
+"source": "lemo",
+"collection": "lemo-instruments-evidence",
+"collection_title": "Looks · Instruments & Evidence",
+"title": "Archive Light Table",
+"tagline": "Documents and slides arranged on a glowing light table.",
+"palette": [
+"#0D1B1E",
+"#9AE3A4",
+"#F2C14E",
+"#E4572E"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Instruments & Evidence"
+],
+"order": 3089,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-security-x-ray",
+"source": "lemo",
+"collection": "lemo-instruments-evidence",
+"collection_title": "Looks · Instruments & Evidence",
+"title": "Security X-ray",
+"tagline": "Blue X-ray scanner view showing the insides of objects.",
+"palette": [
+"#0D1B1E",
+"#9AE3A4",
+"#F2C14E",
+"#E4572E"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Instruments & Evidence"
+],
+"order": 3090,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-radar-sweep-documentary",
+"source": "lemo",
+"collection": "lemo-instruments-evidence",
+"collection_title": "Looks · Instruments & Evidence",
+"title": "Radar Sweep Documentary",
+"tagline": "A rotating radar sweep revealing blips and tracks.",
+"palette": [
+"#0D1B1E",
+"#9AE3A4",
+"#F2C14E",
+"#E4572E"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Instruments & Evidence"
+],
+"order": 3091,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-thermal-camera",
+"source": "lemo",
+"collection": "lemo-instruments-evidence",
+"collection_title": "Looks · Instruments & Evidence",
+"title": "Thermal Camera",
+"tagline": "Heat-map false colour view with temperature readouts.",
+"palette": [
+"#0D1B1E",
+"#9AE3A4",
+"#F2C14E",
+"#E4572E"
+],
+"bgm": "cyber_grid",
+"best_for": [
+"Instruments & Evidence"
+],
+"order": 3092,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-data-storytelling",
+"source": "lemo",
+"collection": "lemo-data-maps",
+"collection_title": "Looks · Data & Maps",
+"title": "Data Storytelling",
+"tagline": "Charts built step by step, with one highlighted number per beat.",
+"palette": [
+"#0E2A47",
+"#F4A259",
+"#8CB369",
+"#F4E285"
+],
+"bgm": "finance_drive",
+"best_for": [
+"Data & Maps"
+],
+"order": 3093,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-projection-mapped-model",
+"source": "lemo",
+"collection": "lemo-data-maps",
+"collection_title": "Looks · Data & Maps",
+"title": "Projection-Mapped Model",
+"tagline": "Animated light projected onto a physical-looking model.",
+"palette": [
+"#0E2A47",
+"#F4A259",
+"#8CB369",
+"#F4E285"
+],
+"bgm": "finance_drive",
+"best_for": [
+"Data & Maps"
+],
+"order": 3094,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-data-physicalization",
+"source": "lemo",
+"collection": "lemo-data-maps",
+"collection_title": "Looks · Data & Maps",
+"title": "Data Physicalization",
+"tagline": "Data shown as physical objects: stacks, bars and piles.",
+"palette": [
+"#0E2A47",
+"#F4A259",
+"#8CB369",
+"#F4E285"
+],
+"bgm": "finance_drive",
+"best_for": [
+"Data & Maps"
+],
+"order": 3095,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-transit-map",
+"source": "lemo",
+"collection": "lemo-data-maps",
+"collection_title": "Looks · Data & Maps",
+"title": "Transit Map",
+"tagline": "A metro-style map whose lines and stops tell the route.",
+"palette": [
+"#0E2A47",
+"#F4A259",
+"#8CB369",
+"#F4E285"
+],
+"bgm": "finance_drive",
+"best_for": [
+"Data & Maps"
+],
+"order": 3096,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-3d-map-explainer",
+"source": "lemo",
+"collection": "lemo-data-maps",
+"collection_title": "Looks · Data & Maps",
+"title": "3D Map Explainer",
+"tagline": "A tilted 3D map with extruded regions and camera moves.",
+"palette": [
+"#0E2A47",
+"#F4A259",
+"#8CB369",
+"#F4E285"
+],
+"bgm": "finance_drive",
+"best_for": [
+"Data & Maps"
+],
+"order": 3097,
+"technique": [
+"three"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "lemo-blob-simulation",
+"source": "lemo",
+"collection": "lemo-data-maps",
+"collection_title": "Looks · Data & Maps",
+"title": "Blob Simulation",
+"tagline": "Soft blobs merging and splitting to show a population or flow.",
+"palette": [
+"#0E2A47",
+"#F4A259",
+"#8CB369",
+"#F4E285"
+],
+"bgm": "finance_drive",
+"best_for": [
+"Data & Maps"
+],
+"order": 3098,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-minimal-line-art",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Minimal Line Art",
+"tagline": "Fine ink stick figure on pale squared paper, handwritten labels revealed word by word.",
+"palette": [
+"#FFFFFF",
+"#111111",
+"#E4572E",
+"#BFD7EA"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5000,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-colorful-hand-drawn",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Colorful Hand-Drawn",
+"tagline": "Cream paper, watercolour washes and slightly uneven ink lines, one hand-drawn look.",
+"palette": [
+"#FFF4DC",
+"#1E1E1E",
+"#F2994A",
+"#56CCF2"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5001,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-retro-tv",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Retro TV",
+"tagline": "Black field, faceless white round-head figures, soft glow and scanlines like an old CRT.",
+"palette": [
+"#000000",
+"#FFFFFF",
+"#7CFFB2",
+"#8E8E8E"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5002,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-survival-thriller",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Survival Thriller",
+"tagline": "Dark layered comic illustration, tense cuts, white-gloved hands and a poster-style opening.",
+"palette": [
+"#14110F",
+"#C0392B",
+"#E8D9B5",
+"#2C3E50"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5003,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-avatar-explainer",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Avatar Explainer",
+"tagline": "A fixed host character with gestures beside a separate event character on a paper backing.",
+"palette": [
+"#F6F1E7",
+"#2D3142",
+"#EF8354",
+"#4F5D75"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5004,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-dynamic-meme",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Dynamic Meme",
+"tagline": "Big-head meme expressions on thin dark limbs, accordion camera pushes and pulls.",
+"palette": [
+"#2B1D19",
+"#FFD23F",
+"#EE4266",
+"#3BCEAC"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5005,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-pixel-theater",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Pixel Theater",
+"tagline": "Low-resolution pixel scenes scaled by whole numbers, fixed character facing.",
+"palette": [
+"#1A1C2C",
+"#5D275D",
+"#EF7D57",
+"#FFCD75"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5006,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-greek-mythology",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Greek Mythology",
+"tagline": "Dark-brown linework, sculpted white gods with black limbs and layered shadows.",
+"palette": [
+"#2B1B12",
+"#E9D8A6",
+"#CA6702",
+"#005F73"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5007,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-whiteboard-animation",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Whiteboard Animation",
+"tagline": "Pure white board, rounded handwriting drawn stroke by stroke with a single pen.",
+"palette": [
+"#FEFEFC",
+"#222222",
+"#E63946",
+"#457B9D"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5008,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-slice-of-life",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Slice of Life",
+"tagline": "Cool night and warm home scenes, quiet figures, restrained animated captions.",
+"palette": [
+"#1D2A3A",
+"#F2C57C",
+"#8DA9C4",
+"#E76F51"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5009,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-amber-noir",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Amber Noir",
+"tagline": "Warm gold highlights in deep shadow, noir framing and slow camera.",
+"palette": [
+"#1B1308",
+"#E0A526",
+"#7A4E12",
+"#F5E6C4"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5010,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-rubber-hose",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Rubber Hose",
+"tagline": "Noodle limbs, pie-cut eyes and thin-line ink-and-paint scenery.",
+"palette": [
+"#F5EBD0",
+"#111111",
+"#D62828",
+"#003049"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5011,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-soft-painted-landscape",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Soft Painted Landscape",
+"tagline": "Painted skies, grassy hills and gentle motion in a soft anime-film look.",
+"palette": [
+"#CDE7B0",
+"#7FB7BE",
+"#F6D55C",
+"#3C6E71"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5012,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-voxel-sandbox",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Voxel Sandbox",
+"tagline": "Blocky voxel characters and terrain in a sandbox world.",
+"palette": [
+"#6AA84F",
+"#8B5A2B",
+"#9FC5E8",
+"#F1C232"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5013,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-paper-stop-motion",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Paper Stop Motion",
+"tagline": "Paper cut-outs shifting in choppy stop-motion steps with visible texture.",
+"palette": [
+"#F4E9D8",
+"#C8553D",
+"#588157",
+"#3A5A40"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5014,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-prehistoric-dark-comedy",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Prehistoric Dark Comedy",
+"tagline": "Cave-era characters, dry humour and rough earthy textures.",
+"palette": [
+"#3B2F2F",
+"#D9A441",
+"#8C5E3C",
+"#F2E3BC"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5015,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-cozy-storytelling",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Cozy Storytelling",
+"tagline": "Warm lamplit scenes, soft shapes and slow, gentle story beats.",
+"palette": [
+"#FFE8CC",
+"#9C6644",
+"#7F5539",
+"#B08968"
+],
+"bgm": "minimal_pad",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5016,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+},
+{
+"id": "stickman-historical-cartoon",
+"source": "stickman",
+"collection": "stickman",
+"collection_title": "Stickman & cartoon",
+"title": "Historical Cartoon",
+"tagline": "Caricature figures in old-print cartoon scenes retelling history.",
+"palette": [
+"#F1E3C6",
+"#2F2F2F",
+"#A4161A",
+"#386FA4"
+],
+"bgm": "bento_warm",
+"best_for": [
+"Stickman & cartoon stories"
+],
+"order": 5017,
+"technique": [
+"canvas2d"
+],
+"difficulty": 3,
+"guide": null
+}
+]

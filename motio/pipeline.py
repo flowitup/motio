@@ -29,6 +29,7 @@ from . import (
     search,
     series,
     shots,
+    studio,
     topic,
     tts,
     usage,
@@ -101,6 +102,8 @@ FIT_LONGER = ("Allonge-le : ajoute du contexte, une explication ou une analyse, 
               "clips (d'autres plages des mêmes vidéos, sans répéter un passage).")
 FIT_LONGER_AI = ("Allonge-le : ajoute du contexte, une explication ou une analyse, ou une ligne de plus avec son "
                  "image (prompt anglais) et son motion, dans le même style visuel.")
+FIT_LONGER_STUDIO = ("Allonge-le : ajoute du contexte, une explication ou une analyse, ou une ligne de plus "
+                     "(une idée ou un chiffre par ligne, 20 mots maximum), avec seulement le champ « text ».")
 FIT_SHORTER = "Raccourcis-le : coupe ce qui est le moins important."
 
 
@@ -161,7 +164,8 @@ def _fit(plan: dict, want: int, min_s: float = MIN_SECONDS, max_s: float = MAX_S
     ai = any(isinstance(ln, dict) and ln.get("image") for ln in plan["lines"])  # video AI: lines carry picture prompts
     new = llm.ask_json(FIT_PROMPT.format(
         now=now, want=want, lo=want - 5, hi=want + 10, min_s=f"{min_s:.0f}", max_s=f"{max_s:.0f}",
-        how=(FIT_LONGER_AI if ai else FIT_LONGER) if want > now else FIT_SHORTER,
+        how=(FIT_LONGER_STUDIO if plan.get("studio") else FIT_LONGER_AI if ai else FIT_LONGER)
+        if want > now else FIT_SHORTER,
         plan=json.dumps(plan, ensure_ascii=False)), FIT_SYSTEM)
     lines = [ln for ln in (new.get("lines") if isinstance(new, dict) else None) or [] if (ln.get("text") or "").strip()]
     if len(lines) < 3:
@@ -393,6 +397,33 @@ def _step_ai_script(proj: dict, out: Path, step, duration_sec: int) -> dict:
     return plan
 
 
+def _step_studio_script(proj: dict, out: Path, step, duration_sec: int) -> dict:
+    """Studio video: Claude writes the French narration (one idea per line) for the chosen style; with no style
+    picked, Claude picks one from the topic first. The scene page is written later, once the voice fixes the timings."""
+    meta = proj["meta"]
+    st = dict(meta.get("studio") or {})
+    ch = channels.for_project(proj)
+    if not st.get("style"):
+        step("Script", 4, tr("Claude is choosing a Studio style for the topic"))
+        st["style"] = studio.choose(meta["topic"])
+        db.update_project(proj["id"], meta={"studio": st}, log=tr("Studio style: {style}",
+                                                                  style=studio.style(st["style"])["title"]))
+    s = studio.style(st["style"])
+    step("Script", 8, tr("Claude is writing the French narration for the style “{style}”", style=s["title"]))
+    words = int(duration_sec * WORDS_PER_SEC)
+    n_min, n_max = studio.lines_for(duration_sec)
+    plan = llm.ask_json(studio.SCRIPT_PROMPT.format(
+        topic=meta["topic"], title=s["title"], tagline=s["tagline"], n_min=n_min, n_max=n_max, w_min=words - 15,
+        w_max=words + 10, sec=duration_sec, extra=""),
+        studio.SCRIPT_SYSTEM + channels.style_note(ch))
+    plan = plan if isinstance(plan, dict) else {}
+    plan["lines"] = [{"text": " ".join(str(ln.get("text") if isinstance(ln, dict) else ln or "").split())}
+                     for ln in plan.get("lines") or []]
+    plan["lines"] = [ln for ln in plan["lines"] if ln["text"]]
+    plan["studio"] = True
+    return _finish_script(proj, plan, ch, out, step, words, proj["title"], (20, 30))
+
+
 def _load_sources(pid: int) -> list[dict]:
     """Nguồn đã tải (meta.sources); file bị dời thì tìm lại trong cache theo id video."""
     sources = []
@@ -469,7 +500,7 @@ def available_steps(pid: int) -> list[str]:
     """Các bước có thể chạy lại từ đó, theo dữ liệu dự án đã lưu."""
     proj = db.get_project(pid)
     meta = proj["meta"]
-    if creator.is_ai(proj):  # video AI: không có nguồn; ảnh được làm (hoặc lấy lại từ cache) ngay trước giọng đọc
+    if creator.is_ai(proj) or studio.is_studio(proj):  # no sources; pictures / scenes are made right after the script
         steps = ["script"]
         if (config.PROJECTS / str(pid) / "script.json").exists():
             steps.append("voice")
@@ -492,7 +523,7 @@ def resume_point(pid: int) -> str:
     """Bước sớm nhất còn thiếu kết quả: chỗ một dự án lỗi nên chạy tiếp."""
     steps = available_steps(pid)
     last = steps[-1]
-    if creator.is_ai(db.get_project(pid)):
+    if creator.is_ai(db.get_project(pid)) or studio.is_studio(db.get_project(pid)):
         return last
     if last in ("script", "voice", "render"):
         try:
@@ -536,14 +567,15 @@ def _produce(pid: int, duration_sec: int, max_sources: int, start: str) -> None:
     t_begin = time.time()
     at = STEPS.index(start)
     is_ai = creator.is_ai(db.get_project(pid))
+    is_studio = studio.is_studio(db.get_project(pid))
     try:
         drive.restore_project(pid)  # voice, pictures and clips that moved to Google Drive come back before the run
         if db.get_project(pid)["meta"].get("review"):  # chạy lại / làm tiếp: bỏ trạng thái chờ duyệt cũ
             db.update_project(pid, meta={"review": None})
         if at != 0:
             step(STEP_LABELS[start], STEP_PCT[start], tr("Rerun from step {step}", step=tr(STEP_LABELS[start])))
-        at = max(at, STEPS.index("script")) if is_ai else at  # video AI không tìm / tải / bóc lời nguồn
-        if is_ai:
+        at = max(at, STEPS.index("script")) if (is_ai or is_studio) else at  # no search / download / transcribe
+        if is_ai or is_studio:
             sources = []
         elif at <= 1:
             proj = db.get_project(pid)
@@ -555,6 +587,8 @@ def _produce(pid: int, duration_sec: int, max_sources: int, start: str) -> None:
             proj = db.get_project(pid)
             if is_ai:
                 plan = _step_ai_script(proj, out, step, duration_sec)
+            elif is_studio:
+                plan = _step_studio_script(proj, out, step, duration_sec)
             elif proj.get("mode") == dub.MODE:
                 transcripts = _step_transcribe(sources[:1], step, cuts=False)
                 plan = dub.script(proj, sources[0], transcripts[0], out, step)
@@ -704,6 +738,7 @@ def _voice_render_post(pid: int, plan: dict, sources: list[dict], out: Path, ste
     ch = channels.for_project(proj)
     is_dub = proj.get("mode") == dub.MODE
     is_ai = creator.is_ai(proj)
+    is_studio = studio.is_studio(proj)
     rule = length_rule(proj, duration_sec)  # video AI chủ tự chọn độ dài: không bó trong 62–90 s
     want = aiclips.limit(proj, ch) if is_ai else 0  # số cảnh thành clip AI (kênh hoặc riêng video này)
     if want:
@@ -746,6 +781,7 @@ def _voice_render_post(pid: int, plan: dict, sources: list[dict], out: Path, ste
                              target=rule["target"]))
     elif length < MIN_SECONDS:
         step("Voice", 70, tr("Voice is {length} s: holding the last picture until {min} s" if is_ai
+                             else "Voice is {length} s: the last scene holds until {min} s" if is_studio
                              else "Voice is {length} s: extending the ending with source footage to {min} s",
                              length=f"{length:.1f}", min=MIN_SECONDS))
     elif length > MAX_SECONDS:
@@ -757,7 +793,7 @@ def _voice_render_post(pid: int, plan: dict, sources: list[dict], out: Path, ste
         step("Render", 70 + int(26 * done / total), None)
 
     wide = bool(ch and ch["wide_postiz"])  # bản 16:9 chỉ khi kênh gửi sang kênh Postiz 16:9
-    if not is_ai:  # khung làm mờ người dùng vẽ trên từng nguồn (chữ in sẵn, watermark đứng yên)
+    if not (is_ai or is_studio):  # khung làm mờ người dùng vẽ trên từng nguồn (chữ in sẵn, watermark đứng yên)
         sources = masks.attach(db.get_project(pid), sources, out / "pieces")
     now = db.get_project(pid)  # lật gương / bộ lọc màu người dùng bật
     sources = effects.attach(now, sources)
@@ -766,6 +802,10 @@ def _voice_render_post(pid: int, plan: dict, sources: list[dict], out: Path, ste
     if is_dub:
         res = render.render(**dub.render_args(proj, plan, sources, nar), narration=nar, out_dir=out, progress=prog,
                             badge=channels.badge_for(proj), wide=wide, **with_look)
+    elif is_studio:
+        with usage.context(project_id=pid, channel_id=ch["id"] if ch else None):  # Claude's scene page and repairs
+            res = studio.make(pid, plan, nar, out, step, style_id=proj["meta"]["studio"]["style"],
+                              topic=proj["meta"]["topic"], min_total=MIN_SECONDS, wide=wide)
     elif is_ai:
         res = render.render(**creator.render_args(plan, sources, nar, 0.0 if rule["free"] else MIN_SECONDS),
                             narration=nar, out_dir=out,
@@ -793,14 +833,14 @@ def _voice_render_post(pid: int, plan: dict, sources: list[dict], out: Path, ste
          qa=verdict)
 
     # 7. Mô tả bài đăng
-    desc = write_post(plan, [] if is_ai else sources, out, ai_images=is_ai,
+    desc = write_post(plan, [] if (is_ai or is_studio) else sources, out, ai_images=is_ai,
                       ai_clips=is_ai and aiclips.used(db.get_project(pid)["meta"]),
                       ai_note=ch["ai_note"] if ch else True)
     bg = nar.get("background") if is_dub else None
     how = (tr(" · original music and sound kept") if bg == "separated"
            else tr(" · original sound turned down") if bg == "original" else "")
     db.update_project(pid, log=tr("Rendered in {seconds} s · {clips} · {rest}", seconds=f"{time.time() - t_begin:.0f}",
-                                  clips=tr_n(res["pieces"], "scene" if is_ai else "clip"),
+                                  clips=tr_n(res["pieces"], "scene" if (is_ai or is_studio) else "clip"),
                                   rest=f"{res['duration']:.1f} s video")
                       + (tr(" + 16:9 copy") if res.get("wide") else "") + how,
                       meta={"video": f"projects/{pid}/final.mp4", "thumb": f"projects/{pid}/thumb.jpg",

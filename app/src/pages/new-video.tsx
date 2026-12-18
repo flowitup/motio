@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Clock, Film, Languages, Link2, ListChecks, Loader2, Palette, Scissors, Search, Sparkles, Tv, UsersRound, Video } from "lucide-react";
+import { CircleCheck, Clapperboard, Clock, Film, Languages, Link2, ListChecks, Loader2, Palette, Scissors, Search, Sparkles, Tv, UsersRound, Video } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { AddVideoFile } from "@/components/add-video-file";
 import { ChannelChoice, useChannelChoice, type ChannelChoiceState } from "@/components/channel-choice";
+import { StudioStyles } from "@/components/studio-styles";
 import { TemplateChoice } from "@/components/template-choice";
 import { clock, parseClock } from "@/components/dub-cards";
 import { BudgetNotice, SetupCard } from "@/components/setup-notices";
@@ -20,10 +21,11 @@ import { imageProviderLabel, providerName, videoPicturesUsd } from "@/lib/image-
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
-type Kind = "topic" | "ai" | "dub" | "clip";
+type Kind = "topic" | "ai" | "studio" | "dub" | "clip";
 const KINDS: { value: Kind; icon: typeof Search }[] = [
   { value: "topic", icon: Search },
   { value: "ai", icon: Sparkles },
+  { value: "studio", icon: Clapperboard },
   { value: "dub", icon: Languages },
   { value: "clip", icon: Scissors },
 ];
@@ -743,6 +745,69 @@ function ClipConsole({ api, clip }: { api: Api; clip?: Clip }) {
   );
 }
 
+/** Video Studio: a video drawn in code (one of 132 styles). Claude writes the narration, the voice times it, Claude adapts the style's page, headless Chrome plays it. */
+function StudioConsole({ api }: { api: Api }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [topic, setTopic] = useState("");
+  const [duration, setDuration] = useState("80");
+  const [style, setStyle] = useState(""); // "" = let Claude choose
+  const choice = useChannelChoice(api);
+  const line = useEstimateLine(api);
+  const styles = useQuery({ queryKey: ["studio-styles"], queryFn: () => api.studioStyles(), staleTime: 600_000 });
+  const missing = styles.data && !styles.data.ready ? styles.data.why : "";
+  const create = useMutation({
+    mutationFn: () => api.createStudio({ topic: topic.trim(), duration: Number(duration), style: style || undefined, channel: choice.channel, template: choice.template }),
+    onSuccess: ({ project_id }) => {
+      qc.invalidateQueries({ queryKey: ["projects"] });
+      navigate(`/projects/${project_id}`);
+    },
+  });
+  const picked = styles.data?.styles.find((s) => s.id === style);
+  const summary = [topic.trim(), picked?.title ?? t.studioVideo.auto, t.projects.durations[duration], channelName(choice)].filter(Boolean).join(" · ");
+  return (
+    <Console
+      title={t.dub.kinds.studio}
+      summary={summary || t.studioVideo.make}
+      estimate={line({ seconds: Number(duration), videos: 1 })}
+      error={create.error?.message}
+      action={
+        <Button size="lg" onClick={() => create.mutate()} disabled={!topic.trim() || !!missing || create.isPending}>
+          {create.isPending ? <Loader2 className="animate-spin" /> : <Clapperboard />}
+          {t.studioVideo.make}
+        </Button>
+      }
+      side={
+        <>
+          <Pipeline steps={t.studioVideo.steps} />
+          <SidePanel title={t.studio.rules}>
+            <LengthRule />
+            <p className={cn("px-4 pb-4 text-xs leading-[18px]", missing ? "text-coral" : "text-muted-foreground")}>{missing || t.studioVideo.note}</p>
+          </SidePanel>
+        </>
+      }
+    >
+      <Section icon={Clapperboard} label={t.studioVideo.topic} htmlFor="studio-topic" hint={t.studioVideo.topicHint}>
+        <Input id="studio-topic" autoFocus value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={t.studioVideo.topicPlaceholder} className="h-11" />
+      </Section>
+      <Section icon={Clock} label={t.ai.length}>
+        <Pick label={t.ai.length} value={duration} onChange={setDuration} options={["70", "80", "90"].map((d): [string, string] => [d, t.projects.durations[d]])} />
+      </Section>
+      <Section icon={Palette} label={t.studioVideo.style} hint={t.studioVideo.styleHint}>
+        <StudioStyles api={api} value={style} onChange={setStyle} />
+      </Section>
+      {choice.channels.length > 0 && (
+        <Section icon={Tv} label={t.channels.pick}>
+          <ChannelRow choice={choice} />
+        </Section>
+      )}
+      <Section icon={Palette} label={t.templates.picker.label}>
+        <TemplateChoice api={api} value={choice.templateValue} onChange={choice.setTemplate} channelTemplate={choice.channelTemplate} />
+      </Section>
+    </Console>
+  );
+}
+
 /** Video mới: giải thích một chủ đề / link video, video AI, hoặc lồng tiếng Pháp một video. `?clip=<id>`: làm từ một video đã chọn ở Trending / Theo dõi. */
 export default function NewVideoPage() {
   const api = useApi()!;
@@ -750,7 +815,7 @@ export default function NewVideoPage() {
   const clipId = params.get("clip");
   const [kind, setKind] = useState<Kind>("topic");
   const clip = useQuery({ queryKey: ["clip", clipId], queryFn: () => api.clip(clipId!), enabled: !!clipId, retry: false });
-  const kinds = clipId ? KINDS.filter((k) => k.value !== "ai") : KINDS; // an AI video has no source video
+  const kinds = clipId ? KINDS.filter((k) => k.value !== "ai" && k.value !== "studio") : KINDS; // an AI or Studio video has no source video
   const waiting = !!clipId && !clip.data && !clip.error;
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -761,7 +826,7 @@ export default function NewVideoPage() {
           value={kind}
           onChange={setKind}
           accent="pink"
-          className="w-[560px] max-w-full"
+          className="w-[700px] max-w-full"
           options={kinds.map(({ value, icon: Icon }) => ({
             value,
             label: (
@@ -787,6 +852,8 @@ export default function NewVideoPage() {
         <TopicConsole api={api} clip={clip.data} />
       ) : kind === "ai" ? (
         <AiConsole api={api} />
+      ) : kind === "studio" ? (
+        <StudioConsole api={api} />
       ) : kind === "clip" ? (
         <ClipConsole api={api} clip={clip.data} />
       ) : (

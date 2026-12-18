@@ -232,7 +232,7 @@ export type ProjectQuery = { limit?: number; before?: number; channel?: number; 
 export type Project = {
   id: number;
   trend_id: string | null;
-  mode: "news" | "topic" | "dub" | "ai" | "clip";
+  mode: "news" | "topic" | "dub" | "ai" | "clip" | "studio";
   title: string;
   status: ProjectStatus;
   step: string | null;
@@ -319,6 +319,32 @@ export type ClipperJob = {
 
 export type ImageProvider = "fal" | "modal" | "placeholder";
 /** Video AI: nhà cung cấp ảnh đã dùng, cổng duyệt video bắt buộc, tiền ảnh đã tốn (USD, ước tính). */
+/** Một kiểu của Studio (132 kiểu, 8 bộ sưu tập): trang Canvas / WebGL chạy trong Chrome không đầu. */
+export type StudioStyle = {
+  id: string;
+  collection: string;
+  collection_title: string;
+  title: string;
+  tagline: string;
+  palette: string[];
+  bgm: string;
+  best_for: string[];
+  heavy: boolean; // trang quá lớn để Claude viết lại: chưa chọn được
+  preview: boolean; // có ảnh xem trước
+  source: "explainer-video" | "lumreels" | "lemo" | "stickman"; // nguồn của kiểu
+  guided: boolean; // không có trang mẫu: Claude vẽ từ mô tả bằng chữ
+};
+export type StudioStyles = { collections: { id: string; title: string; count: number }[]; styles: StudioStyle[]; ready: boolean; why: string };
+export type StudioView = {
+  topic: string | null;
+  style: string | null;
+  style_title: string | null;
+  collection: string | null;
+  bgm: string | null;
+  issues: string[]; // lỗi bố cục còn lại sau các lượt sửa
+  events: number | null; // số hiệu ứng âm thanh
+};
+
 export type AiView = {
   topic: string | null;
   provider: ImageProvider;
@@ -381,6 +407,7 @@ export type ProjectDetail = Project & {
   dub: DubView | null;
   clip: ClipView | null; // clip cắt từ video dài (mode clip), null = dự án khác
   ai: AiView | null;
+  studio: StudioView | null; // video vẽ bằng code (mode studio), null = dự án khác
   masks: SourceMask[] | null; // khung làm mờ theo từng nguồn (thứ tự meta.sources); null = video không có nguồn (video AI)
   effects: ProjectEffects | null; // hiệu ứng theo từng nguồn; null = chưa có nguồn
   source_sound: SourceSound | null; // tiếng gốc của video nguồn dưới giọng đọc; null = video này không có (lồng tiếng, video AI)
@@ -704,6 +731,11 @@ export function makeApi(url: string, token: string) {
       same_face?: boolean;
     }) =>
       call<{ project_id: number }>("POST", "/api/ai", body),
+    studioStyles: () => call<StudioStyles>("GET", "/api/studio/styles"),
+    studioPreviewUrl: (id: string) => `${url}/api/studio/styles/${id}/preview?${q}`,
+    /** Video Studio: vẽ bằng code theo một kiểu (hoặc để Claude chọn khi `style` trống). */
+    createStudio: (body: { topic: string; duration: number; style?: string; channel?: number; template?: string }) =>
+      call<{ project_id: number }>("POST", "/api/studio", body),
     /** Video AI: xin ảnh mới cho cảnh `index`; dựng lại bằng retry(id, "render") để làm ảnh đó. */
     redoScene: (id: number, index: number) => call<ScriptView>("POST", `/api/projects/${id}/scenes/${index}/redo`),
     shots: (id: number) => call<ShotsView>("GET", `/api/projects/${id}/shots`),

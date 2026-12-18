@@ -1,11 +1,12 @@
 """CLI: uv run python -m motio [refresh | automake | trends | produce <trend_id> | topic "<topic>" [link ...] |
-ai "<topic>" [seconds] [ai clips] | clip <link> [count] |
+ai "<topic>" [seconds] [ai clips] | studio "<topic>" [style] [70|80|90] | clip <link> [count] |
 clipcheck <picture> ["<scene>"] [fal | heygen] | dub <link> [start end] |
 rerender <id> | retry <id> [step] | approve <id> [nosend] |
 delete <id> | watch "<channel link | keywords>" [bilibili] | check | clips | serve | engine ...]
 
 produce / topic / ai / dub use the default channel (if any): with an approval gate, the project waits for `approve`.
 ai: a video made only of AI pictures (Settings → Image provider; `IMAGE_PROVIDER=placeholder` to try it for free).
+studio: a video drawn in code in one of 132 styles (needs Node.js and Chrome; `studio "<topic>" <style-id> 80`).
 dub: French dub of one video (start / end in seconds; left out = whole video if short, else Claude picks 62–85 s).
 clip: Claude picks the best moments of a long video (default 4) and makes one vertical clip of each, original sound
 kept (15–90 s each). To pick the moments yourself use the Clip Studio in the app.
@@ -73,6 +74,22 @@ def main(argv: list[str]) -> None:
         try:
             pid = creator.create(argv[1] if len(argv) > 1 else "", int(rest[0]) if rest else 80,
                                  int(rest[1]) if len(rest) > 1 else None, review_shots="review" in argv[2:])
+        except ValueError as e:
+            sys.exit(str(e))
+        channels.attach(pid, channels.pick(None))
+        print(f"Project #{pid} → {config.PROJECTS / str(pid)}")
+        pipeline.produce(pid)
+        print(json.dumps(db.get_project(pid)["meta"], ensure_ascii=False, indent=1))
+    elif cmd == "studio":  # studio "<topic>" [style] [70|80|90]: video drawn in code
+        from . import channels, pipeline, studio
+        rest = argv[2:]
+        secs = next((int(a) for a in rest if a.isdigit()), 80)
+        style_id = next((a for a in rest if not a.isdigit()), "")
+        ok, why = studio.ready()
+        if not ok:
+            sys.exit(why)
+        try:
+            pid = studio.create(argv[1] if len(argv) > 1 else "", secs, style_id)
         except ValueError as e:
             sys.exit(str(e))
         channels.attach(pid, channels.pick(None))
