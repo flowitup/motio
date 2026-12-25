@@ -159,6 +159,19 @@ grep -n -A14 '`dub.py`' docs/MODULES.md
     `GET /api/watches/{id}/videos`, `account.tsx`) lists every video seen from it by upload day: YouTube upload times come
     from the channel's / playlist's RSS feed (a flat list has none), Bilibili's from the video page, a video with no time
     goes last under "Date unknown"
+  - `connector.py` + `connector_auth.py` the connector for Claude (owner, 2026-12-25: videos are made in a Claude project,
+    Motio only finds and hands them over; on a Hetzner server): an MCP server (official `mcp` SDK, Streamable HTTP) inside
+    the engine at `/mcp`, off by default (`CONNECTOR_ENABLED`, every connector path 404 while off). `Dispatch` sends only
+    `PREFIXES` to it, so `/api` keeps the engine token. Six tools: `list_new_videos`, `list_sources`, `check_sources`,
+    `pick_video`, `get_video`, `list_picked`; none posts, deletes, changes a setting, makes a video or spends money. A pick
+    sets `clip.picked_at` (the app's "Pick for Claude" button does the same) and downloads once into
+    `data/connector/<sha1(id)[:16]>/` with the source's subtitles when it has some; `get_video` gives `/dl/` links signed
+    with an HMAC of the engine token, one hour, confined to that folder. Sign-in: Motio is a one-person OAuth server
+    (`connector_auth.Provider`): claude.ai / claude.com redirect addresses only, a password page (`CONNECTOR_PASSWORD`,
+    ≥ 12 characters, 5 tries per 15 min), PKCE, 1-hour access + 30-day rotating refresh tokens stored as sha256 in
+    `connector_token`; "Sign out everywhere" = `POST /api/connector/revoke`. The MCP app is built lazily for
+    `CONNECTOR_URL` and rebuilt when it changes; its lifespan runs in the engine's lifespan (`Connector.running`). Tools
+    return a dict, which the SDK sends as JSON text (no structured content). Runbook `docs/CONNECTOR.md`
   - `postiz.py` hand finished videos to a self-hosted Postiz (Public API) for posting
   - `drive.py` Google Drive as the main storage (owner, 2026-10-18: "storage chính", 30 TB account): the Drive REST API through
     httpx with the owner's own OAuth client (device flow, scope `drive.file`, `DRIVE_*` settings, tokens only in `settings.json`);

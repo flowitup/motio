@@ -80,6 +80,7 @@ def main() -> None:
             "--paths", str(ROOT),
             "--collect-submodules", "motio", "--collect-submodules", "yt_dlp",
             "--collect-submodules", "uvicorn", "--collect-all", "yt_dlp_ejs",
+            "--collect-submodules", "mcp",  # the connector for Claude (motio/connector.py) builds its MCP app lazily
             "--collect-all", "f2",  # f2 reads its yaml config and locale files from disk
             "--collect-data", "cv2",  # OpenCV's Haar xml, the face tracker's fallback when the YuNet model cannot be downloaded
             "--add-data", f"{ROOT / 'motio' / 'assets'}{os.pathsep}motio/assets",  # the bundled template fonts (looks.FONT_DIR)

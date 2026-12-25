@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { Check, Copy, Download, Loader2, LogOut, RefreshCw, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -355,7 +355,7 @@ type TabId = (typeof TABS)[number];
 function tabOf(key: string): TabId {
   if (/^(REFRESH_EVERY_MIN|NEWS_TOPICS|SOURCE_QUALITY)$/.test(key)) return "general";
   if (/^(LLM_|ANTHROPIC_|ELEVENLABS_|MONTHLY_BUDGET_USD|AI_CLIP_USD_PER_SEC|FAL_KEY|IMAGE_STYLE)/.test(key)) return "ai";
-  if (/^(POSTIZ_|SLACK_)/.test(key)) return "publishing";
+  if (/^(POSTIZ_|SLACK_|CONNECTOR_)/.test(key)) return "publishing";
   if (/^DRIVE_/.test(key)) return "storage";
   return "advanced";
 }
@@ -603,7 +603,77 @@ function PublishingTab({ api, s, kit, dirty }: { api: Api; s: Settings; kit: Kit
           {testSlack.error && <span role="alert" className="text-sm text-destructive">{testSlack.error.message}</span>}
         </div>
       </Section>
+
+      <ConnectorCard api={api} kit={kit} dirty={dirty} />
     </>
+  );
+}
+
+/** Connector for Claude: switch, server address, password, then the MCP address to paste in claude.ai and who is signed in. */
+function ConnectorCard({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) {
+  const { text, secret, src, switchRow, bool } = kit;
+  const qc = useQueryClient();
+  const [copied, setCopied] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const { data: st } = useQuery({ queryKey: ["connector"], queryFn: () => api.connector(), refetchInterval: 30_000 });
+  const revoke = useMutation({
+    mutationFn: () => api.connectorRevoke(),
+    onSuccess: () => {
+      setAsking(false);
+      qc.invalidateQueries({ queryKey: ["connector"] });
+    },
+  });
+  const ready = !!st?.enabled && !!st.mcp_url && st.password_set;
+  const copy = async () => {
+    if (!st?.mcp_url) return;
+    await navigator.clipboard.writeText(st.mcp_url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <Section id="connector" title={t.settings.connector} aside={<KeyStatus on={ready} />} bodyClassName={GRID}>
+      <div className="@md:col-span-2">{switchRow("CONNECTOR_ENABLED", t.settings.connectorOn, t.settings.connectorOnHint)}</div>
+      <Field label={t.settings.connectorUrl} hint={src("CONNECTOR_URL") ?? t.settings.connectorUrlHint}>
+        {text("CONNECTOR_URL", "https://motio.example.com")}
+      </Field>
+      <Field label={t.settings.connectorPassword} hint={src("CONNECTOR_PASSWORD") ?? t.settings.connectorPasswordHint}>
+        {secret("CONNECTOR_PASSWORD")}
+      </Field>
+      {bool("CONNECTOR_ENABLED") && (
+        <div className="grid gap-3 @md:col-span-2">
+          {dirty || !ready ? (
+            <p className="text-xs text-muted-foreground">{t.settings.connectorSaveFirst}</p>
+          ) : (
+            <Field label={t.settings.connectorAddress} hint={t.settings.connectorAddressHint}>
+              <div className="flex gap-2">
+                <Input readOnly value={st?.mcp_url ?? ""} className="font-mono" onFocus={(e) => e.target.select()} />
+                <Button variant="outline" onClick={copy}>
+                  {copied ? <Check /> : <Copy />}
+                  {copied ? t.settings.connectorCopied : t.settings.connectorCopy}
+                </Button>
+              </div>
+            </Field>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <span role="status" className="text-sm text-muted-foreground">{t.settings.connectorSessions(st?.sessions ?? 0)}</span>
+            <Button variant="outline" size="sm" disabled={!st?.clients || revoke.isPending} onClick={() => setAsking(true)}>
+              {revoke.isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
+              {t.settings.connectorRevoke}
+            </Button>
+            {revoke.error && <span role="alert" className="text-sm text-destructive">{revoke.error.message}</span>}
+          </div>
+        </div>
+      )}
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={t.settings.connectorRevokeTitle}
+        description={t.settings.connectorRevokeBody}
+        confirmLabel={t.settings.connectorRevoke}
+        destructive
+        onConfirm={() => revoke.mutate()}
+      />
+    </Section>
   );
 }
 
