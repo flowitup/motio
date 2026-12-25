@@ -360,8 +360,10 @@ Watch any run with `gh run list --workflow <file> --limit 3` and `gh run watch <
 
 ## 10. Server (Hetzner + Postiz)
 
-Runbook: `docs/DEPLOY.md`. A dedicated Hetzner server (4 vCPU / 8 GB+) runs Caddy, the engine image and
-self-hosted Postiz (+ Postgres, Redis, Temporal, Elasticsearch).
+Runbook: `docs/DEPLOY.md`. A Hetzner server runs Caddy, the engine image and NewsNow (2 vCPU / 4 GB is enough when it
+only finds and downloads). Self-hosted Postiz (+ Postgres, Redis, Temporal, Elasticsearch) is the compose profile
+`postiz` (`COMPOSE_PROFILES=postiz` in `.env`, 4 vCPU / 8 GB+); compose interpolates every service even when its
+profile is off, so Postiz secrets are not `:?`-required in `compose.yaml`: `deploy.yml` checks them when the profile is on.
 
 - Creating the server, DNS, `/opt/motio/.env`, GitHub secrets, running **Deploy (Hetzner)**, and anything
   over SSH on the server are production actions: wait for the owner's explicit go each time.
