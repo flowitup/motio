@@ -570,6 +570,17 @@ export type Clip = {
   first_seen: number;
   status: ClipStatus | "old"; // old = có sẵn lúc thêm nguồn (chỉ hiện trong trang tài khoản)
   project_id: number | null;
+  picked_at?: number | null; // chosen for Claude: the connector lists it (list_picked)
+};
+
+/** Settings → Connector for Claude: the MCP address and who is signed in. */
+export type ConnectorStatus = {
+  enabled: boolean;
+  url: string | null;
+  mcp_url: string | null;
+  password_set: boolean;
+  clients: number;
+  sessions: number;
 };
 
 export type DriveStatus = {
@@ -796,6 +807,12 @@ export function makeApi(url: string, token: string) {
     clip: (id: string) => call<Clip>("GET", `/api/clips/${encodeURIComponent(id)}`),
     setClipStatus: (id: string, status: "new" | "hidden") =>
       call<Clip>("PATCH", `/api/clips/${encodeURIComponent(id)}`, { status }),
+    /** Pick a video for Claude (connector); a Scan row not saved yet goes with it as `row`. */
+    pickClip: (id: string, row?: Partial<Clip>) =>
+      call<Clip>("POST", `/api/clips/${encodeURIComponent(id)}/pick`, row ? { row } : undefined),
+    unpickClip: (id: string) => call<Clip>("DELETE", `/api/clips/${encodeURIComponent(id)}/pick`),
+    connector: () => call<ConnectorStatus>("GET", "/api/connector"),
+    connectorRevoke: () => call<{ signed_out: number }>("POST", "/api/connector/revoke"),
     /** Video giải thích từ một video mới; links_only = chỉ dùng video này, không tìm thêm YouTube / Bilibili. */
     produceClip: (
       id: string,

@@ -694,6 +694,22 @@ Three advisors reviewed the app on the owner's ask; the owner said to fix what t
 - Not verified: a real Postiz, a real Whisper run, the queue in a real Tauri window and on Windows (checked in a
   browser against a seeded engine, 1280 × 820 and 960 × 640).
 
+## Connector for Claude (added 25/12/2026)
+
+The owner makes videos in a Claude project from now on; Motio finds, follows and downloads, and hands the picked videos
+over through an MCP connector, run on a Hetzner server behind Caddy (owner's choices on 25/12: "Connector thay thư mục",
+then "Server Hetzner mới").
+
+- **PR 1, the connector** (`motio/connector.py`, `motio/connector_auth.py`, `docs/CONNECTOR.md`): off by default; OAuth
+  with a connector password; six tools (list new videos, list / check sources, pick, get with one-hour signed download
+  links, list picked); "Pick for Claude" on Feed, Trending and Scan; Settings → Publishing → Connector (switch, address,
+  password, address to paste, sign out everywhere).
+- **PR 2, deploy**: Postiz becomes an optional compose profile so a small server runs only Caddy + the engine; a cookie
+  file location in `/data`.
+- **Server**: creating it, DNS, `.env`, secrets and the Deploy run are the owner's steps, one at a time.
+- Not in this phase: tools that post, delete, change settings or make videos; the old video modes stay until the owner
+  decides to hide them.
+
 ## Out of scope for now
 
 Motio calling TikTok / Reels / YouTube / X APIs directly (Postiz does it) · auto-sending videos that have no channel

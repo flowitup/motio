@@ -1,7 +1,8 @@
 """Tải ffmpeg + ffprobe bản tĩnh (không phụ thuộc thư viện hệ thống) và deno vào một thư mục bin/.
 
 uv run python tools/fetch_ffmpeg.py <out_dir>
-macOS arm64: ffmpeg.martin-riedl.de (có sha256) · Windows x64: github.com/BtbN/FFmpeg-Builds
+macOS arm64: ffmpeg.martin-riedl.de (có sha256) · Windows x64: gyan.dev essentials, bản ghim + sha256 trong code
+(BtbN đổi tên file "latest" mỗi khi FFmpeg ra bản mới, 9.0 → 9.1 làm hỏng build 25/12/2026)
 deno (yt-dlp dùng để giải thử thách JavaScript của YouTube): github.com/denoland/deno, có sha256
 """
 import hashlib
@@ -16,7 +17,8 @@ from pathlib import Path
 import httpx
 
 MAC = "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/{name}.zip"
-WIN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-win64-gpl-9.0.zip"
+WIN = "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip"
+WIN_SHA256 = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
 DENO = "https://github.com/denoland/deno/releases/download/v2.9.7/deno-{target}.zip"
 DENO_TARGET = {"Darwin": "aarch64-apple-darwin", "Windows": "x86_64-pc-windows-msvc"}
 
@@ -43,7 +45,11 @@ def _mac(out: Path) -> None:
 
 
 def _win(out: Path) -> None:
-    with zipfile.ZipFile(io.BytesIO(_get(WIN))) as z:
+    data = _get(WIN)
+    got = hashlib.sha256(data).hexdigest()
+    if got != WIN_SHA256:
+        raise SystemExit(f"sha256 mismatch for {WIN}: {got} != {WIN_SHA256}")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
         for name in ("ffmpeg.exe", "ffprobe.exe"):
             member = next(m for m in z.namelist() if m.endswith(f"/bin/{name}"))
             (out / name).write_bytes(z.read(member))

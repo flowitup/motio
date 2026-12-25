@@ -30,6 +30,7 @@ from . import (
     channels,
     clipper,
     config,
+    connector,
     creator,
     db,
     delogo,
@@ -200,6 +201,10 @@ class ScanIn(BaseModel):
 class WatchPatch(BaseModel):
     name: str | None = None
     enabled: bool | None = None
+
+
+class PickIn(BaseModel):
+    row: dict | None = None  # a Scan row that is not saved yet: stored (status "old") so it can be picked
 
 
 class ClipPatch(BaseModel):
@@ -407,16 +412,27 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             print(f"motio: marked unfinished projects as failed {stale}", file=sys.stderr)
         toolbox.recover()
         threading.Thread(target=scheduler, name="refresh-scheduler", daemon=True).start()
-        yield
+        async with mcp.running():
+            yield
         stop.set()
         jobs.shutdown(wait=False, cancel_futures=True)
         delogo.stop_all()  # FFmpeg + mô hình dừng ở khung hình kế tiếp, engine thoát được ngay
         tools.shutdown(wait=False, cancel_futures=True)
         fetch.shutdown(wait=False, cancel_futures=True)
 
+    def _start_check() -> bool:
+        if state["watching"]:
+            return False
+        state["watching"] = True
+        threading.Thread(target=_check_watches, daemon=True).start()
+        return True
+
+    # The connector for Claude (motio/connector.py): its own paths and sign-in, off unless CONNECTOR_ENABLED.
+    mcp = connector.Connector(token, check=_start_check, submit=fetch.submit)
     app = FastAPI(title="Motio engine", version=__version__, lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"],
                        allow_headers=["Authorization", "Content-Type"])
+    app.add_middleware(connector.Dispatch, connector=mcp)
 
     def _check(value: str | None) -> None:
         if not value or not secrets.compare_digest(value.encode(), token.encode()):
@@ -631,11 +647,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
 
     @app.post("/api/watches/check", status_code=202, dependencies=[Depends(auth)])
     def check_watches():
-        started = not state["watching"]
-        if started:
-            state["watching"] = True  # để lần gọi kế tiếp thấy ngay, trước khi luồng chạy
-            threading.Thread(target=_check_watches, daemon=True).start()
-        return {"started": started}
+        return {"started": _start_check()}  # "watching" is set at once, so the next call sees it
 
     @app.get("/api/watches/{wid}/videos", dependencies=[Depends(auth)])
     def watch_videos(wid: int, limit: int = 300):
@@ -703,6 +715,33 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             raise HTTPException(400, tr("Only videos not made yet can be hidden or shown again"))
         db.set_clip_status(cid, body.status)
         return _clip(cid)
+
+    @app.post("/api/clips/{cid}/pick", dependencies=[Depends(auth)])
+    def pick_clip(cid: str, body: PickIn | None = None):
+        """Picked for Claude: the connector's list_picked shows it, Claude downloads it with get_video."""
+        if not db.get_clip(cid):
+            row = (body.row if body else None) or {}
+            if row.get("id") != cid or not str(row.get("url") or "").startswith(("https://", "http://")):
+                raise HTTPException(404, tr("Video not found"))
+            db.insert_clips([{**row, "watch_id": None, "status": "old"}])
+        db.set_clip_picked(cid, True)
+        return _clip(cid)
+
+    @app.delete("/api/clips/{cid}/pick", dependencies=[Depends(auth)])
+    def unpick_clip(cid: str):
+        _clip(cid)
+        db.set_clip_picked(cid, False)
+        return _clip(cid)
+
+    # ---------- connector for Claude ----------
+    @app.get("/api/connector", dependencies=[Depends(auth)])
+    def connector_status():
+        return connector.status()
+
+    @app.post("/api/connector/revoke", dependencies=[Depends(auth)])
+    def connector_revoke():
+        """Signs every Claude out of the connector: it has to sign in again with the password."""
+        return {"signed_out": db.connector_revoke_all()}
 
     @app.post("/api/clips/{cid}/produce", status_code=202, dependencies=[Depends(auth)])
     def produce_clip(cid: str, body: ClipProduceIn | None = None):

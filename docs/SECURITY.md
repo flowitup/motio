@@ -39,6 +39,18 @@ Titles, descriptions, transcripts, comments, file names, pages, and what Claude 
 - It listens on this computer only. Any other `--host` needs a token. The home PC is reached through Tailscale only, the
   server through Caddy with https. Never open the engine's port to the internet.
 
+## The connector for Claude
+
+- Off by default (`CONNECTOR_ENABLED`); off means 404 on every connector path. `connector.Dispatch` routes only
+  `connector.PREFIXES` to it; every other path keeps the engine token.
+- Claude never gets the engine token. It signs in through Motio's own OAuth (`connector_auth.py`): redirect addresses on
+  claude.ai / claude.com only, the owner's connector password on a page with no script, 5 tries per 15 minutes, tokens
+  stored only as sha256 hashes, single-use codes with PKCE.
+- Its tools only read, pick and download. Don't add one that posts, deletes, changes a setting or spends money without
+  the owner's word.
+- `/dl/` serves a file only with a valid HMAC signature that has not expired (one hour) and only inside
+  `data/connector/`. Never widen it to other folders (settings, database, cookies).
+
 ## Accounts
 
 - Motio uses a site's cookies only when the owner set that up (`YTDLP_COOKIES_FILE` or `YTDLP_COOKIES_FROM_BROWSER`).

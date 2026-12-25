@@ -15,9 +15,10 @@ KEYS = ("LLM_MODEL", "LLM_MODEL_FAST", "ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY"
         "ELEVENLABS_USD_PER_1K_CHARS", "MONTHLY_BUDGET_USD", "SLACK_WEBHOOK_URL", "IMAGE_PROVIDER", "FAL_KEY",
         "FAL_IMAGE_MODEL", "IMAGE_STYLE", "NEWS_TOPICS", "SOURCE_QUALITY",
         "AI_CLIP_USD_PER_SEC", "CLIP_PROVIDER", "HEYGEN_API_KEY",
-        "DRIVE_ON", "DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN", "DRIVE_FOLDER", "DRIVE_KEEP_LOCAL")
+        "DRIVE_ON", "DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN", "DRIVE_FOLDER", "DRIVE_KEEP_LOCAL",
+        "CONNECTOR_ENABLED", "CONNECTOR_URL", "CONNECTOR_PASSWORD")
 SECRETS = ("ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "GEMINI_API_KEY", "POSTIZ_API_KEY", "SLACK_WEBHOOK_URL",
-           "FAL_KEY", "HEYGEN_API_KEY", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN")
+           "FAL_KEY", "HEYGEN_API_KEY", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN", "CONNECTOR_PASSWORD")
 MASK = "••••"
 
 _lock = threading.Lock()
@@ -113,6 +114,13 @@ def update(changes: dict) -> dict[str, dict]:
     hook = _normalize(changes.get("SLACK_WEBHOOK_URL"))
     if hook and not hook.startswith(MASK) and not valid(hook):
         raise ValueError(tr("SLACK_WEBHOOK_URL must be a https://hooks.slack.com/… link"))
+    url = _normalize(changes.get("CONNECTOR_URL"))
+    if url:
+        from .connector import check_url
+        check_url(url)
+    password = _normalize(changes.get("CONNECTOR_PASSWORD"))
+    if password and not password.startswith(MASK) and len(password) < 12:
+        raise ValueError(tr("The connector password needs at least 12 characters"))
     if changes.get("SOURCE_QUALITY") not in (None, "", *(str(q) for q in SOURCE_QUALITIES)):
         choices = ", ".join(str(q) for q in SOURCE_QUALITIES)
         raise ValueError(tr("SOURCE_QUALITY must be one of {choices}", choices=choices))
