@@ -49,6 +49,8 @@ Around them:
   auto-send, automatic making).
 - **Project page**: edit the script, hide burned-in text or a watermark, mirror / colour filter, original sound
   level, re-render, delete.
+- **Skills**: the `SKILL.md` guides on the engine's machine help Claude write; install, switch and update them in
+  Settings.
 - **Tools**: download, transcribe, translate subtitles, read aloud, burn subtitles, remove a logo.
 - **Stats** and **Slack alerts**: costs per project / channel against a monthly budget; a message when a video
   waits, is done or fails.
@@ -70,6 +72,7 @@ uv run python -m motio rerender <project>
 uv run python -m motio retry <project> [step]       # step: search|download|transcribe|script|voice|render
 uv run python -m motio approve <project> [nosend]
 uv run python -m motio delete <project>
+uv run python -m motio skills [add <GitHub link | folder | all> | remove <set>]
 ```
 
 ## Configuration
@@ -80,6 +83,7 @@ Settings changed in the app go to `data/settings.json` and override `.env`; they
 |---|---|
 | `ANTHROPIC_API_KEY` | Claude API key (required; every script, translation and score is an API call) |
 | `LLM_MODEL` / `LLM_MODEL_FAST` | Main model (default `claude-opus-5-5`) / fast model for scoring (default `claude-haiku-5-5`) |
+| `SKILLS` | `false` stops Claude from using the skills of the engine's machine (default on). Details: [docs/SKILLS.md](docs/SKILLS.md) |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | French voice; leave the voice empty to pick one from the account |
 | `TTS_PROVIDER` | `elevenlabs` / `gemini`; empty = whichever key is set (ElevenLabs first). A chosen provider without its key stops the video instead of switching to the other one |
 | `GEMINI_API_KEY`, `GEMINI_VOICE`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_USD_PER_MIN` | Gemini text-to-speech (Google AI Studio key), one of its 30 voices (default `Charon`), the model, and the price per minute for cost estimates. Details: [docs/GEMINI_TTS.md](docs/GEMINI_TTS.md) |
@@ -112,6 +116,7 @@ Every `/api/*` route needs `Authorization: Bearer <t>`; `/media/*` and the SSE r
 | Doc | Topic |
 |---|---|
 | [docs/FEATURES.md](docs/FEATURES.md) | What each feature does and how to use it |
+| [docs/SKILLS.md](docs/SKILLS.md) | Skills for Claude: where they come from, how a call uses them, licences |
 | [docs/RELEASING.md](docs/RELEASING.md) | Build, CI, releases, auto-update, signing key |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Hetzner server with Postiz (Vietnamese) |
 | [docs/WINDOWS_SERVER.md](docs/WINDOWS_SERVER.md) | Engine on a Windows PC at home (Vietnamese) |

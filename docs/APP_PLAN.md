@@ -694,6 +694,19 @@ Three advisors reviewed the app on the owner's ask; the owner said to fix what t
 - Not verified: a real Postiz, a real Whisper run, the queue in a real Tauri window and on Windows (checked in a
   browser against a seeded engine, 1280 × 820 and 960 × 640).
 
+## Skills for Claude (added 25/12/2026)
+
+The owner wants Claude in the app to have every skill set we installed or studied, and a page to manage the skills of
+the machine that runs the engine; Claude stays on the API ("dùng Claude đi thẳng qua API").
+
+- `motio/skills.py` finds the `SKILL.md` files (Claude Code's folder, plugins, claude.ai sync, sets installed from the
+  app, added folders), and gives a writing call the few that the fast model picks (`llm.complete(task=…)`).
+- `motio/skill_sets.py` installs the 21 reference repositories, any GitHub repository, or a file; text only, nothing
+  is run, nothing is bundled.
+- Settings → **Skills** (`app/src/pages/skills.tsx`), `/api/skills*`, CLI `skills`. Details: [SKILLS.md](SKILLS.md).
+- Not verified: a real Claude call with skills (quality of the picks, cost), a real Mac or Windows engine, the
+  installed app.
+
 ## Out of scope for now
 
 Motio calling TikTok / Reels / YouTube / X APIs directly (Postiz does it) · auto-sending videos that have no channel

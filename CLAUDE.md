@@ -37,8 +37,8 @@ IMAGE_PROVIDER=placeholder uv run python -m motio ai "<topic>" # an AI video wit
   `i18n.VI` for the engine. The CLI stays English. Video content is French.
 - The engine runs on macOS, Windows and Linux: guard OS code with `platform.system()`, use `pathlib`, find programs with
   `config.which()`, never a hard-coded `/opt/homebrew` or `C:\`.
-- Every model call goes through `motio/llm.py` (Anthropic API; `light=True` for scoring and picking), so that `usage`
-  counts it in the monthly budget.
+- Every model call goes through `motio/llm.py` (Anthropic API, never `claude -p`; `light=True` for scoring and picking,
+  `task=` for a call that writes, so that it gets the machine's skills), so that `usage` counts it in the monthly budget.
 - A new setting goes in `settings.KEYS`, and in `SECRETS` if it is one, and is read when it is used, never at import.
 - UI look: `docs/DESIGN.md`; check a change against `docs/UI_REVIEW.md`.
 
@@ -62,6 +62,8 @@ IMAGE_PROVIDER=placeholder uv run python -m motio ai "<topic>" # an AI video wit
 - Anything that evades duplicate or Content ID detection. Logo removal, masks, mirror and colour filters are applied
   only where a person set them, on one source: never automatic, per channel or in batch.
 - A captcha solver, a fake session, or a copy of f2's signing code (f2 is a pinned dependency and does the signing).
+- Anything that runs a skill: Claude only reads them (`motio/skills.py`). The text of someone else's skill goes into this
+  repo or the installers only when its licence allows it.
 
 **Browsers**
 - Use the owner's own Chrome through the Claude in Chrome extension, not a throwaway profile. Never read or print its

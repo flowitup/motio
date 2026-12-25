@@ -23,6 +23,9 @@ Titles, descriptions, transcripts, comments, file names, pages, and what Claude 
 - **Studio pages** are code that Claude writes and Chrome runs. `studio.validate` refuses network calls, storage, `eval`,
   workers, frames and outside addresses before Chrome sees the page. Add to `_FORBIDDEN`; don't loosen it to make a style
   work.
+- **Skills** are other people's text inside Claude's instructions. Nothing in them is run. The call's own rules come after
+  them and win (`skills.GUIDES`), the only tool they bring reads text files inside that skill's folder (`skills.read_file`),
+  and the answer goes through the same checks as without skills. Don't give that call another tool.
 
 ## Downloads
 
@@ -31,6 +34,8 @@ Titles, descriptions, transcripts, comments, file names, pages, and what Claude 
   `weibo_feed.py` accepts only Weibo's own hosts at public addresses.
 - The models Motio fetches itself are checked against a sha256 written in the code (`separate.py`, `inpaint.py`,
   `facetrack.py`). Do the same for a new one.
+- Skill sets come from GitHub's own hosts only, redirects included (`_only_github` in `motio/skill_sets.py`), and are
+  installed or updated only when the owner clicks. Only text files are kept, inside the set's folder (`_safe`).
 
 ## The engine
 

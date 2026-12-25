@@ -16,6 +16,14 @@ grep -n -A14 '`dub.py`' docs/MODULES.md
   - `douyin.py` public Douyin videos without a login through the `f2` package (it does Douyin's request signing; Motio only
     calls it): `search.download` tries it first for Douyin links and falls back to yt-dlp when f2 cannot
   - `llm.py` Claude API (Anthropic SDK; main + fast model, each call's cost goes to `usage`) · `tts.py` ElevenLabs or Gemini TTS (`TTS_PROVIDER`, `docs/GEMINI_TTS.md`; macOS `say` fallback for dev only)
+  - `skills.py` + `skill_sets.py` skills for Claude (owner, 2026-12-25; `docs/SKILLS.md`): the `SKILL.md` guides on the engine's
+    machine (Claude Code's `~/.claude` skills and plugins, only read; sets installed from GitHub or a file in
+    `data/skills/sets/`; added folders; switches in `data/skills/state.json`). A call that writes passes `task=`
+    (`skills.TASKS`): the fast model picks up to 3, they go in front of the call's own instructions, which win, and Claude may
+    read their other text files (`read_skill_file`). Nothing in a skill is run, and a problem with skills sends the call
+    again without them (`llm._with_skills`). `skill_sets.catalogue()` = the 21 reference repositories: downloaded from their
+    authors on the owner's click, never copied into this repo or the installers unless the licence allows it (lemo is
+    CC BY-NC, Talkcraft and Anything2Explainer PolyForm Noncommercial)
   - `looks.py` + `video_templates.py` + `assets/fonts/` video templates (owner, 2026-11-23): a look (caption / title band / frame /
     camera, `meta.look`, `DEFAULT` = what Motio drew before, byte-identical) read by `render.py`; templates are named looks
     (13 built-in `b:<slug>`, the owner's in the `template` table `u:<id>`, JSON import / export, real-renderer previews),
@@ -208,7 +216,8 @@ grep -n -A14 '`dub.py`' docs/MODULES.md
 ### Model calls
 
 - All LLM calls go through `motio/llm.py` and the Anthropic API (owner, 2026-10-08: $200/month API budget, `claude -p`
-  is gone). Light work (scoring, picking) passes `light=True` for the fast model; every call is recorded in `usage`.
+  is gone; asked again on 2026-12-25: "dùng Claude đi thẳng qua API"). Light work (scoring, picking) passes `light=True` for
+  the fast model; a call that writes passes `task=` to get this machine's skills; every call is recorded in `usage`.
 
 ### Credits, rights and the AI label
 

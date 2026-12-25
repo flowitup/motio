@@ -42,8 +42,10 @@ runtime API, and Claude writes a new page from scratch (`GUIDED_PROMPT`); valida
 
 Lemo's STYLE.md / DEMO.md text is CC BY-NC: its extra permission covers only the owner and the people making a film, not
 bundling in an app or installers, so none of it is copied (a commercial licence from the author would allow it).
-"Mascot Screencast" is skipped (Anthropic's Clawd). video-shotcraft and video-talkcraft are PolyForm Noncommercial and
-two other repos are AGPL: ideas only, nothing copied. Lemo and stickman tiles have no poster (palette strip).
+"Mascot Screencast" is skipped (Anthropic's Clawd). video-talkcraft is PolyForm Noncommercial, video-shotcraft Apache-2.0
+(checked 2026-12-25) and two other repos are AGPL: ideas only, nothing copied. Lemo and stickman tiles have no poster
+(palette strip). To let Claude read these repos' own guides on your machine, install them in Settings → Skills
+([SKILLS.md](SKILLS.md)).
 
 ## What needs what
 

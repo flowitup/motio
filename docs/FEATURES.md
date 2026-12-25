@@ -105,6 +105,17 @@ starter templates are built in; make your own in **Tools → Templates** (live p
 **Save as template** on a finished video. Pick one on a new video, or set a channel's **Default template**; change a
 finished video's template from its page (rendered again with the same voice). Details and sources: `docs/TEMPLATES.md`.
 
+## Skills for Claude
+
+Settings → **Skills**: the `SKILL.md` guides on the machine that runs the engine (Claude Code's own, its plugins, those
+synced from claude.ai, and the sets you add) help Claude write. Before a script, scenes, a Studio page, a clip or a
+translation, the fast model picks up to 3 that fit, or none.
+
+- **Reference sets**: the 21 repositories we studied; *Install all* downloads the 19 whose licence allows paid videos.
+- Add any GitHub repository, a folder of that machine, or a `.zip` / `.skill` / `SKILL.md` file; switch a skill or a whole
+  set on or off; read its text; update or remove it; see which project used it last.
+- Nothing in a skill is ever run, and a problem with skills never stops a video. Details: [SKILLS.md](SKILLS.md).
+
 ## Tools
 
 One-off jobs that need no project; each input is an uploaded file or the result of another job, so they chain:
