@@ -15,7 +15,8 @@ everything pushed as public. Default branch **`master`** (renamed from `main` on
 
 ## 0. Sources of truth, in order
 
-1. `CLAUDE.md` (repo root): conventions and non-negotiables. Read it every session.
+1. `CLAUDE.md` (repo root): the rules. `docs/MODULES.md`: what each module does and why, read the entry before changing
+   one. `docs/SECURITY.md`: tokens, cookies, downloads, the engine's API, Studio pages.
 2. `docs/APP_PLAN.md`: scope and milestones (M1 engine API ✓, M2 desktop app ✓, M3 packaging ✓ (engine in
    the installers), Server + Postiz ✓, In-app updates ✓, Blueprint GĐ0 ✓, "Beyond hot news" A topic mode ✓,
    B watchlist ✓ → C French dub (GĐ2 parts 1 + 2 ✓), Windows home server (runbook + script + cookie file + disk space) ✓, Video length 62–90 s ✓, GĐ1 channel profiles + gates + auto-send ✓, GĐ1 16:9 copy +
@@ -59,9 +60,10 @@ Motio rules that hold whichever path you take:
   `.gitignore`, so stage files explicitly and never commit it unless the owner asks.
 - The §6 gates run before any ak step that commits; `/ak:cook` and `/ak:ship` do not replace the render
   smoke for render / tts / pipeline changes.
-- **Ask the owner before pushing or opening a PR** (CLAUDE.md), unless they already said to ship. So
-  `/ak:git` / `/ak:ship` only run after that go.
-- Merge only on the owner's go (`--merge` included). Motio merges with **merge commits**
+- Push and open the PR without asking (CLAUDE.md, owner 2026-12-25), with the proof in it: what was run, what was
+  seen, what was not checked.
+- Merge without asking only docs, tests, wording and changes behind a switch that is off, once CI is green. Everything
+  else waits for the owner's go (`--merge` included). Motio merges with **merge commits**
   ("Merge pull request #N"), not squash: make sure the merge step keeps that.
 - PRs target `master`. A release tag, a deploy run, or anything on the server is never part of an ak run
   (§8, §9).
@@ -290,7 +292,7 @@ Use this when not using `/ak:git`, `/ak:review-pr`, `/ak:ship` (§1).
 1. **Commit.** Small, conventional, English: `feat(api): …`, `feat(app): …`, `feat(engine): …`,
    `fix(render): …`, `test: …`, `docs: …`, `ci: …`, `chore: …`. Docs touched by the change (README tables,
    APP_PLAN, DEPLOY, CLAUDE.md layout) go in the same PR.
-2. **Ask the owner** before pushing or opening the PR, unless they already said to ship.
+2. **Push and open the PR** without asking (§1).
 3. **PR** against `master`, no template in the repo. Body: Before / After in plain words, a short How, and a
    Verification list (gates with test counts, what was checked on macOS / Windows / in the app).
    ```bash
@@ -305,7 +307,7 @@ Use this when not using `/ak:git`, `/ak:review-pr`, `/ak:ship` (§1).
    gh run watch "$RUN" --exit-status || gh run view "$RUN" --log-failed | tail -80
    ```
    Red CI is work now: reproduce locally, fix, re-run the gates, push. Never skip or disable a test.
-5. **Merge** only on the owner's go, as a merge commit: `gh pr merge <N> --merge --delete-branch`.
+5. **Merge** as a merge commit, on the owner's go unless §1 lets you: `gh pr merge <N> --merge --delete-branch`.
 6. **After merge:** `git switch master && git pull -q && git branch -d feat/<slug>`. Record any new
    landmine in §11 (propose a skill update) or project memory.
 
