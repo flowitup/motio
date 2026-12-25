@@ -1,8 +1,12 @@
-# Motio on one server: engine API + Postiz (auto-posting) behind Caddy (automatic HTTPS).
+# Motio on one server: engine API (+ connector for Claude) behind Caddy (automatic HTTPS), Postiz optional.
 #
-#   https://$MOTIO_DOMAIN   → engine (desktop app: Cài đặt → "Engine từ xa", token = MOTIO_TOKEN)
-#   https://$POSTIZ_DOMAIN  → Postiz web UI + API (/api)
+#   https://$MOTIO_DOMAIN   → engine (desktop app: Cài đặt → "Engine từ xa", token = MOTIO_TOKEN;
+#                             connector for Claude at /mcp when CONNECTOR_ENABLED, docs/CONNECTOR.md)
+#   https://$POSTIZ_DOMAIN  → Postiz web UI + API (/api), only with COMPOSE_PROFILES=postiz
 #   newsnow (nội bộ)        → bảng tin hot cho engine (NEWSNOW_URL=http://newsnow:4444)
+#
+# Mặc định chỉ chạy Caddy + engine + NewsNow (server nhỏ, ~2 vCPU / 4 GB). Postiz + Postgres + Redis + Temporal
+# chạy khi .env có COMPOSE_PROFILES=postiz (server ≥ 8 GB RAM).
 #
 # Lives in /opt/motio on the server next to .env (copied from env.example). The deploy workflow
 # (.github/workflows/deploy.yml) overwrites this file, Caddyfile and temporal/ on every deploy; keep
@@ -27,7 +31,8 @@ services:
       - "443:443/udp"
     environment:
       MOTIO_DOMAIN: ${MOTIO_DOMAIN:?set MOTIO_DOMAIN in .env}
-      POSTIZ_DOMAIN: ${POSTIZ_DOMAIN:?set POSTIZ_DOMAIN in .env}
+      # Không có Postiz: một địa chỉ http nội bộ, Caddy không xin chứng chỉ cho nó.
+      POSTIZ_DOMAIN: ${POSTIZ_DOMAIN:-http://postiz.localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -55,8 +60,16 @@ services:
       # Giờ đăng của các kênh (Kênh → Lên lịch) tính theo múi giờ này.
       TZ: ${TZ:-Europe/Paris}
       # Engine gọi Postiz qua mạng nội bộ, không đi vòng ra Internet.
+      # Postiz trong stack (COMPOSE_PROFILES=postiz) qua mạng nội bộ; Postiz nơi khác: đặt POSTIZ_INTERNAL_URL.
       POSTIZ_URL: ${POSTIZ_INTERNAL_URL:-http://postiz:5000/api}
       POSTIZ_API_KEY: ${POSTIZ_API_KEY:-}
+      # File cookie (Netscape cookies.txt) cho Kuaishou, YouTube, không gian Bilibili: chép vào volume dữ liệu,
+      # vd. /data/cookies/cookies.txt (docs/DEPLOY.md mục 3b). Trống = không dùng cookie.
+      YTDLP_COOKIES_FILE: ${YTDLP_COOKIES_FILE:-}
+      # Connector cho Claude (docs/CONNECTOR.md): mặc định tắt; địa chỉ mặc định là https://$MOTIO_DOMAIN.
+      CONNECTOR_ENABLED: ${CONNECTOR_ENABLED:-}
+      CONNECTOR_URL: ${CONNECTOR_URL:-https://${MOTIO_DOMAIN}}
+      CONNECTOR_PASSWORD: ${CONNECTOR_PASSWORD:-}
     volumes:
       - motio-data:/data
     networks: [edge]
@@ -92,6 +105,7 @@ services:
 
   # ---------- Postiz ----------
   postiz:
+    profiles: [postiz]
     image: ghcr.io/gitroomhq/postiz-app:${POSTIZ_VERSION:-v2.24.0}
     restart: unless-stopped
     env_file:
@@ -103,8 +117,8 @@ services:
       FRONTEND_URL: https://${POSTIZ_DOMAIN}
       NEXT_PUBLIC_BACKEND_URL: https://${POSTIZ_DOMAIN}/api
       BACKEND_INTERNAL_URL: http://localhost:3000
-      JWT_SECRET: ${POSTIZ_JWT_SECRET:?set POSTIZ_JWT_SECRET in .env}
-      DATABASE_URL: postgresql://postiz:${POSTIZ_DB_PASSWORD:?set POSTIZ_DB_PASSWORD in .env}@postiz-postgres:5432/postiz
+      JWT_SECRET: ${POSTIZ_JWT_SECRET:-}
+      DATABASE_URL: postgresql://postiz:${POSTIZ_DB_PASSWORD:-}@postiz-postgres:5432/postiz
       REDIS_URL: redis://postiz-redis:6379
       TEMPORAL_ADDRESS: temporal:7233
       IS_GENERAL: "true"
@@ -150,6 +164,7 @@ services:
     logging: *logging
 
   postiz-postgres:
+    profiles: [postiz]
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -167,6 +182,7 @@ services:
     logging: *logging
 
   postiz-redis:
+    profiles: [postiz]
     image: redis:7.2
     restart: unless-stopped
     volumes:
@@ -181,6 +197,7 @@ services:
 
   # ---------- Temporal (Postiz ≥ v2.12 cần) ----------
   temporal-elasticsearch:
+    profiles: [postiz]
     image: elasticsearch:7.17.27
     restart: unless-stopped
     environment:
@@ -203,11 +220,12 @@ services:
     logging: *logging
 
   temporal-postgresql:
+    profiles: [postiz]
     image: postgres:16
     restart: unless-stopped
     environment:
       POSTGRES_USER: temporal
-      POSTGRES_PASSWORD: ${TEMPORAL_DB_PASSWORD:?set TEMPORAL_DB_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${TEMPORAL_DB_PASSWORD:-}
     volumes:
       - temporal-postgres:/var/lib/postgresql/data
     networks: [temporal]
@@ -219,6 +237,7 @@ services:
     logging: *logging
 
   temporal:
+    profiles: [postiz]
     image: temporalio/auto-setup:1.28.1
     restart: unless-stopped
     environment:
@@ -248,7 +267,7 @@ services:
         condition: service_healthy
     logging: *logging
 
-  # Chỉ bật khi cần xem workflow: docker compose --profile ops up -d temporal-ui
+  # Chỉ bật khi cần xem workflow (cần Postiz): docker compose --profile postiz --profile ops up -d temporal-ui
   # rồi mở qua SSH tunnel: ssh -L 8080:127.0.0.1:8080 deploy@server → http://localhost:8080
   temporal-ui:
     image: temporalio/ui:2.34.0
