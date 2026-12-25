@@ -572,6 +572,34 @@ export type Clip = {
   project_id: number | null;
 };
 
+/** Skills (SKILL.md guides) on the machine that runs the engine: Claude opens the ones that fit what it writes. */
+export type SkillRow = {
+  id: string;
+  name: string;
+  description: string;
+  manual: boolean; // its author wants it called by hand only, so it starts switched off
+  on: boolean; // counts only while its group is on
+  used: { n: number; at: number; project: number | null } | null;
+};
+export type SkillGroup = {
+  id: string;
+  kind: "set" | "folder" | "personal" | "account" | "plugin" | "builtin";
+  title: string;
+  path: string;
+  on: boolean;
+  skills: SkillRow[];
+  // an installed set only
+  repo?: string; // none: it came from a file
+  licence?: string;
+  restricted?: boolean; // its licence forbids commercial use
+  at?: number;
+};
+/** A reference set the engine can download from its author's GitHub. */
+export type SkillSet = { slug: string; repo: string; title: string; what: string; licence: string; restricted: boolean; installed: boolean };
+export type SkillJob = { slug: string; title: string; status: "running" | "done" | "failed"; message: string; error: string | null };
+export type SkillsView = { on: boolean; machine: string; active: number; groups: SkillGroup[]; catalogue: SkillSet[]; jobs: SkillJob[] };
+export type SkillText = { id: string; name: string; path: string; text: string; files: string[] };
+
 export type DriveStatus = {
   enabled: boolean;
   signed_in: boolean;
@@ -682,6 +710,22 @@ export function makeApi(url: string, token: string) {
       return postForm<Logo>("/api/logos", form);
     },
     deleteLogo: (id: string) => call<{ deleted: string }>("DELETE", `/api/logos/${encodeURIComponent(id)}`),
+    /** Every call but skillText answers with the whole Skills page. */
+    skills: () => call<SkillsView>("GET", "/api/skills"),
+    skillText: (id: string) => call<SkillText>("GET", `/api/skills/read?id=${encodeURIComponent(id)}`),
+    /** id: one skill or a whole group. */
+    switchSkill: (id: string, on: boolean) => call<SkillsView>("PUT", "/api/skills", { id, on }),
+    /** A GitHub repository is downloaded in the background (see `jobs`); a folder of the engine's machine is used where it is. */
+    addSkills: (source: string) => call<SkillsView>("POST", "/api/skills", { source }),
+    addAllSkills: () => call<SkillsView>("POST", "/api/skills", { all: true }),
+    uploadSkills: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return postForm<SkillsView>("/api/skills/upload", form);
+    },
+    /** No slug: every installed set. */
+    updateSkills: (slug?: string) => call<SkillsView>("POST", "/api/skills/update", { slug }),
+    removeSkills: (group: string) => call<SkillsView>("DELETE", `/api/skills/${encodeURIComponent(group)}`),
     health: () => call<Health>("GET", "/api/health"),
     state: () => call<RefreshState>("GET", "/api/state"),
     trends: (source?: string) =>

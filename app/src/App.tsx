@@ -56,13 +56,18 @@ export function EngineGate({ children }: { children: ReactNode }) {
 function useEngineLang() {
   const api = useApi();
   const lang = useLang();
+  const qc = useQueryClient();
   useEffect(() => {
     if (!api) return;
     api
       .settings()
-      .then((s) => ((s.UI_LANG?.value || "en") === lang ? undefined : api.saveSettings({ UI_LANG: lang })))
+      .then(async (s) => {
+        if ((s.UI_LANG?.value || "en") === lang) return;
+        await api.saveSettings({ UI_LANG: lang });
+        await qc.invalidateQueries(); // what the engine already sent is still in the old language
+      })
       .catch(() => {}); // engine older than the language switch: it stays in English
-  }, [api, lang]);
+  }, [api, lang, qc]);
 }
 
 /** The window title follows the page, with the number of projects waiting for you in front. */

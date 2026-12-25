@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { VoicePicker } from "@/components/voice-picker";
 import { ChannelsPanel } from "@/pages/channels";
+import { SkillsPanel } from "@/pages/skills";
 import { StatsPanel } from "@/pages/stats";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { useApi, type Api, type Settings } from "@/lib/api";
@@ -346,9 +347,9 @@ function HealthCard({ api }: { api: Api }) {
 }
 
 /** The tabs of the page, in order. Each one holds what a person looks for together; the technical options sit last. */
-const TABS = ["general", "ai", "publishing", "channels", "storage", "stats", "app", "advanced"] as const;
+const TABS = ["general", "ai", "skills", "publishing", "channels", "storage", "stats", "app", "advanced"] as const;
 /** Tabs that save by themselves (their own forms), so the page-wide Save bar stays out of their way. */
-const OWN_SAVE: readonly TabId[] = ["channels", "stats"];
+const OWN_SAVE: readonly TabId[] = ["skills", "channels", "stats"];
 type TabId = (typeof TABS)[number];
 
 /** Which tab a setting lives on (to mark a tab that holds unsaved changes). */
@@ -809,7 +810,7 @@ export default function SettingsPage() {
           <SideTabs className="hidden lg:flex" label={t.settings.sections} value={tab} onChange={setTab} options={tabOptions} />
         </div>
         <div className="min-w-0">
-          {/* Channels and Stats explain themselves below */}
+          {/* Skills, Channels and Stats explain themselves below */}
           {!wide && <p className="text-sm text-muted-foreground max-lg:mt-3">{t.settings.tabHints[tab]}</p>}
           <div className="space-y-5 pt-5 pb-6 lg:pt-4">
             {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
@@ -817,6 +818,7 @@ export default function SettingsPage() {
               <div role="tabpanel" className={cn("space-y-5", !wide && "xl:block xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid")}>
                 {tab === "general" && <GeneralTab kit={kit} unsaved={changed.length} />}
                 {tab === "ai" && <AiTab api={api} kit={kit} />}
+                {tab === "skills" && <SkillsPanel />}
                 {tab === "publishing" && <PublishingTab api={api} s={s} kit={kit} dirty={dirty} />}
                 {tab === "channels" && <ChannelsPanel />}
                 {tab === "stats" && <StatsPanel />}
