@@ -253,7 +253,7 @@ def fake_download(monkeypatch):
     def subtitles(url, out):
         out.mkdir(parents=True, exist_ok=True)
         s = out / "subtitles.ai-zh.srt"
-        s.write_text("1\n00:00:00,000 --> 00:00:02,000\n你好\n", encoding="utf-8")
+        s.write_bytes("1\n00:00:00,000 --> 00:00:02,000\n你好\n".encode())  # no \r\n on Windows
         return [s]
 
     monkeypatch.setattr(connector.search, "download", download)
