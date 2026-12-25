@@ -2,7 +2,8 @@
 ai "<topic>" [seconds] [ai clips] | studio "<topic>" [style] [70|80|90] | clip <link> [count] |
 clipcheck <picture> ["<scene>"] [fal | heygen] | dub <link> [start end] |
 rerender <id> | retry <id> [step] | approve <id> [nosend] |
-delete <id> | watch "<channel link | keywords>" [bilibili] | check | clips | serve | engine ...]
+delete <id> | watch "<channel link | keywords>" [bilibili] | check | clips |
+skills [add <GitHub link | folder | all> | remove <set>] | serve | engine ...]
 
 produce / topic / ai / dub use the default channel (if any): with an approval gate, the project waits for `approve`.
 ai: a video made only of AI pictures (Settings → Image provider; `IMAGE_PROVIDER=placeholder` to try it for free).
@@ -10,6 +11,7 @@ studio: a video drawn in code in one of 132 styles (needs Node.js and Chrome; `s
 dub: French dub of one video (start / end in seconds; left out = whole video if short, else Claude picks 62–85 s).
 clip: Claude picks the best moments of a long video (default 4) and makes one vertical clip of each, original sound
 kept (15–90 s each). To pick the moments yourself use the Clip Studio in the app.
+skills: the guides Claude may use on this machine; `add all` installs the reference sets (docs/SKILLS.md).
 automake makes, one after another, the trends and new videos that reach a channel's auto-make score (the engine does
 it by itself after each scheduled refresh)."""
 import argparse
@@ -186,6 +188,8 @@ def main(argv: list[str]) -> None:
         except (LookupError, edit.Busy, OSError) as e:
             sys.exit(str(e))
         print(f"Deleted project #{argv[1]}")
+    elif cmd == "skills":  # skills [add <GitHub link | folder | all> | remove <set>]
+        _skills(argv[1:])
     elif cmd == "serve":
         import uvicorn
         host = config.env("MOTIO_HOST", "127.0.0.1")
@@ -261,6 +265,25 @@ def engine(argv: list[str]) -> None:
     if a.exit_with_stdin:
         threading.Thread(target=watch_stdin, daemon=True).start()
     server.run(sockets=[sock])
+
+
+def _skills(argv: list[str]) -> None:
+    from . import skill_sets, skills
+    act, what = (argv + ["", ""])[:2]
+    if act == "add" and skills.is_folder(what):
+        skills.add_folder(what)
+    elif act == "add":
+        skill_sets.start_all() if what == "all" else skill_sets.start(what)
+        while any(j["status"] == "running" for j in skill_sets.jobs()):
+            time.sleep(0.3)
+        for j in skill_sets.jobs():
+            print(f"{j['title']}: {j['error'] or j['message']}")
+    elif act == "remove":
+        skill_sets.remove(what)
+    st = skills.state()
+    for g in skills.groups(st):
+        on = sum(skills.skill_on(s, st) for s in g.skills.values()) if skills.group_on(g, st) else 0
+        print(f"{g.id:<50} {on:>3} of {len(g.skills)} on")
 
 
 if __name__ == "__main__":

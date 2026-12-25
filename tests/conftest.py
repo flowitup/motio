@@ -28,6 +28,13 @@ def clean_settings(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_skills(monkeypatch, clean_settings):
+    """No test reads the skills of the person who runs it, and no writing call asks for a pick first.
+    tests/test_skills.py turns them on with a home of its own."""
+    monkeypatch.setenv("SKILLS", "false")
+
+
+@pytest.fixture(autouse=True)
 def no_douyin_network(monkeypatch):
     """f2 asks Douyin for a token as soon as it is imported, so no test loads it: a Douyin link falls back to the
     (faked) yt-dlp. tests/test_douyin.py fakes douyin._fetch and the CDN instead."""

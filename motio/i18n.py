@@ -866,4 +866,65 @@ VI = {
     "The scene page reported an error: {error}": "Trang cảnh báo lỗi: {error}",
     "The scene took too long to draw and was stopped": "Vẽ cảnh quá lâu nên đã dừng",
     "Claude's scene page was refused: {problems}": "Trang cảnh Claude viết bị từ chối: {problems}",
+    # skills
+    "skill": "skill",
+    "Claude is using the skills: {names}": "Claude đang dùng các skill: {names}",
+    "Skill not found": "Không có skill này",
+    "Skill set not found": "Không có bộ skill này",
+    "Claude Code installed these skills: turn them off here, or remove them there":
+        "Các skill này do Claude Code cài: tắt ở đây, hoặc gỡ bên Claude Code",
+    "Folder not found on {machine}: {path}": "Không thấy thư mục trên máy {machine}: {path}",
+    "Choose the folder that holds the skills, not a whole disk": "Chọn đúng thư mục chứa skill, không chọn cả ổ đĩa",
+    "No SKILL.md found in {path}": "Không thấy file SKILL.md nào trong {path}",
+    "Not a GitHub repository: {text}": "Không phải kho GitHub: {text}",
+    "Not found on GitHub: {repo}. A private repository cannot be installed":
+        "Không thấy trên GitHub: {repo}. Kho riêng tư thì không cài được",
+    "Could not download from GitHub: {error}": "Không tải được từ GitHub: {error}",
+    "Too big to install: more than {n} MB of text": "Quá lớn để cài: hơn {n} MB văn bản",
+    "Not a skill file: use a .zip, a .skill or a SKILL.md": "Không phải file skill: dùng .zip, .skill hoặc SKILL.md",
+    "This set came from a file: add the new file instead": "Bộ này thêm từ file: hãy thêm file mới",
+    "Waiting…": "Đang chờ…",
+    "Reading the repository…": "Đang đọc kho…",
+    "Downloading: {done} of {total} files": "Đang tải: {done}/{total} file",
+    "Downloading: {mb} MB": "Đang tải: {mb} MB",
+    "Installed: {n}": "Đã cài: {n}",
+    "Already up to date": "Đã là bản mới nhất",
+    "Motion design rules: easing, timing, charts, infographics, art direction":
+        "Quy tắc thiết kế chuyển động: easing, nhịp, biểu đồ, infographic, chỉ đạo hình ảnh",
+    "How to make explainers drawn in code. Its 132 styles are already in Studio":
+        "Cách làm video giải thích vẽ bằng code. 132 kiểu của bộ này đã có sẵn trong Studio",
+    "Stick-figure and whiteboard videos: story, staging, 20 styles":
+        "Video người que và bảng trắng: cốt truyện, dàn cảnh, 20 kiểu",
+    "A director's guide and 99 film styles drawn in code. The author allows it for your own films, paid ones too":
+        "Hướng dẫn đạo diễn và 99 kiểu phim vẽ bằng code. Tác giả cho dùng để làm phim của bạn, kể cả phim kiếm tiền",
+    "Drives the LumReels video server, so Motio rarely needs it. Its styles are already in Studio":
+        "Điều khiển server video LumReels nên Motio ít khi cần. Các kiểu của bộ này đã có sẵn trong Studio",
+    "Kinetic typography reels and hand-painted animation": "Video chữ chuyển động và hoạt hình vẽ tay",
+    "16 looks for reels: Vox collage, line art, low-poly, 3D cartoons, maps":
+        "16 phong cách cho reel: cắt dán kiểu Vox, nét mảnh, low-poly, hoạt hình 3D, bản đồ",
+    "15 recipes: charts, launch films, loops, Vox-style explainers, motion briefs":
+        "15 công thức: biểu đồ, phim ra mắt, video lặp, giải thích kiểu Vox, brief chuyển động",
+    "Short videos: ideas, hooks and scripts, editing styles, characters":
+        "Video ngắn: ý tưởng, hook và kịch bản, phong cách dựng, nhân vật",
+    "Cut-paper explainers: hooks, scripts, storyboards, voice":
+        "Video giải thích kiểu cắt giấy: hook, kịch bản, storyboard, giọng đọc",
+    "Cartoon and Minecraft story shorts: scripts, captions, staging":
+        "Short kể chuyện hoạt hình và Minecraft: kịch bản, phụ đề, dàn cảnh",
+    "Shot lists and scripts for narrated explainer videos":
+        "Danh sách cảnh và kịch bản cho video giải thích có lời đọc",
+    "Directing motion films that do not look generic": "Chỉ đạo phim motion có cá tính, không đại trà",
+    "Product films: shot cards, beat sync, sound design":
+        "Phim sản phẩm: thẻ cảnh quay, khớp nhịp nhạc, thiết kế âm thanh",
+    "Choosing how to draw a video in code, with synthesized sound":
+        "Chọn cách vẽ video bằng code, kèm âm thanh tổng hợp",
+    "Cinematic motion graphics in HTML and GSAP (in Indonesian)":
+        "Motion graphic điện ảnh bằng HTML và GSAP (tiếng Indonesia)",
+    "Motion packs for voice-over videos (in Chinese)": "Bộ hiệu ứng cho video có lời đọc (tiếng Trung)",
+    "Full-canvas explainers: sketch, pop collage, pixel RPG (in Chinese)":
+        "Video giải thích toàn khung: phác thảo, cắt dán pop, RPG pixel (tiếng Trung)",
+    "Editing with FFmpeg commands. Claude in Motio runs none, so it rarely needs it":
+        "Dựng video bằng lệnh FFmpeg. Claude trong Motio không chạy lệnh nên ít khi cần",
+    "Talking videos cut like films: word timing, shot layers (in Chinese)":
+        "Video nói dựng như phim: căn từng từ, lớp cảnh quay (tiếng Trung)",
+    "Dark science explainers from one topic (in Chinese)": "Video khoa học nền tối từ một chủ đề (tiếng Trung)",
 }

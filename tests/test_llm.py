@@ -4,7 +4,7 @@ import types
 import anthropic
 import pytest
 
-from motio import db, llm, settings, usage
+from motio import db, llm, settings, skills, usage
 
 
 class FakeStream:
@@ -32,7 +32,7 @@ def message(text="{\"a\": 1}", stop="end_turn", tin=1000, tout=500):
 def fake_api(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
     sent: list[dict] = []
-    box = {"msg": message(), "error": None}
+    box = {"msg": message(), "error": None, "next": []}  # "next": the answers (or errors) to give first, in order
 
     class FakeClient:
         def __init__(self, **kw):
@@ -41,9 +41,10 @@ def fake_api(monkeypatch):
 
         def stream(self, **kw):
             sent.append(kw)
-            if box["error"]:
-                raise box["error"]
-            return FakeStream(box["msg"])
+            answer = box["next"].pop(0) if box["next"] else box["error"] or box["msg"]
+            if isinstance(answer, Exception):
+                raise answer
+            return FakeStream(answer)
 
     monkeypatch.setattr(anthropic, "Anthropic", FakeClient)
     return sent, box
@@ -145,6 +146,95 @@ def test_price_table_matches_the_model_family():
     assert usage.llm_cost("claude-haiku-5-5", 1_000_000, 1_000_000) == pytest.approx(0.6)
     assert usage.llm_cost("claude-sonnet-5-5", 1_000_000, 0) == pytest.approx(2.0)
     assert usage.llm_cost("claude-unknown-9", 1_000_000, 0) == pytest.approx(3.0)
+    assert usage.llm_cost("claude-opus-5-6", 1_000_000, 0) == pytest.approx(4.0)
+    assert usage.llm_cost("claude-fable-5-2", 1_000_000, 0) == pytest.approx(8.0)
+
+
+def test_cached_tokens_have_their_own_price():
+    assert usage.llm_cost("claude-opus-5-5", 0, 0, cache_write=1_000_000) == pytest.approx(5.0)
+    assert usage.llm_cost("claude-opus-5-5", 0, 0, cache_read=1_000_000) == pytest.approx(0.2)
+    assert usage.llm_cost("claude-fable-5-2", 0, 0, cache_read=1_000_000) == pytest.approx(0.2)
+    assert usage.llm_cost("claude-haiku-5-5", 0, 0, cache_read=1_000_000) == pytest.approx(0.01)
+
+
+# ---------- skills in a writing call (motio/skills.py) ----------
+@pytest.fixture
+def guides(tmp_path, monkeypatch):
+    """One skill with a reference file, picked for every task; `asked` holds the tasks."""
+    (tmp_path / "SKILL.md").write_text("---\nname: hooks\n---\nStart with a question.", encoding="utf-8")
+    (tmp_path / "more.md").write_text("Ten good hooks", encoding="utf-8")
+    asked = []
+
+    def pick(task, prompt):
+        asked.append((task, prompt))
+        return skills.Guides([skills.Skill("personal/hooks", "hooks", tmp_path, "", False, "d")])
+
+    monkeypatch.setattr(skills, "for_call", pick)
+    return asked
+
+
+def reading(path="more.md"):
+    msg = message("Let me look.", stop="tool_use")
+    msg.content.append(types.SimpleNamespace(type="tool_use", id="t1", name="read_skill_file",
+                                             input={"skill": "hooks", "path": path}))
+    return msg
+
+
+def requests(sent):
+    return [s for s in sent if "messages" in s]
+
+
+def test_a_writing_call_gets_the_skills_and_can_read_their_files(fake_api, guides):
+    sent, box = fake_api
+    ask = reading()
+    box["next"] = [ask]
+    assert llm.ask_json("the prompt", "Write in French.", effort="low", task="script") == {"a": 1}
+    assert guides == [("script", "the prompt")]
+    first, second = requests(sent)
+    assert "Start with a question." in first["system"][0]["text"] and first["system"][1]["text"] == "Write in French."
+    assert first["tools"] == second["tools"] and first["system"] == second["system"]  # what is cached stays the same
+    assert first["output_config"] == {"effort": "low"} and first["cache_control"] == {"type": "ephemeral"}
+    assert first["messages"] == [{"role": "user", "content": "the prompt"}] and "tool_choice" not in second
+    assert second["messages"][1] == {"role": "assistant", "content": ask.content}  # thinking goes back untouched
+    assert second["messages"][2]["content"] == [
+        {"type": "tool_result", "tool_use_id": "t1", "content": "Ten good hooks"}]
+
+
+def test_claude_must_write_after_a_few_reads(fake_api, guides):
+    sent, box = fake_api
+    box["next"] = [reading() for _ in range(llm.MAX_ROUNDS)]
+    assert llm.complete("p", "s", task="script") == "{\"a\": 1}"
+    calls = requests(sent)
+    assert len(calls) == llm.MAX_ROUNDS + 1
+    assert [c.get("tool_choice") for c in calls] == [None] * llm.MAX_ROUNDS + [{"type": "none"}]
+
+
+def test_a_call_goes_without_skills_when_they_are_in_the_way(fake_api, guides):
+    import httpx
+    sent, box = fake_api
+    too_long = httpx.Response(413, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+    for trouble in (message("", stop="refusal"), message("Salut, je", stop="max_tokens"),
+                    anthropic.APIStatusError("too long", response=too_long, body=None)):
+        sent.clear()
+        box["next"] = [trouble]
+        assert llm.complete("p", "s", task="script") == "{\"a\": 1}"
+        assert requests(sent)[-1]["system"] == "s" and "tools" not in requests(sent)[-1]
+    box["next"] = [anthropic.APIConnectionError(request=too_long.request)]  # nothing to do with skills
+    with pytest.raises(llm.LLMError, match="Could not reach"):
+        llm.complete("p", "s", task="script")
+
+
+def test_the_second_try_for_json_goes_without_skills(fake_api, guides):
+    sent, box = fake_api
+    box["next"] = [message("Here is my plan, as the guide says.")]
+    assert llm.ask_json("p", "s", task="script") == {"a": 1}
+    assert [type(r["system"]) for r in requests(sent)] == [list, str]
+
+
+def test_a_call_without_a_task_has_no_skills(fake_api, guides):
+    sent, _ = fake_api
+    llm.complete("p", "s")
+    assert guides == [] and requests(sent)[0]["system"] == "s"
 
 
 def test_old_settings_file_with_the_removed_provider_key_still_loads():

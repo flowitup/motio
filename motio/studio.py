@@ -425,7 +425,7 @@ def adapt(style_id: str, title: str, topic: str, wins: list[dict], total: float)
         out = llm.complete(GUIDED_PROMPT.format(id=s["id"], title=s["title"], tagline=s["tagline"],
                                                 guide=guide_text(s), demo=skeleton(s.get("technique") or []),
                                                 video_title=title, topic=topic, total=total, lines=lines),
-                           system, max_tokens=SCENE_TOKENS, effort="low")
+                           system, max_tokens=SCENE_TOKENS, effort="low", task="studio")
         return _clean_page(out)
     base = ASSETS / "styles" / s["id"]
     demo = (base / "demo" / "index.html").read_text(encoding="utf-8")
@@ -434,7 +434,7 @@ def adapt(style_id: str, title: str, topic: str, wins: list[dict], total: float)
     system = ADAPT_SYSTEM.replace("{knowledge}", knowledge())
     out = llm.complete(ADAPT_PROMPT.format(id=s["id"], title=s["title"], tagline=s["tagline"], style_md=style_md,
                                            demo=demo, video_title=title, topic=topic, total=total, lines=lines),
-                       system, max_tokens=SCENE_TOKENS, effort="low")
+                       system, max_tokens=SCENE_TOKENS, effort="low", task="studio")
     return _clean_page(out)
 
 

@@ -336,11 +336,11 @@ def _step_script(proj: dict, sources: list[dict], transcripts: list[dict], out: 
     if subj["mode"] == topic.MODE:
         title = " / ".join(x for x in (subj["topic"], subj.get("title_fr")) if x) or topic.NO_TOPIC
         plan = llm.ask_json(topic.SCRIPT_PROMPT.format(title=title, angle=subj.get("angle") or "", **size),
-                            topic.SCRIPT_SYSTEM + note)
+                            topic.SCRIPT_SYSTEM + note, task="script")
     else:
         plan = llm.ask_json(SCRIPT_PROMPT.format(
             source=subj["source"], date=time.strftime("%d/%m/%Y"), title_zh=subj["title_zh"],
-            title_fr=subj["title_fr"], angle=subj.get("angle") or "", **size), SCRIPT_SYSTEM + note)
+            title_fr=subj["title_fr"], angle=subj.get("angle") or "", **size), SCRIPT_SYSTEM + note, task="script")
     plan["lines"] = [ln for ln in plan.get("lines", []) if (ln.get("text") or "").strip()]
     return _finish_script(proj, plan, ch, out, step, words, subj.get("title_fr") or proj["title"], (58, 62))
 
@@ -384,7 +384,7 @@ def _step_ai_script(proj: dict, out: Path, step, duration_sec: int) -> dict:
     else:
         plan = creator.tidy(llm.ask_json(creator.SCRIPT_PROMPT.format(
             topic=proj["meta"]["topic"], n_min=n_min, n_max=n_max, w_min=words - 15, w_max=words + 10,
-            sec=duration_sec, extra=extra), creator.SCRIPT_SYSTEM + channels.style_note(ch)))
+            sec=duration_sec, extra=extra), creator.SCRIPT_SYSTEM + channels.style_note(ch), task="scenes"))
     if cast:  # kept with the script: the same looks reach every picture, also when the profile changes later
         plan["cast"] = cast
         if (proj["meta"].get("ai") or {}).get("same_face"):
@@ -415,7 +415,7 @@ def _step_studio_script(proj: dict, out: Path, step, duration_sec: int) -> dict:
     plan = llm.ask_json(studio.SCRIPT_PROMPT.format(
         topic=meta["topic"], title=s["title"], tagline=s["tagline"], n_min=n_min, n_max=n_max, w_min=words - 15,
         w_max=words + 10, sec=duration_sec, extra=""),
-        studio.SCRIPT_SYSTEM + channels.style_note(ch))
+        studio.SCRIPT_SYSTEM + channels.style_note(ch), task="script")
     plan = plan if isinstance(plan, dict) else {}
     plan["lines"] = [{"text": " ".join(str(ln.get("text") if isinstance(ln, dict) else ln or "").split())}
                      for ln in plan.get("lines") or []]

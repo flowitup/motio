@@ -209,6 +209,59 @@ def test_logos(client):
     assert client.get("/api/logos", headers=H).json() == []
 
 
+def test_skills(client, tmp_path, monkeypatch):
+    import io
+    import shutil
+
+    from motio import skill_sets, skills
+
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    monkeypatch.setattr(skill_sets, "_jobs", {})
+    shutil.rmtree(skills.folder(), ignore_errors=True)
+    mine = tmp_path / "mine/hooks"
+    mine.mkdir(parents=True)
+    (mine / "SKILL.md").write_text("---\nname: hooks\ndescription: Strong openings\n---\nAsk.", encoding="utf-8")
+
+    def group(view, kind):
+        return next((g for g in view["groups"] if g["kind"] == kind), None)
+
+    view = client.get("/api/skills", headers=H).json()
+    assert view["on"] is False and view["machine"] and len(view["catalogue"]) == 21 and view["jobs"] == []
+    assert len(group(view, "builtin")["skills"]) == 7
+
+    r = client.post("/api/skills", headers=H, json={"source": str(tmp_path / "mine")})
+    assert r.status_code == 202
+    folder = group(r.json(), "folder")
+    sid = folder["skills"][0]["id"]
+    assert client.get("/api/skills/read", headers=H, params={"id": sid}).json()["text"].endswith("Ask.")
+    off = client.put("/api/skills", headers=H, json={"id": sid, "on": False}).json()
+    assert group(off, "folder")["skills"][0]["on"] is False and off["active"] == view["active"]
+    assert group(client.delete(f"/api/skills/{folder['id']}", headers=H).json(), "folder") is None
+
+    up = client.post("/api/skills/upload", headers=H, files={"file": ("SKILL.md", (mine / "SKILL.md").read_bytes())})
+    assert up.status_code == 201 and group(up.json(), "set")["id"] == "set:file--hooks"
+    assert client.post("/api/skills/update", headers=H, json={"slug": "file--hooks"}).status_code == 400
+    assert client.post("/api/skills/update", headers=H, json={}).status_code == 202  # nothing from GitHub to update
+    assert group(client.delete("/api/skills/set:file--hooks", headers=H).json(), "set") is None
+
+    started = []
+    monkeypatch.setattr(skill_sets, "start", started.append)
+    client.post("/api/skills", headers=H, json={"source": "owner/name"})
+    client.post("/api/skills", headers=H, json={"all": True})
+    assert started[0] == "owner/name" and len(started) == 1 + 19  # all but the two noncommercial ones
+
+    for call, code in ((client.get("/api/skills/read?id=nope", headers=H), 404),
+                       (client.put("/api/skills", headers=H, json={"id": "nope", "on": True}), 404),
+                       (client.post("/api/skills", headers=H, json={"source": str(tmp_path / "none")}), 400),
+                       (client.post("/api/skills/update", headers=H, json={"slug": "none"}), 404),
+                       (client.post("/api/skills/upload", headers=H, files={"file": ("a.zip", io.BytesIO(b"x"))}), 400),
+                       (client.delete("/api/skills/set:none", headers=H), 404),
+                       (client.delete("/api/skills/builtin", headers=H), 400),
+                       (client.get("/api/skills"), 401)):
+        assert call.status_code == code, call.text
+    shutil.rmtree(skills.folder(), ignore_errors=True)
+
+
 def test_retry(client):
     pid = db.create_project("douyin:1", "x")
     db.update_project(pid, status="failed", log="ERROR")

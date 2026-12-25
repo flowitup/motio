@@ -475,7 +475,7 @@ def _translate_prompt(items: list[dict], before: list[str]) -> str:
 def _translate_batch(items: list[dict], before: list[str], system: str) -> list[str]:
     """Dịch một loạt câu; Claude trả sai số câu thì chia đôi loạt và dịch lại từng nửa (một câu vẫn sai thì báo lỗi)."""
     try:
-        res = llm.ask_json(_translate_prompt(items, before), system)
+        res = llm.ask_json(_translate_prompt(items, before), system, task="subtitles")
         lines = res.get("lines") if isinstance(res, dict) else res
         if isinstance(lines, list) and len(lines) == len(items) and all(isinstance(x, str) for x in lines):
             return [x.strip() for x in lines]
@@ -527,8 +527,9 @@ def _translate(job: Job) -> tuple[list[dict], str]:
     lang = job.params["language"]
     channel = channels.pick(job.params["channel"]) if job.params.get("channel") else None
     job.progress(3, tr("Translating {n}…", n=tr_n(len(entries), "subtitle")))
-    done = translate(entries, lang, channel,
-                     lambda a, b: job.progress(3 + 95 * a / b, tr("Translated {done} of {total}", done=a, total=b)))
+    with usage.context(ref=f"tool:{job.dir.name}"):
+        done = translate(entries, lang, channel, lambda a, b: job.progress(
+            3 + 95 * a / b, tr("Translated {done} of {total}", done=a, total=b)))
     dest = job.out / f"{_clean_name(job.name('subs'), 'subtitles')}.{lang}.srt"
     _write(dest, format_srt(done))
     return [job.output(dest, "subtitles")], tr("Translated into {lang}: {n}", lang=lang, n=tr_n(len(done), "subtitle"))

@@ -173,7 +173,7 @@ def moments(src: dict, transcript: dict, lo: float, hi: float, n: int, step=None
             raw = llm.ask_json(PICK_PROMPT.format(title=src.get("title") or "", duration=duration, language=language,
                                                   a=t, b=min(t + CHUNK, duration), segments=_fmt(part),
                                                   n=min(PER_CHUNK, n), lo=lo, hi=hi, hook=MAX_HOOK), PICK_SYSTEM,
-                               effort="low")
+                               effort="low", task="clips")
             rows += tidy(raw, duration, segs, lo, hi, PER_CHUNK)
         t, i = t + CHUNK, i + 1
     return tidy(rows, duration, segs, lo, hi, n)
@@ -229,7 +229,7 @@ def _analyze(job_id: str, link: str, n: int, then) -> None:
              source={"path": _media(src["path"]), "title": src.get("title") or "", "duration": duration,
                      "platform": src.get("platform") or "", "uploader": src.get("uploader") or "",
                      "width": info.get("width"), "height": info.get("height")})
-        with usage.context(project_id=None, channel_id=None):
+        with usage.context(project_id=None, channel_id=None, ref=f"clip:{job_id}"):
             found = moments(src, transcript, lo, MAX_LEN, n)
         cuts = scenes.detect(Path(src["path"]))
         if found:
@@ -431,7 +431,7 @@ def script(proj: dict, src: dict, transcript: dict, out: Path, step) -> dict:
             uploader=f" · {src['uploader']}" if src.get("uploader") else "", a=a, b=b,
             lines=speech or tr("(no speech)"), hook_key=', "hook": "..."' if want_hook else "",
             hook_note=(f"et un texte d'accroche en français ({MAX_HOOK} caractères max) à afficher en haut. "
-                       if want_hook else ". ")), META_SYSTEM + channels.style_note(ch), light=True)
+                       if want_hook else ". ")), META_SYSTEM + channels.style_note(ch), light=True, task="post")
     hook = _one(meta.get("hook"))[:MAX_HOOK] if want_hook else opts.get("hook") or ""
     if want_hook:
         db.update_project(pid, meta={"clip": {**opts, "hook_auto": hook}})

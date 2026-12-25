@@ -10,6 +10,7 @@ nửa giá. Ngân sách tháng
 import contextlib
 import contextvars
 import datetime as dt
+import re
 import time
 
 from . import channels, db, settings
@@ -18,12 +19,15 @@ DEFAULT_PRICE = 0.22  # USD cho 1000 ký tự (đơn giá gói Creator của Ele
 DEFAULT_CLIP_PRICE = 0.08  # USD mỗi giây clip AI ở 768P (fal, MiniMax H3 Max)
 # HeyGen Video 1 (768p): giá niêm yết 0.02 (khuyến mại 0.01 đã hết cuối tháng 10/2026)
 DEFAULT_CLIP_PRICES = {"fal": DEFAULT_CLIP_PRICE, "heygen": 0.02}
-# Claude API, USD per million tokens (input, output) by model-id prefix; the first match wins. Prices cached 2026-10.
-PRICES = (("claude-fable", (10.0, 50.0)), ("claude-mythos", (10.0, 50.0)), ("claude-opus-5-5", (4.0, 20.0)),
+# Claude API, USD per million tokens (input, output) by model-id prefix; the first match wins. Checked 2026-12-25.
+PRICES = (("claude-fable-5-2", (8.0, 40.0)), ("claude-fable", (10.0, 50.0)), ("claude-mythos-5-2", (8.0, 40.0)),
+          ("claude-mythos", (10.0, 50.0)), ("claude-opus-5-5", (4.0, 20.0)), ("claude-opus-5-6", (4.0, 20.0)),
           ("claude-opus", (5.0, 25.0)), ("claude-sonnet-5", (2.0, 10.0)), ("claude-sonnet", (3.0, 15.0)),
           ("claude-haiku-5", (0.1, 0.5)), ("claude-haiku", (1.0, 5.0)))
 DEFAULT_LLM_PRICE = (3.0, 15.0)  # unknown model: assume a mid-priced one rather than count it as free
-CACHE_WRITE, CACHE_READ = 1.25, 0.1  # multiples of the input price
+CACHE_WRITE, CACHE_READ = 1.25, 0.1  # multiples of the input price; reading costs less on the newest models:
+CACHE_READS = ((re.compile(r"claude-(?:fable|mythos)-5-[12]"), 0.025),
+               (re.compile(r"claude-(?:opus|sonnet)-5-[56]"), 0.05))
 HALF_PRICE = ("flash", "turbo")  # mô hình tính 0,5 tín dụng / ký tự
 WARN_AT = 0.8  # cảnh báo khi đã dùng 80 % ngân sách tháng
 WINDOW_DAYS = 30
@@ -39,6 +43,11 @@ def context(**fields):
         yield
     finally:
         _ctx.reset(token)
+
+
+def current() -> dict:
+    """What the running work belongs to (project_id, channel_id, ref), {} outside any."""
+    return dict(_ctx.get() or {})
 
 
 def _number(key: str, default: float) -> float:
@@ -108,7 +117,8 @@ def record_picture(provider: str, usd: float) -> None:
 
 def llm_cost(model: str, tokens_in: int, tokens_out: int, cache_write: int = 0, cache_read: int = 0) -> float:
     pin, pout = next((p for prefix, p in PRICES if model.startswith(prefix)), DEFAULT_LLM_PRICE)
-    return (tokens_in * pin + cache_write * pin * CACHE_WRITE + cache_read * pin * CACHE_READ + tokens_out * pout) / 1e6
+    read = next((x for pattern, x in CACHE_READS if pattern.match(model)), CACHE_READ)
+    return (tokens_in * pin + cache_write * pin * CACHE_WRITE + cache_read * pin * read + tokens_out * pout) / 1e6
 
 
 def record_llm(model: str, tokens_in: int, tokens_out: int, cache_write: int = 0, cache_read: int = 0) -> None:

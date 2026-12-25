@@ -367,7 +367,7 @@ def translate(proj: dict, src: dict, transcript: dict, ch: dict | None, rows: li
         title=title, platform=src.get("platform") or "video", uploader=uploader, language=language,
         start=a, end=b, segments="\n".join(first),
         pads=(PADS_RULE.format(intro=b_in, outro=b_out) if pad_in else "") + note,
-        pad_keys=PADS_KEYS if pad_in else ""), system)
+        pad_keys=PADS_KEYS if pad_in else ""), system, task="translate")
     res = res if isinstance(res, dict) else {}
     if not many:
         return res
@@ -382,7 +382,7 @@ def translate(proj: dict, src: dict, transcript: dict, ch: dict | None, rows: li
             title=title, platform=src.get("platform") or "video", uploader=uploader, language=language,
             people="; ".join(f"{k2} = {v}" for k2, v in who.items()) or "?",
             register=_one(res.get("register")) or "?", previous="\n".join(f"- {t}" for t in done) or "-",
-            segments="\n".join(chunk), first=k), system)
+            segments="\n".join(chunk), first=k), system, task="translate")
         more = more if isinstance(more, dict) else {}
         lines += [ln for ln in more.get("lines") or [] if isinstance(ln, dict)]
         if isinstance(more.get("speakers"), dict):

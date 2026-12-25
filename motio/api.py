@@ -55,6 +55,8 @@ from . import (
     search,
     settings,
     shots,
+    skill_sets,
+    skills,
     studio,
     toolbox,
     topic,
@@ -307,6 +309,20 @@ class ShotRedoIn(BaseModel):
 
 class FaceRedoIn(BaseModel):
     look: str | None = None  # ngoại hình mới của nhân vật; bỏ trống = giữ, đổi hạt giống
+
+
+class SkillSwitchIn(BaseModel):
+    id: str  # one skill, or a whole group
+    on: bool
+
+
+class SkillAddIn(BaseModel):
+    source: str = ""  # owner/name, a GitHub link, or a folder on the engine's machine
+    all: bool = False  # every reference set whose licence allows paid videos
+
+
+class SkillUpdateIn(BaseModel):
+    slug: str | None = None  # None: every installed set
 
 
 class PublishIn(BaseModel):
@@ -1512,6 +1528,80 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         except LookupError as e:
             raise HTTPException(404, str(e)) from e
         return {"deleted": lid}
+
+    @app.get("/api/skills", dependencies=[Depends(auth)])
+    def get_skills():
+        """The skills on the engine's machine, the reference sets it can install, and the downloads under way."""
+        return {**skills.overview(), **skill_sets.overview()}
+
+    @app.get("/api/skills/read", dependencies=[Depends(auth)])
+    def read_skill(id: str):
+        try:
+            return skills.show(id)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @app.put("/api/skills", dependencies=[Depends(auth)])
+    def switch_skill(b: SkillSwitchIn):
+        """Turn a skill or a group on or off for Motio; Claude Code's own settings stay as they are."""
+        try:
+            skills.switch(b.id, b.on)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        return get_skills()
+
+    @app.post("/api/skills", status_code=202, dependencies=[Depends(auth)])
+    def add_skills(b: SkillAddIn):
+        """Install from GitHub in the background (`jobs` in GET /api/skills), or use a folder where it is."""
+        try:
+            if b.all:
+                skill_sets.start_all()
+            elif skills.is_folder(b.source):
+                skills.add_folder(b.source)
+            else:
+                skill_sets.start(b.source)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return get_skills()
+
+    @app.post("/api/skills/update", status_code=202, dependencies=[Depends(auth)])
+    def update_skills(b: SkillUpdateIn):
+        try:
+            if b.slug is None:
+                skill_sets.update_all()
+            else:
+                skill_sets.update(b.slug)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        return get_skills()
+
+    @app.post("/api/skills/upload", status_code=201, dependencies=[Depends(auth)])
+    def upload_skills(file: UploadFile):
+        """A .zip or .skill archive, or one SKILL.md."""
+        try:
+            skill_sets.add_file(file.filename or "", file.file)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return get_skills()
+
+    @app.delete("/api/skills/{gid}", dependencies=[Depends(auth)])
+    def delete_skills(gid: str):
+        """Delete an installed set, or stop using an added folder (its files stay). What Claude Code installed is only
+        read here, so it can be switched off but not deleted."""
+        kind, _, slug = gid.partition(":")
+        try:
+            if kind == "set":
+                skill_sets.remove(slug)
+            elif kind == "folder":
+                skills.forget(gid)
+            else:
+                raise HTTPException(400, tr(
+                    "Claude Code installed these skills: turn them off here, or remove them there"))
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        return get_skills()
 
     @app.get("/api/settings", dependencies=[Depends(auth)])
     def get_settings():

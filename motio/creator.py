@@ -193,7 +193,7 @@ def write_long(topic_text: str, seconds: int, words: int, system: str, extra: st
     part_words = max(40, round(words / n))
     outline = llm.ask_json(OUTLINE_PROMPT.format(
         topic=topic_text, minutes=f"{seconds / 60:.0f} minutes" if seconds >= 90 else f"{seconds} secondes",
-        sec=seconds, words=words, n=n, part=part_words, extra=extra), system)
+        sec=seconds, words=words, n=n, part=part_words, extra=extra), system, task="scenes")
     outline = outline if isinstance(outline, dict) else {}
     secs = [x for x in outline.get("sections") or []
             if isinstance(x, dict) and _one(x.get("title") or x.get("summary"))]
@@ -215,7 +215,7 @@ def write_long(topic_text: str, seconds: int, words: int, system: str, extra: st
             w_min=part_words - 20, w_max=part_words + 20,
             opening="\n- La première ligne est une accroche de 14 mots maximum." if k == 0 else "",
             closing="\n- Termine par une question ou une ouverture." if k == len(secs) - 1 else "",
-            cast=("\n" + cast_note.strip()) if cast_note.strip() else ""), system)
+            cast=("\n" + cast_note.strip()) if cast_note.strip() else ""), system, task="scenes")
         got = [ln for ln in (res.get("lines") if isinstance(res, dict) else None) or []
                if isinstance(ln, dict) and _one(ln.get("text"))]
         if not got:
