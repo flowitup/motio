@@ -866,4 +866,18 @@ VI = {
     "The scene page reported an error: {error}": "Trang cảnh báo lỗi: {error}",
     "The scene took too long to draw and was stopped": "Vẽ cảnh quá lâu nên đã dừng",
     "Claude's scene page was refused: {problems}": "Trang cảnh Claude viết bị từ chối: {problems}",
+    "The connector password needs at least 12 characters": "Mật khẩu connector cần ít nhất 12 ký tự",
+    "CONNECTOR_URL must be the server's https address, like https://motio.example.com":
+        "CONNECTOR_URL phải là địa chỉ https của server, ví dụ https://motio.example.com",
+    "This download link is wrong or has expired: ask for a new one": "Link tải sai hoặc đã hết hạn: xin link mới",
+    "Too many wrong passwords: try again in 15 minutes": "Sai mật khẩu quá nhiều lần: 15 phút nữa thử lại",
+    "This sign-in page has expired: start again from Claude": "Trang đăng nhập đã hết hạn: bắt đầu lại từ Claude",
+    "Set a connector password in Motio's Settings first": "Đặt mật khẩu connector trong Settings của Motio trước",
+    "Wrong password": "Sai mật khẩu",
+    "Sign in to Motio": "Đăng nhập Motio",
+    "{app} asks to see your new videos and download the ones you pick.":
+        "{app} xin xem video mới của bạn và tải những video bạn chọn.",
+    "Connector password": "Mật khẩu connector",
+    "Allow": "Cho phép",
+    "Deny": "Từ chối",
 }

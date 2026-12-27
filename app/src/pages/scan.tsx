@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, Loader2, Plus, ScanSearch, Square } from "lucide-react";
+import { BookmarkPlus, Download, FileSpreadsheet, Loader2, Plus, ScanSearch, Square } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ExternalA } from "@/components/external-link";
@@ -146,6 +146,23 @@ export default function ScanPage() {
     },
   });
 
+  // picked for Claude: the connector lists them; a row the engine has not saved yet is sent along with its id
+  const pick = useMutation({
+    mutationFn: async () => {
+      const results = await Promise.allSettled(
+        chosen.map((r) =>
+          api.pickClip(r.id, { id: r.id, site: r.site, url: r.url, title: r.title, uploader: r.uploader, duration: r.duration,
+            views: r.views, likes: r.likes, pubdate: r.pubdate, thumbnail: r.thumbnail }),
+        ),
+      );
+      return { ok: results.filter((x) => x.status === "fulfilled").length, bad: results.filter((x) => x.status === "rejected").length };
+    },
+    onSuccess: ({ ok, bad }) => {
+      qc.invalidateQueries({ queryKey: ["clips"] });
+      setNotice([ok ? t.scan.picked(ok) : "", bad ? t.scan.downloadFailed(bad) : ""].filter(Boolean).join(" · "));
+    },
+  });
+
   const follow = useMutation({
     mutationFn: async () => {
       const lines = current?.lines ?? [];
@@ -286,6 +303,10 @@ export default function ScanPage() {
                 <Button disabled={!chosen.length || download.isPending} onClick={() => download.mutate()}>
                   {download.isPending ? <Loader2 className="animate-spin" /> : <Download />}
                   {t.scan.download(chosen.length)}
+                </Button>
+                <Button variant="outline" title={t.clips.pickHint} disabled={!chosen.length || pick.isPending} onClick={() => pick.mutate()}>
+                  {pick.isPending ? <Loader2 className="animate-spin" /> : <BookmarkPlus />}
+                  {t.scan.pick(chosen.length)}
                 </Button>
                 <Button variant="outline" onClick={() => saveCsv(chosen.length ? chosen : shown)}>
                   <FileSpreadsheet />

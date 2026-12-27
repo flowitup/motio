@@ -68,6 +68,12 @@ CREATE TABLE IF NOT EXISTS drive_file (  -- file đã đưa lên Google Drive (m
 CREATE TABLE IF NOT EXISTS drive_folder (  -- thư mục Drive đã tạo / tìm thấy, theo đường dẫn
   path TEXT PRIMARY KEY, file_id TEXT
 );
+CREATE TABLE IF NOT EXISTS connector_client (  -- OAuth client của connector MCP (motio/connector_auth.py)
+  client_id TEXT PRIMARY KEY, data TEXT, created_at REAL
+);
+CREATE TABLE IF NOT EXISTS connector_token (  -- chỉ lưu sha256 của token; kind: code | access | refresh
+  hash TEXT PRIMARY KEY, kind TEXT, client_id TEXT, data TEXT, expires_at REAL, created_at REAL
+);
 """
 
 
@@ -78,7 +84,8 @@ def conn() -> sqlite3.Connection:
 
 
 # Columns added after a table first shipped: installed databases get them with ALTER TABLE.
-NEW_COLUMNS = {"clip": {"likes": "INTEGER", "pubdate": "REAL", "category": "TEXT", "rank": "INTEGER"},
+NEW_COLUMNS = {"clip": {"likes": "INTEGER", "pubdate": "REAL", "category": "TEXT", "rank": "INTEGER",
+                        "picked_at": "REAL"},  # picked_at: chosen for Claude (connector), the video stays in the feed
                "usage": {"tokens_in": "INTEGER", "tokens_out": "INTEGER"}}
 
 
@@ -426,6 +433,92 @@ def get_clip(cid: str) -> dict | None:
 def set_clip_status(cid: str, status: str, project_id: int | None = None) -> None:
     with _lock, conn() as c:
         c.execute("UPDATE clip SET status=?, project_id=COALESCE(?, project_id) WHERE id=?", (status, project_id, cid))
+
+
+def set_clip_picked(cid: str, picked: bool) -> None:
+    """Chosen for Claude (the connector's list_picked), or not any more."""
+    with _lock, conn() as c:
+        c.execute("UPDATE clip SET picked_at=? WHERE id=?", (time.time() if picked else None, cid))
+
+
+def list_picked_clips(limit: int = 100) -> list[dict]:
+    sql = ("SELECT clip.*, watch.name AS watch_name, watch.kind AS watch_kind, watch.target AS watch_target "
+           "FROM clip LEFT JOIN watch ON watch.id = clip.watch_id WHERE clip.picked_at IS NOT NULL "
+           "AND clip.status != 'used' ORDER BY clip.picked_at DESC LIMIT ?")
+    with conn() as c:
+        return [dict(r) for r in c.execute(sql, (limit,)).fetchall()]
+
+
+def list_recent_clips(since: float, watch_id: int | None = None, limit: int = 50) -> list[dict]:
+    """New videos first seen after `since` (the connector's list_new_videos), best score first."""
+    sql = ("SELECT clip.*, watch.name AS watch_name, watch.kind AS watch_kind, watch.target AS watch_target "
+           "FROM clip LEFT JOIN watch ON watch.id = clip.watch_id WHERE clip.status = 'new' AND clip.first_seen >= ?")
+    args: list = [since]
+    if watch_id:
+        sql += " AND clip.watch_id = ?"
+        args.append(watch_id)
+    sql += " ORDER BY clip.score IS NULL, clip.score DESC, clip.first_seen DESC LIMIT ?"
+    with conn() as c:
+        return [dict(r) for r in c.execute(sql, (*args, limit)).fetchall()]
+
+
+# ---------- connector OAuth (motio/connector_auth.py) ----------
+def connector_client_get(client_id: str) -> dict | None:
+    with conn() as c:
+        r = c.execute("SELECT data FROM connector_client WHERE client_id=?", (client_id,)).fetchone()
+    return json.loads(r[0]) if r else None
+
+
+def connector_client_put(client_id: str, data: dict) -> None:
+    with _lock, conn() as c:
+        c.execute("INSERT OR REPLACE INTO connector_client (client_id, data, created_at) VALUES (?, ?, ?)",
+                  (client_id, json.dumps(data), time.time()))
+
+
+def connector_token_put(h: str, kind: str, client_id: str, data: dict, expires_at: float | None) -> None:
+    with _lock, conn() as c:
+        c.execute("INSERT OR REPLACE INTO connector_token (hash, kind, client_id, data, expires_at, created_at) "
+                  "VALUES (?, ?, ?, ?, ?, ?)", (h, kind, client_id, json.dumps(data), expires_at, time.time()))
+
+
+def connector_token_get(h: str, kind: str) -> dict | None:
+    """A token that has not expired (an expired one is deleted when it is asked for)."""
+    with _lock, conn() as c:
+        r = c.execute("SELECT data, expires_at FROM connector_token WHERE hash=? AND kind=?", (h, kind)).fetchone()
+        if r and r[1] is not None and r[1] < time.time():
+            c.execute("DELETE FROM connector_token WHERE hash=?", (h,))
+            return None
+    return json.loads(r[0]) if r else None
+
+
+def connector_token_del(h: str) -> bool:
+    with _lock, conn() as c:
+        return c.execute("DELETE FROM connector_token WHERE hash=?", (h,)).rowcount > 0
+
+
+def connector_tokens_del_grant(grant: str) -> None:
+    """Every token of one sign-in (the access and refresh tokens a code or a refresh gave)."""
+    with _lock, conn() as c:
+        c.execute("DELETE FROM connector_token WHERE json_extract(data, '$.grant') = ?", (grant,))
+
+
+def connector_revoke_all() -> int:
+    """Signs every client out: tokens and registered clients go."""
+    with _lock, conn() as c:
+        n = c.execute("DELETE FROM connector_token WHERE kind != 'code' AND (expires_at IS NULL OR expires_at >= ?)",
+                      (time.time(),)).rowcount
+        c.execute("DELETE FROM connector_token")
+        c.execute("DELETE FROM connector_client")
+    return n
+
+
+def connector_counts() -> dict:
+    with conn() as c:
+        now = time.time()
+        clients = c.execute("SELECT COUNT(*) FROM connector_client").fetchone()[0]
+        grants = c.execute("SELECT COUNT(DISTINCT json_extract(data, '$.grant')) FROM connector_token "
+                           "WHERE kind='refresh' AND (expires_at IS NULL OR expires_at >= ?)", (now,)).fetchone()[0]
+    return {"clients": clients, "sessions": grants}
 
 
 # ---------- mẫu video (kiểu phụ đề, tiêu đề, nền, chuyển động + vài mặc định) ----------

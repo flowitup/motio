@@ -92,6 +92,7 @@ Settings changed in the app go to `data/settings.json` and override `.env`; they
 | `CLIP_PROVIDER`, `HEYGEN_API_KEY`, `AI_CLIP_USD_PER_SEC` | AI clips: `fal` (default) or `heygen`; price used for the cost estimate |
 | `DRIVE_ON`, `DRIVE_CLIENT_ID`, `DRIVE_CLIENT_SECRET`, `DRIVE_FOLDER`, `DRIVE_KEEP_LOCAL` | Google Drive storage ([docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md)) |
 | `SLACK_WEBHOOK_URL` | Slack Incoming Webhook for alerts; empty = off |
+| `CONNECTOR_ENABLED`, `CONNECTOR_URL`, `CONNECTOR_PASSWORD` | Connector for Claude: on / off, the server's https address, the sign-in password ([docs/CONNECTOR.md](docs/CONNECTOR.md)) |
 | `NEWSNOW_URL`, `NEWS_TOPICS` | Self-hosted NewsNow; `true` brings back hot news next to Trending (default off) |
 | `MOTIO_FFMPEG`, `MOTIO_FFPROBE`, `MOTIO_DENO`, `MOTIO_CHROME` | Binary paths if not on PATH |
 

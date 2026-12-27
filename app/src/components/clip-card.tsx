@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Eye, EyeOff, FolderOpen, Video } from "lucide-react";
+import { BookmarkCheck, BookmarkPlus, ExternalLink, Eye, EyeOff, FolderOpen, Video } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { ExternalA } from "@/components/external-link";
 import { ScoreBadge } from "@/components/status-chip";
@@ -27,8 +27,15 @@ export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
       qc.invalidateQueries({ queryKey: ["watches"] });
     },
   });
+  const pick = useMutation({
+    mutationFn: () => (clip.picked_at ? api.unpickClip(clip.id) : api.pickClip(clip.id)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["clips"] });
+      qc.invalidateQueries({ queryKey: ["watch-videos"] });
+    },
+  });
   const title = clip.title_fr || clip.title || clip.url;
-  const error = status.error;
+  const error = status.error ?? pick.error;
 
   return (
     <Card className="gap-3 p-4">
@@ -86,6 +93,12 @@ export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
               </Badge>
             )}
             {clip.status === "hidden" && <Badge variant="outline">{t.clips.tabs.hidden}</Badge>}
+            {!!clip.picked_at && (
+              <Badge variant="outline" title={t.clips.pickHint}>
+                <BookmarkCheck className="size-3" />
+                {t.clips.picked}
+              </Badge>
+            )}
             <span>· {t.age(clip.first_seen)}</span>
             <ExternalA href={clip.url} className="inline-flex items-center gap-1">
               <ExternalLink className="size-3" aria-label={t.clips.openOriginal} />
@@ -93,6 +106,19 @@ export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
           </div>
         </div>
         <div className="flex items-center gap-1">
+          {clip.status !== "used" && (
+            <Button
+              variant="ghost"
+              size="icon"
+              title={clip.picked_at ? t.clips.unpick : `${t.clips.pick}: ${t.clips.pickHint}`}
+              aria-label={clip.picked_at ? t.clips.unpick : t.clips.pick}
+              aria-pressed={!!clip.picked_at}
+              disabled={pick.isPending}
+              onClick={() => pick.mutate()}
+            >
+              {clip.picked_at ? <BookmarkCheck className="text-mint" /> : <BookmarkPlus />}
+            </Button>
+          )}
           {clip.status === "used" && clip.project_id ? (
             <Button variant="outline" onClick={() => navigate(`/projects/${clip.project_id}`)}>
               <FolderOpen />
