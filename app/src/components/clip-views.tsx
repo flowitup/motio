@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ExternalLink, EyeOff, FolderOpen, Video } from "lucide-react";
+import { BookmarkCheck, BookmarkPlus, ChevronLeft, ChevronRight, ExternalLink, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
 import { ExternalA } from "@/components/external-link";
 import { HUE_BORDER, HUE_TEXT, SITE_HUE, toneText } from "@/components/studio";
 import { Badge } from "@/components/ui/badge";
@@ -12,10 +11,9 @@ import { t } from "@/i18n";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-/** Make a video from a clip, or hide / show it again: the same two actions as the list rows. */
+/** Pick a clip for Content (or take it back), or hide / show it again: the same two actions as the list rows. */
 function useClipActions(api: Api, clip: Clip) {
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const status = useMutation({
     mutationFn: (s: "new" | "hidden") => api.setClipStatus(clip.id, s),
     onSuccess: () => {
@@ -23,8 +21,29 @@ function useClipActions(api: Api, clip: Clip) {
       qc.invalidateQueries({ queryKey: ["watches"] });
     },
   });
-  const make = () => navigate(`/projects/new?clip=${encodeURIComponent(clip.id)}`);
-  return { status, make, open: () => clip.project_id && navigate(`/projects/${clip.project_id}`) };
+  const pick = useMutation({
+    mutationFn: () => (clip.picked_at ? api.unpickClip(clip.id) : api.pickClip(clip.id)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["clips"] }),
+  });
+  return { status, pick };
+}
+
+/** The pick button: filled once the clip is picked. */
+function PickButton({ clip, pick, size, className }: { clip: Clip; pick: ReturnType<typeof useClipActions>["pick"]; size?: "sm" | "lg"; className?: string }) {
+  return (
+    <Button
+      variant={clip.picked_at ? "outline" : "default"}
+      size={size}
+      className={className}
+      title={clip.picked_at ? t.clips.unpick : t.clips.pickHint}
+      aria-pressed={!!clip.picked_at}
+      disabled={pick.isPending}
+      onClick={() => pick.mutate()}
+    >
+      {clip.picked_at ? <BookmarkCheck className="text-mint" /> : <BookmarkPlus />}
+      {clip.picked_at ? t.clips.picked : t.clips.pick}
+    </Button>
+  );
 }
 
 function SiteBadge({ clip }: { clip: Clip }) {
@@ -38,9 +57,8 @@ function SiteBadge({ clip }: { clip: Clip }) {
 
 /** Grid layout: a poster wall. The picture leads, the score sits on it, the two actions are one row below. */
 export function ClipTile({ api, clip }: { api: Api; clip: Clip }) {
-  const { status, make, open } = useClipActions(api, clip);
+  const { status, pick } = useClipActions(api, clip);
   const title = clip.title_fr || clip.title || clip.url;
-  const used = clip.status === "used" && !!clip.project_id;
   return (
     <li data-slot="card" className="group flex flex-col overflow-hidden rounded-xl border bg-panel">
       <ExternalA href={clip.url} className="relative block">
@@ -65,17 +83,8 @@ export function ClipTile({ api, clip }: { api: Api; clip: Clip }) {
           <span>· {t.age(clip.first_seen)}</span>
         </div>
         <div className="flex items-center gap-1 pt-1">
-          {used ? (
-            <Button variant="outline" size="sm" className="flex-1" onClick={open}>
-              <FolderOpen />
-              {t.clips.openProject}
-            </Button>
-          ) : (
-            <>
-              <Button variant={(clip.score ?? 0) >= 75 ? "default" : "outline"} size="sm" className="flex-1" onClick={make}>
-                <Video />
-                {t.clips.produce}
-              </Button>
+          <>
+              <PickButton clip={clip} pick={pick} size="sm" className="flex-1" />
               <Button
                 variant="ghost"
                 size="icon"
@@ -86,20 +95,19 @@ export function ClipTile({ api, clip }: { api: Api; clip: Clip }) {
               >
                 <EyeOff />
               </Button>
-            </>
-          )}
+          </>
         </div>
       </div>
     </li>
   );
 }
 
-/** Focus layout: one video at a time, large, decided with the keyboard (Enter = make it, H = hide, ← → = browse). */
+/** Focus layout: one video at a time, large, decided with the keyboard (Enter = pick it, H = hide, ← → = browse). */
 export function ClipFocus({ api, list }: { api: Api; list: Clip[] }) {
   const [i, setI] = useState(0);
   const at = Math.min(i, Math.max(0, list.length - 1));
   const clip = list[at];
-  const { status, make } = useClipActions(api, clip ?? ({ id: "", status: "new" } as Clip));
+  const { status, pick } = useClipActions(api, clip ?? ({ id: "", status: "new" } as Clip));
   const step = (d: number) => setI((n) => Math.min(Math.max(0, Math.min(n, list.length - 1) + d), list.length - 1));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -108,10 +116,10 @@ export function ClipFocus({ api, list }: { api: Api; list: Clip[] }) {
       if (e.metaKey || e.ctrlKey || e.altKey || !clip) return;
       if (e.key === "ArrowRight") step(1);
       else if (e.key === "ArrowLeft") step(-1);
-      else if (e.key === "Enter" && clip.status !== "used") {
+      else if (e.key === "Enter" && !pick.isPending) {
         e.preventDefault();
-        make();
-      } else if (e.key.toLowerCase() === "h" && clip.status !== "used" && !status.isPending) status.mutate(clip.status === "hidden" ? "new" : "hidden");
+        pick.mutate();
+      } else if (e.key.toLowerCase() === "h" && !status.isPending) status.mutate(clip.status === "hidden" ? "new" : "hidden");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -153,14 +161,11 @@ export function ClipFocus({ api, list }: { api: Api; list: Clip[] }) {
             </ExternalA>
           </div>
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-            <Button size="lg" onClick={make} disabled={clip.status === "used"}>
-              <Video />
-              {t.clips.produce}
-            </Button>
+            <PickButton clip={clip} pick={pick} size="lg" />
             <Button
               size="lg"
               variant="outline"
-              disabled={status.isPending || clip.status === "used"}
+              disabled={status.isPending}
               onClick={() => status.mutate(clip.status === "hidden" ? "new" : "hidden")}
             >
               <EyeOff />
@@ -175,7 +180,7 @@ export function ClipFocus({ api, list }: { api: Api; list: Clip[] }) {
               </Button>
             </div>
           </div>
-          {status.error && <p className="text-sm text-destructive">{status.error.message}</p>}
+          {(status.error ?? pick.error) && <p className="text-sm text-destructive">{(status.error ?? pick.error)?.message}</p>}
         </div>
       </div>
     </div>

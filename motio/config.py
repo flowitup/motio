@@ -27,9 +27,8 @@ def _user_data_dir() -> Path:
 DATA = Path(os.getenv("MOTIO_DATA") or (_user_data_dir() if FROZEN else ROOT / "data"))
 load_dotenv(ROOT / ".env")
 load_dotenv(DATA / ".env")  # bản đóng gói: .env đặt cạnh dữ liệu (không bắt buộc, nên dùng Cài đặt)
-PROJECTS = DATA / "projects"
 CACHE = DATA / "cache"
-for _d in (DATA, PROJECTS, CACHE):
+for _d in (DATA, CACHE):
     _d.mkdir(parents=True, exist_ok=True)
 
 IS_MAC = platform.system() == "Darwin"
@@ -124,55 +123,6 @@ def ffprobe() -> str:
     return which("ffprobe")
 
 
-def put_ffmpeg_on_path() -> None:
-    """Thư viện gọi `ffmpeg` theo tên (mlx_whisper): thêm thư mục của ffmpeg đã tìm được vào PATH."""
-    d = str(Path(ffmpeg()).parent)
-    parts = os.environ.get("PATH", "").split(os.pathsep)
-    if d not in parts:
-        os.environ["PATH"] = os.pathsep.join([d, *parts])
-
-
-# ---------- font ----------
-_FONTS = {
-    "bold": {
-        "Darwin": ["/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/Library/Fonts/Arial Bold.ttf"],
-        "Windows": ["arialbd.ttf", "segoeuib.ttf"],
-        "Linux": ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                  "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"],
-    },
-    "cjk": {
-        "Darwin": ["/System/Library/Fonts/STHeiti Medium.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc",
-                   "/System/Library/Fonts/PingFang.ttc"],
-        "Windows": ["msyhbd.ttc", "msyh.ttc", "simhei.ttf"],
-        "Linux": ["/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
-                  "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc"],
-    },
-}
-
-
-def font_candidates(kind: str) -> list[str]:
-    """Danh sách file font theo thứ tự ưu tiên: FONT_BOLD / FONT_CJK trong .env, rồi font hệ thống."""
-    out = [env("FONT_BOLD" if kind == "bold" else "FONT_CJK")]
-    system = platform.system()
-    for p in _FONTS[kind].get(system, _FONTS[kind]["Linux"]):
-        if system == "Windows":
-            windir = Path(os.getenv("WINDIR") or "C:/Windows")
-            out += [str(windir / "Fonts" / p),
-                    str(Path(os.getenv("LOCALAPPDATA") or "") / "Microsoft/Windows/Fonts" / p)]
-        else:
-            out.append(p)
-    return [p for p in out if p]
-
-
-# ---------- nguồn tin ----------
-DEFAULT_NEWSNOW = "https://newsnow.busiyi.world"  # bản công khai; server dùng bản tự host http://newsnow:4444
-NEWS_SOURCES = ["douyin", "weibo", "baidu", "bilibili-hot-search", "toutiao", "thepaper"]
-
-
-def newsnow_url() -> str:
-    return env("NEWSNOW_URL", DEFAULT_NEWSNOW).rstrip("/") or DEFAULT_NEWSNOW
-
-
 def _int(key: str) -> int:
     try:
         return max(int(env(key, "0") or 0), 0)
@@ -196,14 +146,3 @@ def source_short() -> int:
 def refresh_every_min() -> int:
     """Tự cập nhật tin mỗi N phút; 0 = tắt (bấm tay)."""
     return _int("REFRESH_EVERY_MIN")
-
-
-def news_topics() -> bool:
-    """Tin hot của NewsNow (trang News topics). Mặc định tắt: Trending lấy video theo chuyên mục (owner 2026-10-16)."""
-    return flag("NEWS_TOPICS")
-
-
-# Danh sách nguồn của từng dự án luôn được lưu nội bộ (data/projects/<id>/sources.txt), không ghi lên video / bài đăng.
-
-# Khung video đầu ra
-W, H, FPS = 1080, 1920, 30

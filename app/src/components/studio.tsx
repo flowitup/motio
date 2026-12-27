@@ -1,5 +1,4 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
-import type { ProjectStatus } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 /* Pieces of the "Studio" look that more than one screen uses: LED statuses, score meters, docked panels,
@@ -70,6 +69,8 @@ export function hueFor(key: string): Hue {
   return HUE_ORDER[h % HUE_ORDER.length];
 }
 
+/** The states a light shows: the engine badge uses ready = done, starting = review, error = failed. */
+export type ProjectStatus = "queued" | "running" | "review" | "done" | "failed";
 const LED: Record<ProjectStatus, string> = {
   queued: "box-border border-2 border-muted-foreground",
   running: "bg-cyan shadow-[0_0_0_3px_color-mix(in_srgb,var(--cyan)_22%,transparent)]",

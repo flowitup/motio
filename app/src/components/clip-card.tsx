@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookmarkCheck, BookmarkPlus, ExternalLink, Eye, EyeOff, FolderOpen, Video } from "lucide-react";
-import { Link, useNavigate } from "react-router";
+import { BookmarkCheck, BookmarkPlus, ExternalLink, Eye, EyeOff } from "lucide-react";
+import { Link } from "react-router";
 import { ExternalA } from "@/components/external-link";
 import { ScoreBadge } from "@/components/status-chip";
 import { HUE_BORDER, HUE_TEXT, hueFor, SITE_HUE } from "@/components/studio";
@@ -16,10 +16,9 @@ import { t } from "@/i18n";
 const clipSource = (c: Clip) => (c.watch_kind === "trending" && c.watch_target ? listName(c.watch_target) : undefined) ?? c.watch_name;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-/** Một video mới: ảnh, tiêu đề Pháp + gốc, kênh, độ dài, lượt xem; làm video / ẩn. */
+/** Một video mới: ảnh, tiêu đề, kênh, độ dài, lượt xem; chọn cho Content / ẩn. */
 export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const status = useMutation({
     mutationFn: (s: "new" | "hidden") => api.setClipStatus(clip.id, s),
     onSuccess: () => {
@@ -106,42 +105,26 @@ export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
           </div>
         </div>
         <div className="flex items-center gap-1">
-          {clip.status !== "used" && (
-            <Button
-              variant="ghost"
-              size="icon"
-              title={clip.picked_at ? t.clips.unpick : `${t.clips.pick}: ${t.clips.pickHint}`}
-              aria-label={clip.picked_at ? t.clips.unpick : t.clips.pick}
-              aria-pressed={!!clip.picked_at}
-              disabled={pick.isPending}
-              onClick={() => pick.mutate()}
-            >
-              {clip.picked_at ? <BookmarkCheck className="text-mint" /> : <BookmarkPlus />}
-            </Button>
-          )}
-          {clip.status === "used" && clip.project_id ? (
-            <Button variant="outline" onClick={() => navigate(`/projects/${clip.project_id}`)}>
-              <FolderOpen />
-              {t.clips.openProject}
-            </Button>
-          ) : (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                title={clip.status === "hidden" ? t.clips.unhide : t.clips.hide}
-                aria-label={clip.status === "hidden" ? t.clips.unhide : t.clips.hide}
-                disabled={status.isPending}
-                onClick={() => status.mutate(clip.status === "hidden" ? "new" : "hidden")}
-              >
-                {clip.status === "hidden" ? <Eye /> : <EyeOff />}
-              </Button>
-              <Button variant={(clip.score ?? 0) >= 75 ? "default" : "outline"} onClick={() => navigate(`/projects/new?clip=${encodeURIComponent(clip.id)}`)}>
-                <Video />
-                {t.clips.produce}
-              </Button>
-            </>
-          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            title={clip.status === "hidden" ? t.clips.unhide : t.clips.hide}
+            aria-label={clip.status === "hidden" ? t.clips.unhide : t.clips.hide}
+            disabled={status.isPending}
+            onClick={() => status.mutate(clip.status === "hidden" ? "new" : "hidden")}
+          >
+            {clip.status === "hidden" ? <Eye /> : <EyeOff />}
+          </Button>
+          <Button
+            variant={clip.picked_at ? "outline" : "default"}
+            title={clip.picked_at ? t.clips.unpick : t.clips.pickHint}
+            aria-pressed={!!clip.picked_at}
+            disabled={pick.isPending}
+            onClick={() => pick.mutate()}
+          >
+            {clip.picked_at ? <BookmarkCheck className="text-mint" /> : <BookmarkPlus />}
+            {clip.picked_at ? t.clips.picked : t.clips.pick}
+          </Button>
         </div>
       </div>
       {error && <p className="text-sm text-destructive">{error.message}</p>}

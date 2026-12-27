@@ -4,7 +4,7 @@ from datetime import datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from motio import api, db, llm, pipeline, watch
+from motio import api, db, watch
 
 REAL_FEED_DATES = watch._feed_dates  # the fixture below swaps it for a stand-in
 TOKEN = "test-token"
@@ -44,7 +44,6 @@ def clean(monkeypatch):
     with db.conn() as c:
         c.execute("DELETE FROM clip")
         c.execute("DELETE FROM watch")
-        c.execute("DELETE FROM project")
     FakeYDL.pages, FakeYDL.details, FakeYDL.opts = {}, {}, []
     monkeypatch.setattr(watch, "YoutubeDL", FakeYDL)
     monkeypatch.setattr(watch, "_feed_dates", lambda w, info: {})  # no network: see the feed test
@@ -220,77 +219,19 @@ def test_bilibili_search_keeps_videos_and_dedupes_av_ids():
     assert watch.check(db.get_watch(space))["new"] == []  # cùng video, đã thấy qua tìm kiếm
 
 
-def test_check_all_scores_new_videos(monkeypatch):
+def test_check_all_counts_new_videos_without_calling_claude(monkeypatch):
     wid = watch.add("street food")
     FakeYDL.pages = {f"https://www.youtube.com/results?search_query=street+food&sp={watch.YT_THIS_MONTH}":
-                     {"entries": _yt(["a", "b"]) + [{"id": "s", "ie_key": "Youtube", "title": "Short s",
-                                                     "url": "https://www.youtube.com/shorts/s"}]}}
-    prompts = []
-
-    def fake_ask(prompt, system, effort=None, **kw):
-        prompts.append((prompt, effort))
-        return [{"id": "youtube:a", "title_fr": "La cuisine de rue", "score": 88, "reason": "visuel"},
-                {"id": "youtube:b", "score": "n/a"}]
-
-    monkeypatch.setattr(llm, "ask_json", fake_ask)
-    r = watch.check_all()
-    assert r == {"checked": 1, "new": 3, "errors": {}, "scored": 3}
-    assert prompts[0][1] == "low" and "Video a" in prompts[0][0]
-    short = next(line for line in prompts[0][0].splitlines() if '"youtube:s"' in line)
-    assert '"format": "Short"' in short and '"durée_s": null' in short  # độ dài chưa biết, không phải 0
-    a, b, _ = db.list_clips()
-    assert (a["id"], a["title_fr"], a["score"]) == ("youtube:a", "La cuisine de rue", 88)
-    assert a["watch_name"] == "street food"
-    assert b["score"] is None and b["title_fr"] is None
-
+                     {"entries": _yt(["a", "b"])}}
+    assert watch.check_all() == {"checked": 1, "new": 2, "errors": {}}
+    a, b = db.list_clips()
+    assert a["watch_name"] == "street food" and a["score"] is None and a["title_fr"] is None
     db.update_watch(wid, enabled=False)
     assert watch.check_all()["checked"] == 0
 
-    def boom(*a, **kw):
-        raise llm.LLMError("No Anthropic API key: none")
-
-    monkeypatch.setattr(llm, "ask_json", boom)
-    db.update_watch(wid, enabled=True)
-    FakeYDL.pages[next(iter(FakeYDL.pages))]["entries"] = _yt(["c"])
-    r = watch.check_all()
-    assert r["new"] == 1 and "none" in r["score_error"]
-
-
-@pytest.mark.parametrize("links_only,want_only", [(None, False), (False, False), (True, True)])
-def test_produce_from_clip(links_only, want_only):
-    wid = watch.add(VOX)
-    db.insert_clips([{"id": "youtube:v1", "watch_id": wid, "site": "youtube", "url": "https://www.youtube.com/watch?v=v1",
-                      "title": "Why pandas eat bamboo", "status": "new"}])
-    db.score_clip("youtube:v1", "Pourquoi le panda mange du bambou", 90, "r")
-    pid = watch.produce("youtube:v1", 70, links_only)
-    p = db.get_project(pid)
-    assert p["mode"] == "topic" and p["title"] == "Pourquoi le panda mange du bambou (Why pandas eat bamboo)"
-    m = p["meta"]
-    assert m["links"] == ["https://www.youtube.com/watch?v=v1"] and m["duration"] == 70 and m["clip"] == "youtube:v1"
-    # None (mặc định) = tìm thêm video; không còn quyền nguồn để dựa vào
-    assert m["links_only"] is want_only and "rights" not in m
-    c = db.get_clip("youtube:v1")
-    assert (c["status"], c["project_id"]) == ("used", pid)
-
-
-def test_deleting_a_project_gives_its_clip_back():
-    wid = watch.add(VOX)
-    db.insert_clips([{"id": f"youtube:{v}", "watch_id": wid, "site": "youtube", "url": f"https://www.youtube.com/watch?v={v}",
-                      "title": v, "status": "new"} for v in ("v1", "v2")])
-    p1, p2 = watch.produce("youtube:v1"), watch.produce("youtube:v2")
-    for pid in (p1, p2):
-        db.update_project(pid, status="done")
-    assert db.delete_project(p1)
-    c = db.get_clip("youtube:v1")
-    assert (c["status"], c["project_id"]) == ("new", None)
-    db.delete_watch(wid)  # nguồn đã xoá: video đã dùng được giữ đến khi dự án bị xoá
-    assert db.get_clip("youtube:v1") is None and db.get_clip("youtube:v2")["status"] == "used"
-    assert db.delete_project(p2) and db.get_clip("youtube:v2") is None
-
 
 @pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setattr(pipeline, "produce", lambda pid: db.update_project(pid, status="done"))
+def client():
     with TestClient(api.create_app(TOKEN)) as c:
         yield c
 
@@ -336,36 +277,10 @@ def test_watch_routes(client, monkeypatch):
     client.patch("/api/clips/youtube:v1", headers=H, json={"status": "new"})
     assert client.patch("/api/clips/youtube:v1", headers=H, json={"status": "used"}).status_code == 400
 
-    r = client.post("/api/clips/youtube:v1/produce", headers=H, json={"duration": 90})
-    assert r.status_code == 202
-    p = db.get_project(r.json()["project_id"])
-    assert p["meta"]["links_only"] is False and "rights" not in p["meta"] and p["meta"]["duration"] == 90
-    assert p["meta"]["mute_source"] is True  # the source's own (Chinese) voice is off unless asked otherwise
-    assert client.post("/api/clips/youtube:v1/produce", headers=H, json={"duration": 5}).status_code == 400
-    assert client.post("/api/clips/nope/produce", headers=H).status_code == 404
     one = client.get("/api/clips/youtube:v1", headers=H).json()  # the "Make video" page reads one video
     assert one["id"] == "youtube:v1" and one["watch_name"] == "Vox FR" and one["watch_kind"] == "channel"
     assert client.get("/api/clips/nope", headers=H).status_code == 404
-    assert client.patch("/api/clips/youtube:v1", headers=H, json={"status": "hidden"}).status_code == 400
 
     assert client.delete(f"/api/watches/{w['id']}", headers=H).json() == {"deleted": w["id"]}
     assert client.get("/api/watches", headers=H).json() == []
-    assert db.get_clip("youtube:v1")["status"] == "used"  # video đã làm giữ lại
     assert client.delete(f"/api/watches/{w['id']}", headers=H).status_code == 404
-
-
-def test_produce_clip_with_a_topic_from_the_form(client):
-    db.insert_clips([{"id": "youtube:t1", "site": "youtube", "title": "Pandas", "title_fr": "Les pandas",
-                      "url": "https://www.youtube.com/watch?v=t1", "status": "new"},
-                     {"id": "youtube:t2", "site": "youtube", "title": "Koalas",
-                      "url": "https://www.youtube.com/watch?v=t2", "status": "new"}])
-    body = {"duration": 80, "topic": "  Pourquoi les pandas   dorment "}
-    r = client.post("/api/clips/youtube:t1/produce", headers=H, json=body)
-    assert db.get_project(r.json()["project_id"])["meta"]["topic"] == "Pourquoi les pandas dorment"
-    default = client.post("/api/clips/youtube:t2/produce", headers=H, json={"duration": 80})  # no topic: the title
-    assert db.get_project(default.json()["project_id"])["meta"]["topic"] == "Koalas"
-    db.insert_clips([{"id": "youtube:t3", "site": "youtube", "title": "Ours",
-                      "url": "https://www.youtube.com/watch?v=t3", "status": "new"}])
-    blank = client.post("/api/clips/youtube:t3/produce", headers=H, json={"duration": 80, "topic": ""})
-    meta = db.get_project(blank.json()["project_id"])["meta"]
-    assert meta["topic"] == "" and meta["links_only"] is True  # an emptied topic = made from the video alone

@@ -4,7 +4,6 @@ yt-dlp chỉ liệt kê được kênh và tìm kiếm trên YouTube, Bilibili; 
 vào Tạo video). Danh sách phẳng (extract_flat) không có ngày đăng, nên "mới" = chưa thấy bao giờ.
 Bảng xếp hạng / thịnh hành / "mỗi tuần một xem" của Bilibili (kind "trending") đọc qua API công khai, xem trending.py.
 """
-import json
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -14,7 +13,7 @@ from urllib.parse import parse_qs, quote_plus, urlparse
 import httpx
 from yt_dlp import YoutubeDL
 
-from . import accounts, db, douyin_feed, feeds, kuaishou_feed, llm, search, topic, trending, weibo_feed
+from . import accounts, db, douyin_feed, feeds, kuaishou_feed, search, trending, weibo_feed
 from .i18n import tr
 
 KINDS = ("channel", "playlist", "space", "search", "trending", "account")
@@ -36,9 +35,9 @@ _FEED_ENTRY = re.compile(r"<yt:videoId>([\w-]+)</yt:videoId>.*?<published>([^<]+
 
 _YT_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com"}
 _YT_CHANNEL = re.compile(r"^/(@[^/]+|channel/UC[\w-]+|c/[^/]+|user/[^/]+)")
-NOT_A_LIST = "This is a link to a single video: paste a channel or playlist link, or use Projects → New video"
+NOT_A_LIST = "This is a link to a single video: paste a channel or playlist link"
 UNSUPPORTED = ("Only YouTube channels and playlists, Bilibili spaces, Kuaishou / Douyin / Weibo accounts or search "
-               "keywords can be followed. Facebook and other sites: paste each video link in Projects → New video")
+               "keywords can be followed")
 BILI_BLOCKED = ("Bilibili blocks requests without a login: pick a browser or set a cookie file in "
                 "Settings → Browser cookies")
 _BLOCK = re.compile(r"\b(412|352|401)\b")
@@ -303,66 +302,8 @@ def check(w: dict) -> dict:
     return {"new": [c["id"] for c in fresh if c["status"] == "new"], "error": fields["last_error"]}
 
 
-# ---------- tiêu đề Pháp + điểm ----------
-SCORE_SYSTEM = """Tu es rédacteur en chef d'une chaîne francophone (TikTok, Reels, Shorts) de vidéos explicatives
-qui partent de vidéos trouvées en ligne (YouTube, Bilibili), sur tous les thèmes. Tu réponds uniquement en JSON."""
-
-SCORE_PROMPT = """Voici de nouvelles vidéos publiées par des chaînes et des recherches suivies. Pour CHAQUE vidéo :
-- title_fr : titre français court et accrocheur du sujet, factuel, sans inventer de détails (max 90 caractères)
-- score : 0–100, intérêt pour un public français ET potentiel comme source d'une vidéo explicative de 60–90 s
-  (images parlantes, sujet qu'on peut expliquer et remettre en contexte). Baisse le score pour les clips
-  musicaux, les podcasts face caméra, les directs, les compilations sans sujet et la publicité.
-- reason : 5–12 mots expliquant le score
-
-Une durée null est inconnue (fréquent pour les Shorts) : ne baisse pas le score pour autant.
-Pour une vidéo d'un classement Bilibili (catégorie, likes, âge en heures), le score mesure aussi le potentiel d'un
-doublage ou d'un commentaire en français : paroles claires et courtes, situation compréhensible sans connaître la
-Chine, peu de texte incrusté. Un classement dit ce qui buzze, pas ce qu'on a le droit de reprendre : ne le
-suppose pas.
-
-Réponds avec une liste JSON d'objets {{"id", "title_fr", "score", "reason"}}.
-
-Vidéos :
-{items}"""
-
-
-def _int(v) -> int | None:
-    try:
-        return max(0, min(100, int(v)))
-    except (TypeError, ValueError):
-        return None
-
-
-def _trend_fields(c: dict) -> dict:
-    """Catégorie, likes et âge d'une vidéo de classement (absents des autres sources)."""
-    out = {"catégorie": c.get("category"), "likes": c.get("likes"),
-           "âge_h": round((time.time() - c["pubdate"]) / 3600) if c.get("pubdate") else None}
-    return {k: v for k, v in out.items() if v is not None}
-
-
-def score(clips: list[dict]) -> int:
-    """Tiêu đề Pháp + điểm cho video mới: một lần gọi Claude (effort thấp) mỗi lô 20, 4 lô song song."""
-    def run(batch: list[dict]) -> int:
-        lines = "\n".join(json.dumps({"id": c["id"], "plateforme": c["site"], "chaîne": c["uploader"],
-                                      "format": "Short" if "/shorts/" in (c["url"] or "") else "vidéo",
-                                      "durée_s": int(c["duration"]) if c["duration"] else None,
-                                      "vues": c["views"], "titre": c["title"],
-                                      **_trend_fields(c)}, ensure_ascii=False) for c in batch)
-        result = llm.ask_json(SCORE_PROMPT.format(items=lines), SCORE_SYSTEM, effort="low", light=True)
-        by_id = {r.get("id"): r for r in result if isinstance(r, dict)} if isinstance(result, list) else {}
-        for c in batch:
-            r = by_id.get(c["id"], {})
-            db.score_clip(c["id"], str(r.get("title_fr") or "")[:120] or None, _int(r.get("score")),
-                          str(r.get("reason") or "")[:200] or None)
-        return len(batch)
-
-    batches = [clips[i:i + 20] for i in range(0, len(clips), 20)]
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        return sum(ex.map(run, batches))
-
-
 def check_all(ids: list[int] | None = None) -> dict:
-    """Kiểm tra mọi nguồn đang bật (hoặc các nguồn `ids`), rồi chấm điểm video mới. Trả số liệu."""
+    """Kiểm tra mọi nguồn đang bật (hoặc các nguồn `ids`). Trả số liệu."""
     watches = [w for w in db.list_watches() if (w["id"] in ids if ids is not None else w["enabled"])]
     new, errors = [], {}
     for w in watches:
@@ -370,35 +311,4 @@ def check_all(ids: list[int] | None = None) -> dict:
         new += r["new"]
         if r["error"]:
             errors[str(w["id"])] = r["error"]
-    out = {"checked": len(watches), "new": len(new), "errors": errors}
-    todo = [c for c in map(db.get_clip, new) if c and c["title"]]
-    if todo:
-        try:
-            out["scored"] = score(todo)
-        except llm.LLMError as e:
-            out["score_error"] = str(e)[:300]
-    return out
-
-
-# ---------- làm video ----------
-def produce(cid: str, duration: int = 80, links_only: bool | None = None, mute_voice: bool = True,
-            subject: str | None = None) -> int:
-    """Dự án chủ đề từ một video mới: link của video + tiêu đề làm chủ đề. LookupError / ValueError.
-
-    links_only: None (mặc định) hoặc False = tìm thêm video cho chủ đề; True = chỉ dùng video này. Không còn khai báo
-    quyền nguồn (chủ, 2026-10-18: video từ đâu cũng được).
-    mute_voice (mặc định): tiếng gốc của nguồn (giọng tiếng Trung) im hẳn dưới giọng đọc Pháp, `meta.mute_source`.
-    subject: chủ đề chủ đã sửa ở trang "Video mới"; None = tiêu đề của video, "" = chỉ dùng link.
-    """
-    c = db.get_clip(cid)
-    if not c:
-        raise LookupError(tr("Video not found"))
-    title_fr, title = c.get("title_fr") or "", c.get("title") or ""
-    if subject is None:
-        subject = f"{title_fr} ({title})" if title_fr and title and title_fr != title else title_fr or title
-    pid = topic.create(subject, [c["url"]], bool(links_only), duration)
-    db.set_clip_status(cid, "used", pid)
-    db.update_project(pid, log=tr("From Followed: {source} · {url}", source=c.get("watch_name") or c["site"],
-                                  url=c["url"]),
-                      meta={"clip": cid, "mute_source": bool(mute_voice)})
-    return pid
+    return {"checked": len(watches), "new": len(new), "errors": errors}

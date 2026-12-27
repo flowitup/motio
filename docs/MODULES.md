@@ -5,63 +5,28 @@ the rules; this file holds the detail. Read the entry of a module before you cha
 request:
 
 ```bash
-grep -n -A14 '`dub.py`' docs/MODULES.md
+grep -n -A14 '`watch.py`' docs/MODULES.md
 ```
+
+Motio finds video ideas and hands them over; it no longer makes videos (owner, 2026-12-27: "Motio sẽ dành cho follow,
+tìm trending video trên các nền tảng, tìm ý tưởng ... rồi truyền cho project Content qua connector"; 2026-12-28: every
+video mode deleted, "xoá hết cho nhẹ app"). Videos are made in the owner's Claude project "Content", which reads Motio
+through the connector. The video rules that used to live here (lengths, AI labels, credits, logo removal) moved with
+that work: a copy is in the project files as `motio/content/luat-video.md`, and the code is in git history before this
+change.
 
 ## Files
 
 - `motio/` — Python 3.12 engine (uv, `package = false`).
-  - `config.py` env + paths · `db.py` SQLite (trend, project) · `newsnow.py` fetch/translate/score trends
-  - `search.py` yt-dlp search/download (cookies: `YTDLP_COOKIES_FILE` per-thread copy, else browser) · `asr.py` mlx-whisper (macOS arm64) / faster-whisper (elsewhere)
+  - `config.py` env + paths (`MOTIO_DATA`, `CACHE`), program lookup (`which`, `ffmpeg`, `ffprobe`, `js_runtimes`),
+    `SOURCE_QUALITY` · `settings.py` the settings the app can change (`KEYS`, `SECRETS`), read at call time ·
+    `db.py` SQLite: `watch`, `clip`, `connector_client`, `connector_token` (an older database keeps the tables of the
+    deleted video modes; nothing reads them, nothing drops them)
+  - `search.py` yt-dlp download of one source video (cookies: `YTDLP_COOKIES_FILE` per-thread copy, else browser;
+    Douyin through `douyin.py` first, Bilibili through `bilibili_dl.py` when yt-dlp fails, Kuaishou / Weibo / Haokan
+    through their own readers) · `qa.py` only `probe` (ffprobe of a downloaded file)
   - `douyin.py` public Douyin videos without a login through the `f2` package (it does Douyin's request signing; Motio only
     calls it): `search.download` tries it first for Douyin links and falls back to yt-dlp when f2 cannot
-  - `llm.py` Claude API (Anthropic SDK; main + fast model, each call's cost goes to `usage`) · `tts.py` ElevenLabs or Gemini TTS (`TTS_PROVIDER`, `docs/GEMINI_TTS.md`; macOS `say` fallback for dev only)
-  - `looks.py` + `video_templates.py` + `assets/fonts/` video templates (owner, 2026-11-23): a look (caption / title band / frame /
-    camera, `meta.look`, `DEFAULT` = what Motio drew before, byte-identical) read by `render.py`; templates are named looks
-    (13 built-in `b:<slug>`, the owner's in the `template` table `u:<id>`, JSON import / export, real-renderer previews),
-    picked on a new video, as a channel default (`template`), or on the project page (re-render keeps the voice); fonts are
-    OFL only (bundled, `tools/build_engine.py --add-data`); ideas from other projects only, never their code or assets;
-    sources and licences in `docs/TEMPLATES.md`
-  - `render.py` 9:16 composition (+ 16:9 copy, same cut) · `pipeline.py` project steps (`produce`, `resume`, `rerender`); the
-    source video's own sound under the French voice is the owner's level `meta.src_volume` (0–1, project page card "Original
-    sound", `PUT /api/projects/{id}/source-volume` renders again with the saved voice), else 0 for a trending clip
-    (`meta.mute_source`), else `render.SRC_VOLUME`; a dub and an AI video have none (`pipeline.source_sound`)
-  - `captions.py` French karaoke cues + SRT/ASS · `scenes.py` scene cuts (FFmpeg scene filter)
-  - `topic.py` topic mode: explainer from any topic or video links (prompts, `create`)
-  - `creator.py` AI video mode (`mode = "ai"`): Claude writes scenes (spoken line + English picture prompt + camera move),
-    one picture per scene, one moving piece per scene (Ken Burns, `render.Piece.motion`); the length is a preset or any length
-    from 30 s to 30 min; no source footage; pictures
-    from a provider that isn't cleared for monetized channels force the video gate (`creator.needs_review`)
-  - `shots.py` picture review for AI videos ("Review the pictures first", `meta.ai.review_shots`): after the pictures are made the
-    video waits in `meta.review == "shots"`; each shot is approved by the key of its current picture (a new prompt, seed, style or
-    provider un-approves it), redone at once (only that picture is made), a picture the provider cannot make is noted instead of
-    stopping the step, and "continue" runs the voice and render (`/api/projects/{id}/shots/*`, `ShotsCard` in the app)
-  - `images.py` AI pictures behind one adapter: fal (model picked in Settings, `FAL_IMAGE_MODEL`: `seedream` (Seedream 5 Pro) default; any other is the provider name
-    `fal:<model>` with its own cache) / Modal `qwen21-uc` / placeholder; a
-    picture is cached by (provider, size, seed, prompt, reference portraits) in `out/scenes/`, so only a new or edited scene
-    is made again; a picture made from reference portraits (same faces) goes to fal `qwen-image-edit-2511` (Apache 2.0)
-  - `aiclips.py` AI clips for AI videos: a scene's picture becomes a 5 s clip (fal `minimax/h3-max/image-to-video`, or
-    HeyGen Video 1 when `CLIP_PROVIDER=heygen`; first frame = the picture, sound dropped) instead of a camera move;
-    `creator.animate` picks scenes (`pick`), makes them after the voice, cached in `out/clips/`; a clip that fails or goes
-    over `MONTHLY_BUDGET_USD` leaves the scene as it was; HeyGen clips force the video gate (`REVIEW_PROVIDERS`); CLI
-    `clipcheck` makes one paid trial clip to compare providers
-  - `series.py` AI video series: a channel's `cast` (`Name: look` lines, fictional characters; the look is kept in
-    `plan["cast"]` and put in front of every picture prompt that names the character, `creator.prompt`) and `series` (premise;
-    each AI episode is written knowing the recaps of the channel's earlier ones, `meta.ai.episode` / `recap`); a video adds its
-    own characters (`meta.ai.cast`, `series.for_project`); same faces (`meta.ai.same_face`, on by default, `plan["same_face"]`):
-    one reference portrait per character in `out/cast/` and every scene that names them is made from it (`creator.faces`,
-    redo a portrait or edit a look on the picture review)
-  - `studio.py` + `studio_audio.py` + `assets/studio/` Studio mode (`mode = "studio"`, owner 2026-12-17: copy of doorlessai/explainer-video,
-    MIT, credits and licences in `docs/STUDIO.md`): 132 code-drawn styles (Canvas / WebGL pages that are a pure function of
-    time) played frame by frame by the copied Node scripts (`render.mjs`, `readcheck.mjs`) in headless Chrome; Claude writes the
-    French narration, the voice times it, Claude rewrites the style's page to the narration (`adapt`, `validate` refuses unsafe
-    pages, layout check + up to 3 repairs), `studio_audio.master` mixes voice, bed and sound effects at -14 LUFS. 70 / 80 / 90 s
-    only. Needs Node.js and a browser (`studio.ready`); neither is bundled. The upstream promotional text was not copied.
-    Guided styles (279: lumreels, lemo names, stickman names, `assets/studio/guided/`): no demo page, Claude writes the page
-    from a description (`studio.adapt`, `GUIDED_PROMPT`); lemo's CC BY-NC text is never copied; motion-skills playbooks in `knowledge/`.
-  - `qa.py` quality check after every render (ffprobe + FFmpeg blackdetect / silencedetect / ebur128, saved as `meta.qa`) and
-    warnings for a source, title or script used in the last 30 days; a `fail` holds the video at the gate when the channel
-    has Postiz (`pipeline._why_held`), a warning is only shown
   - `trending.py` Bilibili's own ranking (16 categories or all), popular and weekly lists as followed sources in `watch.py`
     (`bilibili:ranking:<rid>`, `bilibili:popular`, `bilibili:weekly`), original uploads only; plus the Trending screen's
     categories (`CATEGORIES`: a ranking and / or Chinese tags, `bilibili:category:<key>`) and free tags (`bilibili:tag:<word>`,
@@ -125,36 +90,6 @@ grep -n -A14 '`dub.py`' docs/MODULES.md
     sound; `BV…`, old `av<n>`, `?p=`, `b23.tv`): yt-dlp's Bilibili extractor no longer reads the video page (2026-10-23, also on the newest
     release), so `search.download` tries yt-dlp first (a cookie session may still work) and falls back to this; a series, a film or a
     live link keeps yt-dlp's own answer
-  - `localfile.py` a video file added by hand (`POST /api/uploads`) stored as `cache/sources/File_<id>.mp4` and used as the
-    link `file:<id>/<name>` wherever links go (`search.clean_links` / `search.download` understand it)
-  - `dub.py` French dub mode: one video → excerpt (62–90 s), or the whole video with the "Whole video" option
-    (`meta.dub.whole`: no excerpt, no intro/outro, any length; translated 40 lines at a time, voiced in batches, separated
-    in windows) → line-by-line translation that fits each original line's
-    time (tu/vous, channel glossary, speakers + gender) → one voice per speaker (channel voice + `dub_voices`, or the
-    user's pick) placed line by line → original music/sounds kept
-    (`separate.py`) → old burned subtitles blurred (auto band or the user's box) → karaoke captions
-  - `clipper.py` Clip mode (`mode = "clip"`, owner 2026-11-21, modelled on a "clip studio" video on X): a long video (VOD,
-    trailer, reaction) → the best moments as vertical 9:16 clips that KEEP THE ORIGINAL SOUND (no voice-over, no ElevenLabs).
-    Two ways, one engine: "Claude picks for me" (`start(..., then=export)` / CLI `clip <link> [count]`: download,
-    Whisper, Claude's moments, one project each, through the channel gates / Postiz) and "I'll pick" (Clip Studio screen,
-    `/clip-studio`: the same analysis gives suggestions; the user drags the in / out marks on a timeline, drags the 9:16 crop
-    frame with positions over time (`meta.clip.crop = {fit, x: [[sec, centre 0..1]]}`, `fit` = whole picture on a blurred
-    background) and edits the hook, then `POST /api/clipper/export`). A clip project is one `[start, end]` of the source;
-    captions come from the source speech (translated to French when it isn't French, `toolbox.translate`; `off` / `source`
-    also possible), the hook is the title band on top, the sound is only levelled (loudnorm). Each clip lasts 15–90 s (owner, 2026-11-21: "từ 15s đi";
-    `clipper.MIN_LEN`; every other mode keeps 62–90 s). The post text has no "Voix off générée par IA." (no AI voice: `write_post(voice=False)`).
-    Face tracking (`facetrack.py`, OpenCV, added on the owner's OK of 2026-11-21: `opencv-python-headless` 4.x, pinned <5 because
-    OpenCV 5 dropped the Haar cascade): every clip's crop positions start from the face (FFmpeg frames at 2 fps, the biggest
-    face, gaps filled, median filter, simplified to a few positions); no face / a portrait source / no OpenCV → the frame
-    stays centred. The detector is YuNet (`cv2.FaceDetectorYN`, `face_detection_yunet_2023mar.onnx`, opencv_zoo, MIT, 230 KB,
-    downloaded once from Hugging Face to `data/models/` with a sha256 check; GitHub's raw host is blocked in the cloud sandbox,
-    Hugging Face is not); on a test it found faces of 5 % of the frame width that the Haar cascade missed. While the model
-    cannot be downloaded (retried after 10 min) the Haar cascade shipped in the wheel is used. It only finds where a face
-    is, never who; the positions stay editable (`POST /api/clipper/{job}/track`, `POST /api/projects/{id}/clip/track`,
-    "Follow the face" button).
-    `qa.py` runs on a clip too; a finished clip is auto-sent only through a channel with Postiz and its video gate off.
-  - `separate.py` voice / music separation for the dub (UVR MDX-Net Inst_HQ_3 ONNX on onnxruntime, model downloaded once to
-    `data/models/`, sha256 checked, CPU)
   - `watch.py` followed YouTube channels/playlists, Bilibili spaces, saved searches → `clip` rows ("New videos"); an account's page (`/clips/:id`,
     `GET /api/watches/{id}/videos`, `account.tsx`) lists every video seen from it by upload day: YouTube upload times come
     from the channel's / playlist's RSS feed (a flat list has none), Bilibili's from the video page, a video with no time
@@ -164,7 +99,7 @@ grep -n -A14 '`dub.py`' docs/MODULES.md
     the engine at `/mcp`, off by default (`CONNECTOR_ENABLED`, every connector path 404 while off). `Dispatch` sends only
     `PREFIXES` to it, so `/api` keeps the engine token. Six tools: `list_new_videos`, `list_sources`, `check_sources`,
     `pick_video`, `get_video`, `list_picked`; none posts, deletes, changes a setting, makes a video or spends money. A pick
-    sets `clip.picked_at` (the app's "Pick for Claude" button does the same) and downloads once into
+    sets `clip.picked_at` (the app's "Pick for Content" button does the same) and downloads once into
     `data/connector/<sha1(id)[:16]>/` with the source's subtitles when it has some; `get_video` gives `/dl/` links signed
     with an HMAC of the engine token, one hour, confined to that folder. Sign-in: Motio is a one-person OAuth server
     (`connector_auth.Provider`): claude.ai / claude.com redirect addresses only, a password page (`CONNECTOR_PASSWORD`,
@@ -172,98 +107,29 @@ grep -n -A14 '`dub.py`' docs/MODULES.md
     `connector_token`; "Sign out everywhere" = `POST /api/connector/revoke`. The MCP app is built lazily for
     `CONNECTOR_URL` and rebuilt when it changes; its lifespan runs in the engine's lifespan (`Connector.running`). Tools
     return a dict, which the SDK sends as JSON text (no structured content). Runbook `docs/CONNECTOR.md`
-  - `postiz.py` hand finished videos to a self-hosted Postiz (Public API) for posting
-  - `drive.py` Google Drive as the main storage (owner, 2026-10-18: "storage chính", 30 TB account): the Drive REST API through
-    httpx with the owner's own OAuth client (device flow, scope `drive.file`, `DRIVE_*` settings, tokens only in `settings.json`);
-    a finished project's files ≥ 1 MiB and idle `cache/sources/` videos are uploaded (resumable, size + md5 checked) and then
-    deleted locally unless `DRIVE_KEEP_LOCAL`; `drive_file` in SQLite says where each went; `/media` streams from Drive when a file
-    is not local, `restore_project` / `ensure` bring files back before a run; runbook `docs/GOOGLE_DRIVE.md`
-  - `notify.py` Slack alerts: one message to the owner's Incoming Webhook (`SLACK_WEBHOOK_URL`, https://hooks.slack.com only) when a project waits for approval, is done (and whether Postiz took it) or fails; a failure to send is only logged
-  - `channels.py` "Channels" profiles (GĐ1): badge, script style, voice, hashtags, script / video approval gates, Postiz
-    auto-send after approval (draft / next posting time / now), a 16:9 copy for the Postiz channels ticked for it
-    (`final_wide.mp4`, `meta.wide`); projects point to one with `meta.channel`
-  - `automake.py` after each scheduled refresh and each scheduled check of the followed sources, make videos for new
-    trends at or above a profile's `auto_score` (per-profile `auto_daily` cap); a profile that sets `auto_clips`
-    (`explainer` | `dub`, off by default: news topics are off, so a score alone makes nothing) also gets the scored new
-    videos of Trending / Followed (`plan`, `make`, `start_clip`); such projects carry `meta.auto`
-  - `i18n.py` engine messages in the UI language (`tr`, `tr_n`, Vietnamese in `VI`, `UI_LANG`)
-  - `edit.py` edit a project's script from the app (then re-render from the voice step), delete a project
-  - `delogo.py` "Remove logo" tool: remove a static logo from a video the user picks (drawn or auto-found boxes); a
-    project source is cleaned only where its final video uses it (`timeline.json`), an upload whole or one part
-  - `toolbox.py` Tools page: one-off jobs (download / transcribe / translate subtitles / read text aloud / burn subtitles), each a
-    `data/tools/jobs/<id>/` (state.json, in/, out/); a job's output feeds another (`file_job`, `subs_job`); burn draws the
-    subtitles with the Pillow overlay (`render.write_caption_track(plain=True)`), never FFmpeg libass
-  - `usage.py` Stats page: every successful ElevenLabs call is a `usage` row (characters, estimated USD, project /
-    channel / tool job from a ContextVar), and so is every Claude call (`llm`), every new AI picture (`picture`, from
-    `images.make`) and every AI clip (`clip`); price and monthly budget in Settings; over budget pauses `automake` only
-  - `masks.py` what the user draws on each project source to hide burned-in text or a fixed watermark: blurred boxes
-    (optionally covered with a logo) and a keep area (zoom); `meta.masks` keyed by source link, applied at render on
-    the source picture only (`render.render_piece`: `blur`, `cover`, `keep`)
-  - `effects.py` mirror / colour filter the user turns on per project source (one setting for a whole AI video);
-    `meta.effects` keyed by source link (`"ai"` for an AI video), applied at render on the source picture
-    (`render.render_piece`: `effects`)
-  - `logos.py` the owner's logo library (Settings → Logos), RGBA PNGs in `data/logos/`, served under `/media/logos/`
-  - `inpaint.py` LaMa AI fill for the logo tool (onnxruntime, model downloaded once to `data/models/`, frame by frame)
-  - `web.py` + `templates/` legacy Jinja dashboard (to be replaced by the JSON API in M1)
-  - `__main__.py` CLI
-- `app/` — Tauri 2 + React + TypeScript desktop shell (created in M2).
-- `deploy/` + `Dockerfile` — Hetzner server stack (engine + Postiz + Caddy), runbook `docs/DEPLOY.md`.
-- `tools/windows/motio-server.ps1` — runs the installed engine 24/7 on a Windows PC at home (Task Scheduler, Tailscale
-  only), runbook `docs/WINDOWS_SERVER.md`; the app uses it as a Remote engine and keeps no video on the Mac.
-- `tools/` — dev scripts. `docs/` — plans and notes.
+  - `notify.py` Slack alerts: one message to the owner's Incoming Webhook (`SLACK_WEBHOOK_URL`, https://hooks.slack.com
+    only) when a scheduled check finds new videos in followed sources; "Send a test" in Settings
+  - `i18n.py` engine messages in the UI language (`tr`, Vietnamese in `VI`, `UI_LANG`); `tests/test_i18n.py` fails when
+    a message has no Vietnamese or a Vietnamese entry is no longer used
+  - `api.py` the JSON API the app calls (token in the `Authorization` header): health, state, settings, followed sources,
+    clips (pick / unpick / hide), Scan jobs, connector status; the scheduled check of followed sources
+  - `__main__.py` CLI: `watch`, `check`, `clips`, `engine` (the default)
+- `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Feed, Scan), a followed account's page, Settings, the
+  in-app updater.
+- `deploy/` + `Dockerfile` — Hetzner server stack (engine + optional Postiz + Caddy), runbook `docs/DEPLOY.md`.
+- `tools/windows/motio-server.ps1` — runs the installed engine 24/7 on a Windows PC at home (`docs/WINDOWS_SERVER.md`).
+- `tools/` — dev and build scripts (`build_engine.py` freezes the engine for the installers). `docs/` — plans and notes.
 - `.claude/skills/motio-dev/` — the dev playbook skill (workflow, gates, ship, release, server rules).
-- `data/` — runtime data (SQLite, downloaded sources, rendered projects). Never commit.
+- `data/` — runtime data (SQLite, cache, the connector's downloads). Never commit.
 - `.env` — secrets. Never read, print, or commit it.
 
-
-## Longer notes behind the rules in CLAUDE.md
-
-### Model calls
-
-- All LLM calls go through `motio/llm.py` and the Anthropic API (owner, 2026-10-08: $200/month API budget, `claude -p`
-  is gone). Light work (scoring, picking) passes `light=True` for the fast model; every call is recorded in `usage`.
-
-### Credits, rights and the AI label
-
-- Sources are never credited on the video or in the post (owner, 2026-10-18: the credit switches, the daily video cap
-  and `NEWS_SOURCES` were removed); always write `sources.txt` in the project folder.
-- Source rights are not declared (owner, 2026-10-18: "remove this for all actions that need to put it as mine, we
-  don't mind if the video came from nowhere"): no rights field in the app or the API, and no rights gate — a dub or
-  an explainer is auto-sent like any video through a channel profile that lists Postiz channels with its video gate
-  off. Don't add a rights step back unless the owner asks.
-- AI disclosure (AI Act art. 50): every post keeps "Voix off générée par IA." and the platforms' AI flags (TikTok
-  `video_made_with_ai`). The owner removed the on-video "Voix de synthèse (IA)" label on 2026-09-26; don't re-add it
-  unless they ask.
-
-### AI videos: labels, gates and cost
-
-- AI video (`motio/creator.py`): every post keeps "Voix off générée par IA." and adds "Images générées par IA." (the
-  platforms' AI flags stay on). No fal model is cleared for a monetized channel yet (`images.CLEARED_FAL_MODELS` is empty; owner 2026-10-10 dropped Qwen-Image from the list; add a model there once its terms are read), so a video made with fal pictures, and a video
-  made with the Modal provider (Qwen Research Licence, no safety filter) or the placeholder always stops at the video
-  gate (`images.REVIEW_PROVIDERS`), and the pictures are made right before the voice so a script gate stops before any
-  picture is paid for. Never make a picture of a real, recognizable person. AI clips (`motio/aiclips.py`, channel profile
-  `ai_clips` or a per-video count, off by default) change the post label to "Images et vidéos générées par IA."; they are
-  paid per new clip (`AI_CLIP_USD_PER_SEC`, recorded in the `usage` table) and stop when the monthly budget is reached.
+## Longer notes
 
 ### Trending
 
-- Trending (owner, 2026-10-16): the Trending screen shows videos by category or tag from Chinese video platforms
-  (Bilibili by category or tag; Kuaishou's featured list, Douyin's home feed and Weibo's hot videos are fresh draws, not rankings, with no category; Xiaohongshu, Xigua and Haokan have no public list, so they stay paste-a-link). NewsNow hot news is off by default
-  (`NEWS_TOPICS`, `config.news_topics()`; the "News topics" page and the refresh only exist when it is on). A video made
-  from a clip removes the source's own voice: an explainer mutes the source (`meta.mute_source`, `ClipProduceIn.mute_voice`,
-  on by default), a dub separates the voice and keeps the music (`dub.py`). Nothing from here is sent on its own unless
-  the channel profile lists Postiz channels and its video gate is off; source rights are no longer declared (owner,
-  2026-10-18).
-
-### Video length
-
-- Every video lasts 62–90 s (owner's minimum of 1 min 2 s; Facebook Reels API maximum): `pipeline.MIN_SECONDS` /
-  `MAX_SECONDS`, enforced after the voice, not only in the prompt. The one exception is a dub made with the "Whole
-  video" option (owner, 2026-10-18: "giữ trọn video gốc"): it lasts as long as the source. The other is an AI video
-  whose length the owner picks (owner, 2026-10-18: "tôi có thể chọn thời gian"): `creator.is_free`, 30 s to 30 min, not
-  one of the 70 / 80 / 90 s presets; `pipeline.length_rule` fits it to ±10 % up to `creator.LONG` (150 s), and writes a
-  longer one part by part (`creator.write_long`) without fitting or trimming it. Any finished video longer than
-  `MAX_SECONDS` is never sent to Postiz on its own (`pipeline.too_long_to_send`, `meta.seconds`, held at the video gate).
+- Trending (owner, 2026-10-16): the Feed's Trending sources are videos by category or tag from Chinese video platforms
+  (Bilibili by category or tag; Kuaishou's featured list, Douyin's home feed and Weibo's hot videos are fresh draws, not
+  rankings, with no category; Xiaohongshu, Xigua and Haokan have no public list).
 
 ### Douyin
 
@@ -274,8 +140,7 @@ grep -n -A14 '`dub.py`' docs/MODULES.md
   private, photos) for the download to be final; every other failure (offline, signature out of date, a 403, an answer
   with no post and no reason) falls back to yt-dlp on the plain `douyin.com/video/<id>` link (the id comes from
   `douyin.find_id`, which follows a short link once; `search.download` hands it to f2 and builds the link from it), whose
-  extractor needs fresh browser cookies (a guest session is enough), and last to a video file added by hand
-  (`localfile.py`). When f2 could not connect at all (`douyin.Unreachable`), yt-dlp still gets its turn, but if it fails
+  extractor needs fresh browser cookies (a guest session is enough). When f2 could not connect at all (`douyin.Unreachable`), yt-dlp still gets its turn, but if it fails
   with its cookie hint the error says "Could not connect to Douyin" instead (yt-dlp asks for cookies even when offline;
   any other yt-dlp error is shown as it is); a link with no id that cannot be fetched without a connection stops there.
   The Scan screen's Douyin keyword search (`douyin_feed.search`) has two readers. Douyin's own search API is signed by f2
@@ -296,23 +161,3 @@ grep -n -A14 '`dub.py`' docs/MODULES.md
   `execjs` (not installed: LGPL cookie-store reader and a JavaScript runner for livestreams), and tests switch it off
   (`conftest.py`). f2 does not check TLS certificates, so a stream link from its reply is fetched only when it is https to
   a public address, redirects included; keep that check when touching `_save`.
-
-### Logo removal and masks
-
-- Logo/watermark removal exists only as the manual "Remove logo" tool (`motio/delogo.py`): the user picks one video and
-  starts processing without a rights confirmation form. Preserve previously recorded rights metadata. Never run it
-  automatically in the news / topic pipelines or as a batch step, and never add features that evade duplicate /
-  Content ID detection. The other manual path (owner, 2026-10-18) is `motio/masks.py`: boxes the user draws on a
-  project's source (burned-in text, a watermark that stays in place) are blurred, optionally covered with one of the
-  owner's logos (`motio/logos.py`), and a drawn keep area zooms the rest out of the frame, all at render; nothing finds
-  or places a box by itself, and there is no channel-wide or batch box.
-
-### Mirror, colour filter and dubs
-
-- Mirror / colour filter (`motio/effects.py`, owner, 2026-10-18) are editing effects: a person turns them on per source
-  on the project page (one setting for a whole AI video) and they are applied at render; never apply them automatically,
-  per channel or in batch, and they are not a way to slip someone else's video past duplicate / Content ID detection.
-- A dub (`motio/dub.py`) keeps someone else's pictures and words: like any project it is auto-sent to Postiz only
-  through a channel profile that lists Postiz channels with its video gate off. The subtitle blur covers only the
-  subtitle band, never a logo (logo removal stays the manual tool), and nothing in a dub is built to dodge duplicate /
-  Content ID detection.

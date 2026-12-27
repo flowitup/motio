@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
 const ALL = "__all__";
-const TABS: ClipStatus[] = ["new", "used", "hidden"];
+const TABS: ClipStatus[] = ["new", "hidden"];
 const BELOW = [40, 50, 60, 70, 80]; // "Hide below score" choices
 
 const watchName = (w: Watch) => (w.kind === "trending" ? listName(w.target) : undefined) ?? (w.name || w.target);
@@ -291,7 +291,6 @@ export default function ClipsPage() {
           {last?.new !== undefined && ` · ${t.clips.found(last.new)}`}
           {last?.error && <span className="text-destructive"> · {t.clips.checkError}: {last.error}</span>}
           {errors > 0 && <span className="text-destructive"> · {t.clips.checkError}: {errors}</span>}
-          {last?.score_error && <span className="text-destructive"> · {t.clips.scoreError}: {last.score_error}</span>}
         </p>
 
         <Card className={cn(!open && "gap-0 pb-0")}>
@@ -338,7 +337,7 @@ export default function ClipsPage() {
         </div>
 
         {clips.error && <p className="text-sm text-destructive">{clips.error.message}</p>}
-        {tab !== "used" && !!clips.data?.length && <BulkBar key={tab} api={api} tab={tab} list={clips.data} />}
+        {!!clips.data?.length && <BulkBar key={tab} api={api} tab={tab} list={clips.data} />}
         <div className={cn(layout === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4" : "space-y-3")}>
           {clips.isLoading && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28 w-full rounded-xl" />)}
           {clips.data?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.clips.empty[tab]}</p>}

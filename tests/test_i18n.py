@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from motio import i18n, pipeline, settings, watch
-from motio.i18n import VI, tr, tr_n
+from motio import i18n, settings, watch
+from motio.i18n import VI, tr
 
 ENGINE = Path(i18n.__file__).parent
 
@@ -21,7 +21,7 @@ def _literals(node: ast.AST) -> list[str]:
 
 
 def _messages() -> dict[str, str]:
-    """English messages the engine passes to tr() / tr_n() / step labels, with where they are."""
+    """English messages the engine passes to tr(), with where they are."""
     found: dict[str, str] = {}
     for path in sorted(ENGINE.glob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -29,17 +29,14 @@ def _messages() -> dict[str, str]:
                 continue
             f = node.func
             name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
-            if name == "tr" or name == "step" or (isinstance(f, ast.Call) and getattr(f.func, "id", "") == "Step"):
+            if name == "tr":
                 args = [node.args[0]]
-            elif name == "tr_n":
-                args = node.args[1:2]
             else:
                 continue
             for arg in args:
                 for s in _literals(arg):
                     found.setdefault(s, f"{path.name}:{node.lineno}")
-    for s in [*pipeline.STEP_LABELS.values(), *pipeline.REVIEW_STEPS.values(), watch.NOT_A_LIST,
-              watch.UNSUPPORTED, watch.BILI_BLOCKED]:
+    for s in [watch.NOT_A_LIST, watch.UNSUPPORTED, watch.BILI_BLOCKED]:
         found.setdefault(s, "constant")
     return found
 
@@ -65,18 +62,13 @@ def test_vietnamese_keeps_the_fields():
 
 def test_english_by_default():
     assert i18n.lang() == "en"
-    assert tr("Project not found") == "Project not found"
-    assert tr("Invalid step: {step}", step="x") == "Invalid step: x"
-    assert (tr_n(1, "line"), tr_n(3, "line")) == ("1 line", "3 lines")
-    assert (tr_n(1, "box", "boxes"), tr_n(2, "box", "boxes")) == ("1 box", "2 boxes")
+    assert tr("Source not found") == "Source not found"
 
 
 def test_vietnamese_when_the_app_says_so():
     settings.update({"UI_LANG": "vi"})
     assert i18n.lang() == "vi"
-    assert tr("Project not found") == "Không có dự án này"
-    assert tr("Invalid step: {step}", step="x") == "Bước không hợp lệ: x"
-    assert (tr_n(1, "line"), tr_n(3, "box", "boxes")) == ("1 dòng", "3 khung")
+    assert tr("Source not found") == VI["Source not found"]
     assert tr("not in the catalog") == "not in the catalog"  # thiếu bản dịch: giữ tiếng Anh
     settings.update({"UI_LANG": None})
     assert i18n.lang() == "en"
@@ -96,8 +88,8 @@ def test_api_errors_follow_the_saved_language():
 
     h = {"Authorization": "Bearer t"}
     with TestClient(api.create_app("t")) as c:
-        assert c.get("/api/projects/999999", headers=h).json()["detail"] == "Project not found"
+        assert c.patch("/api/watches/999999", headers=h, json={}).json()["detail"] == "Source not found"
         r = c.put("/api/settings", headers=h, json={"UI_LANG": "vi"})
         assert r.status_code == 200 and r.json()["UI_LANG"]["value"] == "vi"
-        assert c.get("/api/projects/999999", headers=h).json()["detail"] == "Không có dự án này"
+        assert c.patch("/api/watches/999999", headers=h, json={}).json()["detail"] == VI["Source not found"]
         assert c.put("/api/settings", headers=h, json={"UI_LANG": "de"}).status_code == 400

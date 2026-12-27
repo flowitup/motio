@@ -16,8 +16,10 @@ from yt_dlp import YoutubeDL
 from yt_dlp.cookies import YoutubeDLCookieJar
 from yt_dlp.utils import DownloadError
 
-from . import bilibili_dl, config, douyin, haokan, kuaishou, localfile, platforms, weibo_feed
+from . import bilibili_dl, config, douyin, haokan, kuaishou, platforms, weibo_feed
 from .i18n import tr
+
+VIDEO_EXT = (".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".ts", ".flv")  # what a download may be saved as
 
 SEARCH_PREFIX = {"youtube": "ytsearch", "bilibili": "bilisearch"}
 PLATFORM = {"Youtube": "YouTube", "BiliBili": "Bilibili", "Douyin": "Douyin", "TikTok": "TikTok",
@@ -89,11 +91,9 @@ def clean_links(links: list[str]) -> list[str]:
         url = (raw or "").strip()
         if not url:
             continue
-        if localfile.parse(url):  # a video file added in the app
-            url = localfile.check(url)
-        elif re.search(r"\s", url) and len(found := _LINK_IN_TEXT.findall(url)) == 1:
+        if re.search(r"\s", url) and len(found := _LINK_IN_TEXT.findall(url)) == 1:
             url = found[0].rstrip(".,;:!?)]}>\"'")
-        if not localfile.parse(url) and not _LINK.match(url):
+        if not _LINK.match(url):
             raise ValueError(tr("Invalid link: {url}", url=(raw or "").strip()[:120]))
         if url not in out:
             out.append(url)
@@ -229,8 +229,6 @@ def download(url: str, out_dir: Path, max_height: int | None = None, cookies: bo
     có. Link Douyin: f2 trước (motio/douyin.py), yt-dlp sau.
     hooks: hàm gọi với tiến độ tải của yt-dlp (dict có status, downloaded_bytes, total_bytes…);
     ném lỗi trong hàm thì dừng tải."""
-    if localfile.parse(url):
-        return localfile.source(url)
     url = platforms.normalize(platforms.expand(url))  # short links, link shapes yt-dlp does not understand
     site = platforms.identify(url)
     if haokan.find_id(url):  # no yt-dlp extractor: the page of the video carries its address
@@ -310,7 +308,7 @@ def download(url: str, out_dir: Path, max_height: int | None = None, cookies: bo
         matches = sorted(out_dir.glob(f"*_{info.get('id')}.*"))
         if not matches:
             raise FileNotFoundError(tr("yt-dlp did not create a file for {url}", url=url))
-        videos = [m for m in matches if m.suffix.lower() in localfile.EXT]
+        videos = [m for m in matches if m.suffix.lower() in VIDEO_EXT]
         if not videos:  # a post with only pictures: yt-dlp saved the image (Weibo), not a video
             for m in matches:
                 m.unlink(missing_ok=True)

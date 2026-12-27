@@ -1,4 +1,4 @@
-import type { ProjectStatus } from "@/lib/api";
+import type { ProjectStatus } from "@/components/studio";
 import { LedLabel } from "@/components/studio";
 import { t } from "@/i18n";
 

@@ -20,7 +20,7 @@ makes a video or spends money.
 | `get_video(video_id)` | Download state; once ready: title, length, size, the source's own subtitles when it has some, and download links that last one hour |
 | `list_picked()` | Picked videos not yet used |
 
-The app shows the same "Picked for Claude" mark: a pick in the app (Feed, Trending, Scan) shows in `list_picked`, and a
+The app shows the same "Picked for Content" mark: a pick in the app (Feed, Scan) shows in `list_picked`, and a
 pick in the chat shows in the app.
 
 ## How it is reached

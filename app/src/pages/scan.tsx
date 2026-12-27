@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookmarkPlus, Download, FileSpreadsheet, Loader2, Plus, ScanSearch, Square } from "lucide-react";
+import { BookmarkPlus, FileSpreadsheet, Loader2, Plus, ScanSearch, Square } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
 import { ExternalA } from "@/components/external-link";
 import { Choice, Field } from "@/components/form";
 import { SectionTabs } from "@/components/section-tabs";
@@ -47,7 +46,7 @@ function saveCsv(rows: ScanRow[]) {
   URL.revokeObjectURL(url);
 }
 
-/** Scan: read accounts, hashtags or keywords into a table, then download, follow or export from it. */
+/** Scan: read accounts, hashtags or keywords into a table, then pick for Content, follow or export from it. */
 export default function ScanPage() {
   const api = useApi()!;
   const qc = useQueryClient();
@@ -134,18 +133,6 @@ export default function ScanPage() {
     setSelected(new Set(shown.slice(from - 1, to).map((r) => r.id)));
   };
 
-  // each selected video goes to Tools → Download video, one job each (the engine fetches them one after another)
-  const download = useMutation({
-    mutationFn: async () => {
-      const results = await Promise.allSettled(chosen.map((r) => api.startTool("download", { url: r.url })));
-      return { ok: results.filter((x) => x.status === "fulfilled").length, bad: results.filter((x) => x.status === "rejected").length };
-    },
-    onSuccess: ({ ok, bad }) => {
-      qc.invalidateQueries({ queryKey: ["tool-jobs"] });
-      setNotice([ok ? t.scan.downloadStarted(ok) : "", bad ? t.scan.downloadFailed(bad) : ""].filter(Boolean).join(" · "));
-    },
-  });
-
   // picked for Claude: the connector lists them; a row the engine has not saved yet is sent along with its id
   const pick = useMutation({
     mutationFn: async () => {
@@ -159,7 +146,7 @@ export default function ScanPage() {
     },
     onSuccess: ({ ok, bad }) => {
       qc.invalidateQueries({ queryKey: ["clips"] });
-      setNotice([ok ? t.scan.picked(ok) : "", bad ? t.scan.downloadFailed(bad) : ""].filter(Boolean).join(" · "));
+      setNotice([ok ? t.scan.picked(ok) : "", bad ? t.scan.pickFailed(bad) : ""].filter(Boolean).join(" · "));
     },
   });
 
@@ -300,11 +287,7 @@ export default function ScanPage() {
                 </Field>
               </div>
               <div className="flex flex-wrap items-end gap-3">
-                <Button disabled={!chosen.length || download.isPending} onClick={() => download.mutate()}>
-                  {download.isPending ? <Loader2 className="animate-spin" /> : <Download />}
-                  {t.scan.download(chosen.length)}
-                </Button>
-                <Button variant="outline" title={t.clips.pickHint} disabled={!chosen.length || pick.isPending} onClick={() => pick.mutate()}>
+                <Button title={t.clips.pickHint} disabled={!chosen.length || pick.isPending} onClick={() => pick.mutate()}>
                   {pick.isPending ? <Loader2 className="animate-spin" /> : <BookmarkPlus />}
                   {t.scan.pick(chosen.length)}
                 </Button>
@@ -340,14 +323,7 @@ export default function ScanPage() {
                     {t.scan.clearSelection}
                   </button>
                 )}
-                {notice && (
-                  <span className="text-muted-foreground">
-                    {notice} ·{" "}
-                    <Link to="/tools" className="underline underline-offset-2">
-                      {t.scan.openTools}
-                    </Link>
-                  </span>
-                )}
+                {notice && <span className="text-muted-foreground">{notice}</span>}
               </div>
               {shown.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t.scan.noRows}</p>
