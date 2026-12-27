@@ -106,6 +106,13 @@ jobs:
           # Pin the engine image to this commit so later `docker compose up` keeps the same build.
           sed -i '/^MOTIO_IMAGE=/d' .env
           echo "MOTIO_IMAGE=$2" >> .env
+          # Postiz is an optional profile (COMPOSE_PROFILES=postiz): its secrets are required only then.
+          profiles=$(sed -n 's/^COMPOSE_PROFILES=//p' .env | tail -n 1)
+          if [[ ",$profiles," == *",postiz,"* ]]; then
+            for key in POSTIZ_DOMAIN POSTIZ_JWT_SECRET POSTIZ_DB_PASSWORD TEMPORAL_DB_PASSWORD; do
+              grep -Eq "^$key=.+" .env || { echo "::error::$key is empty in .env (needed with COMPOSE_PROFILES=postiz)"; exit 1; }
+            done
+          fi
           docker compose pull --quiet
           docker compose up -d --remove-orphans --wait --wait-timeout 600
           docker image prune -f
