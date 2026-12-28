@@ -191,7 +191,7 @@ def _download(cid: str) -> None:
               "title": info.get("title") or clip.get("title"), "duration": info.get("duration"),
               "uploader": info.get("uploader") or clip.get("uploader")}
         _write_state(cid, st)
-        if drive.folder():
+        if drive.enabled():
             _to_drive(cid, clip, st)
     except Exception as e:
         _write_state(cid, {"status": "failed", "at": time.time(), "error": str(e)[:300]})
@@ -202,21 +202,23 @@ def _download(cid: str) -> None:
 
 
 def _to_drive(cid: str, clip: dict, st: dict) -> dict:
-    """Copies a downloaded video into the Google Drive folder of Settings and records how it went. Never fails."""
+    """Uploads a downloaded video to the owner's Google Drive and records how it went. Never fails."""
     try:
         st["drive"] = drive.copy_in(clip, folder(cid).name, folder(cid), st)
     except Exception as e:
-        st["drive"] = {"status": "failed", "at": time.time(), "error": str(e)[:300]}
-        print(f"motio: copy of {cid} to Google Drive failed: {e}", file=sys.stderr)
+        # what is already up stays recorded, so "Upload again" sends only the rest
+        st["drive"] = {**(getattr(e, "partial", None) or {}), "status": "failed", "at": time.time(),
+                       "error": str(e)[:300]}
+        print(f"motio: upload of {cid} to Google Drive failed: {e}", file=sys.stderr)
     _write_state(cid, st)
     return st
 
 
 def fetch(cid: str, submit) -> dict:
-    """The app's "Download to Drive": downloads a video (then copies it into Drive), or copies one already downloaded
-    whose copy failed or was not made because no Drive folder was set then."""
+    """The app's "Download to Drive": downloads a video (then uploads it to Drive), or uploads one already downloaded
+    whose upload failed or was not made because Drive was not signed in then."""
     st = state(cid)
-    if st["status"] == "ready" and drive.folder() and (st.get("drive") or {}).get("status") != "copied":
+    if st["status"] == "ready" and drive.enabled() and (st.get("drive") or {}).get("status") != "copied":
         if (folder(cid) / st["video"]).is_file():
             with _lock:
                 if cid in _running:
@@ -238,9 +240,9 @@ def fetch(cid: str, submit) -> dict:
 
 
 def drive_of(cid: str) -> dict | None:
-    """Where the Drive copy stands: {"status": "copied" | "failed", "folder" | "error"}, or None."""
+    """Where the Drive copy stands: {"status": "copied" | "failed", "folder", "link", "error"}, or None."""
     d = state(cid).get("drive")
-    return {k: v for k, v in d.items() if k in ("status", "folder", "error")} if d else None
+    return {k: v for k, v in d.items() if k in ("status", "folder", "link", "error")} if d else None
 
 
 def _iso(ts: float | None) -> str | None:
@@ -504,7 +506,8 @@ class Connector:
                                     for s in st.get("subtitles") or [] if (d / s).is_file()]
                 out["links_expire_in_s"] = LINK_TTL
                 if (st.get("drive") or {}).get("status") == "copied":
-                    out["google_drive_folder"] = drive.in_drive(st["drive"]["folder"])
+                    out["google_drive"] = {"folder": f"{drive.ROOT}/{st['drive']['folder']}",
+                                           "link": st["drive"].get("link")}
             return out
 
         @mcp.tool(annotations=read)

@@ -40,9 +40,10 @@ makes no video and calls no AI model.
   runs on.
 - **Pick for Content** on a Feed video or on Scan rows, with an optional note and the video's language (French or
   German); in the focus view Enter picks at once in French. Click again to take it back.
-- **Google Drive** (Settings → *General*): choose a folder that Google Drive for Desktop syncs (Motio offers
-  `My Drive/Motio` when it finds it). Each video you pick is then downloaded at once and saved there in its own folder
-  with its subtitles and an `info.json`; Picked shows "in Google Drive", or a *Download to Drive* button to try again.
+- **Google Drive** (Settings → *General*): paste the ID and secret of your own Google OAuth client and sign in with
+  Google ([GOOGLE_DRIVE.md](GOOGLE_DRIVE.md)). Each video you pick is then downloaded at once and uploaded to `Motio/`
+  in your Drive, in its own folder with its subtitles and an `info.json`; Picked shows "in Google Drive" (a link to the
+  folder), or a *Download to Drive* button to try again.
 - **Picked** lists the picks by where they stand: waiting for Content, taken by Content, made into a video (with the
   link to Content's video).
 - The Content project reads the picks through the **connector for Claude** (Settings → *Content & alerts*): it lists

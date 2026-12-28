@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
-import { useApi, type Api, type Settings } from "@/lib/api";
+import { useApi, type Api, type DriveSignIn, type Settings } from "@/lib/api";
 import { inTauri, openExternal, useEngine, type EngineConfig } from "@/lib/engine";
 import { useUpdater } from "@/lib/updater";
 import { cn } from "@/lib/utils";
@@ -231,7 +231,7 @@ type TabId = (typeof TABS)[number];
 
 /** Which tab a setting lives on (to mark a tab that holds unsaved changes). */
 function tabOf(key: string): TabId {
-  if (/^(REFRESH_EVERY_MIN|SOURCE_QUALITY|YOUTUBE_API_KEY|DRIVE_FOLDER)$/.test(key)) return "general";
+  if (/^(REFRESH_EVERY_MIN|SOURCE_QUALITY|YOUTUBE_API_KEY|DRIVE_CLIENT_ID|DRIVE_CLIENT_SECRET)$/.test(key)) return "general";
   if (/^(SLACK_|CONNECTOR_)/.test(key)) return "connector";
   return "advanced";
 }
@@ -295,44 +295,102 @@ type Kit = ReturnType<typeof useKit>;
 /** Two fields per row once the card itself is wide enough (the card is a container: half-width cards on a wide window stay readable). */
 const GRID = "grid items-start gap-4 @md:grid-cols-2";
 
-/** Google Drive: the synced folder downloads are copied to, with the Drive folders found on the engine's computer. */
-function DriveCard({ api, kit }: { api: Api; kit: Kit }) {
-  const { val, set, src, text } = kit;
+function gigabytes(n?: string) {
+  const v = Number(n);
+  return Number.isFinite(v) ? `${(v / 1e9).toLocaleString(undefined, { maximumFractionDigits: v > 1e12 ? 0 : 1 })} GB` : "";
+}
+
+/** Google Drive: the owner's own OAuth client, then Google's device sign-in (a code typed at google.com/device). */
+function DriveCard({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) {
+  const { text, secret, src } = kit;
+  const qc = useQueryClient();
   const st = useQuery({ queryKey: ["drive"], queryFn: () => api.drive() });
   const d = st.data;
-  const current = val("DRIVE_FOLDER");
-  const offers = (d?.detected ?? []).filter((p) => p !== current);
+  const [code, setCode] = useState<DriveSignIn | null>(null);
+  const [outcome, setOutcome] = useState<"denied" | "expired" | null>(null);
+  const start = useMutation({
+    mutationFn: () => api.driveSignIn(),
+    onSuccess: (c) => {
+      setOutcome(null);
+      setCode(c);
+    },
+  });
+  const signOut = useMutation({ mutationFn: () => api.driveSignOut(), onSuccess: (s) => qc.setQueryData(["drive"], s) });
+  // While a code is shown, ask the engine every few seconds whether Google has the answer.
+  useEffect(() => {
+    if (!code) return;
+    const id = setInterval(async () => {
+      try {
+        const { state } = await api.driveSignInCheck();
+        if (state === "pending") return;
+        setCode(null);
+        if (state === "ok") qc.invalidateQueries({ queryKey: ["drive"] });
+        else setOutcome(state);
+      } catch {
+        setCode(null);
+        setOutcome("expired");
+      }
+    }, Math.max(code.interval, 3) * 1000);
+    return () => clearInterval(id);
+  }, [api, code, qc]);
+  const free = d?.quota?.limit ? gigabytes(String(Number(d.quota.limit) - Number(d.quota.usage ?? 0))) : "";
   return (
-    <Section id="drive" title={t.settings.drive} aside={<KeyStatus on={!!d?.ok && current === d.folder} />} bodyClassName="grid gap-4">
-      <Field label={t.settings.driveFolder} hint={src("DRIVE_FOLDER") ?? t.settings.driveHint}>
-        {text("DRIVE_FOLDER", d?.detected[0] ?? "G:\\My Drive\\Motio")}
+    <Section id="drive" title={t.settings.drive} aside={<KeyStatus on={!!d?.signed_in && !d.error} />} bodyClassName={GRID}>
+      <p className="text-xs text-muted-foreground @md:col-span-2">{t.settings.driveHint}</p>
+      <Field label={t.settings.driveClientId} hint={src("DRIVE_CLIENT_ID") ?? t.settings.driveClientHint}>
+        {text("DRIVE_CLIENT_ID", "….apps.googleusercontent.com")}
       </Field>
-      {offers.length > 0 && (
-        <div className="grid gap-2 text-sm">
-          <span className="text-muted-foreground">{t.settings.driveFound}</span>
-          {offers.map((p) => (
-            <div key={p} className="flex items-center gap-3">
-              <code className="min-w-0 flex-1 truncate text-xs" title={p}>{p}</code>
-              <Button variant="outline" size="sm" onClick={() => set("DRIVE_FOLDER", p)}>
-                {t.settings.driveUse}
+      <Field label={t.settings.driveClientSecret} hint={src("DRIVE_CLIENT_SECRET")}>
+        {secret("DRIVE_CLIENT_SECRET")}
+      </Field>
+      <div className="grid gap-3 @md:col-span-2">
+        {d?.signed_in ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span role="status" className="flex items-center gap-1 text-sm">
+              <Check className="size-4 text-mint" />
+              {d.email ? t.settings.driveAccount(d.email) : t.settings.driveSignedIn}
+              {free && <span className="text-muted-foreground"> · {t.settings.driveSpace(free)}</span>}
+            </span>
+            <Button variant="outline" size="sm" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+              {signOut.isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
+              {t.settings.driveSignOut}
+            </Button>
+          </div>
+        ) : dirty || !d?.client ? (
+          <p className="text-xs text-muted-foreground">{t.settings.driveSaveFirst}</p>
+        ) : code ? (
+          <div className="grid gap-2 text-sm">
+            <span>{t.settings.driveCode(code.url)}</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <code className="rounded-md border px-3 py-1.5 font-mono text-lg tracking-widest">{code.code}</code>
+              <Button variant="outline" size="sm" onClick={() => openExternal(code.url)}>
+                {code.url.replace(/^https:\/\//, "")}
               </Button>
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" />
+                {t.settings.driveWaiting}
+              </span>
             </div>
-          ))}
-        </div>
-      )}
-      {d && d.detected.length === 0 && !current && <p className="text-xs text-muted-foreground">{t.settings.driveNone}</p>}
-      {d?.ok && current === d.folder && (
-        <span className="flex items-center gap-1 text-sm text-muted-foreground">
-          <Check className="size-4" />
-          {t.settings.driveOk}
-        </span>
-      )}
-      {d?.error && current === d.folder && <span role="alert" className="text-sm text-destructive">{d.error}</span>}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" onClick={() => start.mutate()} disabled={start.isPending}>
+              {start.isPending && <Loader2 className="animate-spin" />}
+              {t.settings.driveSignIn}
+            </Button>
+            {outcome && <span className="text-sm text-muted-foreground">{outcome === "denied" ? t.settings.driveDenied : t.settings.driveExpired}</span>}
+          </div>
+        )}
+        {(start.error || signOut.error) && (
+          <span role="alert" className="text-sm text-destructive">{(start.error ?? signOut.error)!.message}</span>
+        )}
+        {d?.error && <span role="alert" className="text-sm text-destructive">{d.error}</span>}
+      </div>
     </Section>
   );
 }
 
-function GeneralTab({ api, kit, unsaved }: { api: Api; kit: Kit; unsaved: number }) {
+function GeneralTab({ api, kit, unsaved, dirty }: { api: Api; kit: Kit; unsaved: number; dirty: boolean }) {
   const { val, set, src, num, secret, saved } = kit;
   return (
     <>
@@ -350,7 +408,7 @@ function GeneralTab({ api, kit, unsaved }: { api: Api; kit: Kit; unsaved: number
           {num("REFRESH_EVERY_MIN", "0", "1")}
         </Field>
       </Section>
-      <DriveCard api={api} kit={kit} />
+      <DriveCard api={api} kit={kit} dirty={dirty} />
       <Section id="youtube-api" title={t.settings.youtubeKey} aside={<KeyStatus on={saved("YOUTUBE_API_KEY")} />} bodyClassName="grid gap-4">
         <Field label={t.settings.youtubeKeyLabel} hint={src("YOUTUBE_API_KEY") ?? t.settings.youtubeKeyHint}>
           {secret("YOUTUBE_API_KEY")}
@@ -613,7 +671,7 @@ export default function SettingsPage() {
             {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
             {api && s && (
               <div role="tabpanel" className={cn("space-y-5", "xl:block xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid")}>
-                {tab === "general" && <GeneralTab api={api} kit={kit} unsaved={changed.length} />}
+                {tab === "general" && <GeneralTab api={api} kit={kit} unsaved={changed.length} dirty={dirty} />}
                 {tab === "connector" && <ConnectorTab api={api} s={s} kit={kit} dirty={dirty} />}
                 {tab === "app" && <AppTab api={api} />}
                 {tab === "advanced" && <AdvancedTab kit={kit} />}

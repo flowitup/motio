@@ -66,7 +66,16 @@ function PickedRow({ api, clip, driveOn }: { api: Api; clip: Clip; driveOn: bool
             {clip.taken_at != null && <span>· {t.picked.takenAgo(t.age(clip.taken_at))}</span>}
             {clip.download && !(clip.drive?.status === "copied") && <span>· {t.picked.download[clip.download]}</span>}
             {clip.drive?.status === "copied" && clip.drive.folder && (
-              <span className="text-mint" title={t.picked.driveFolder(clip.drive.folder)}>· {t.picked.inDrive}</span>
+              <span title={t.picked.driveFolder(clip.drive.folder)}>
+                ·{" "}
+                {clip.drive.link ? (
+                  <ExternalA href={clip.drive.link} className="text-mint underline underline-offset-2">
+                    {t.picked.inDrive}
+                  </ExternalA>
+                ) : (
+                  <span className="text-mint">{t.picked.inDrive}</span>
+                )}
+              </span>
             )}
             {clip.drive?.status === "failed" && (
               <span className="text-destructive" title={clip.drive.error}>· {t.picked.driveFailed}</span>
@@ -107,7 +116,7 @@ export default function PickedPage() {
     refetchInterval: (q) => (q.state.data?.videos.some((v) => v.download === "downloading") ? 4_000 : 30_000),
   });
   const drive = useQuery({ queryKey: ["drive"], queryFn: () => api.drive() });
-  const driveOn = !!drive.data?.folder;
+  const driveOn = !!drive.data?.signed_in;
   const counts = picked.data?.counts;
   return (
     <>

@@ -63,11 +63,11 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   Market. This replaces the "language filter instead of a country" choice above for the Feed; Scan keeps filtering by
   the country's language, and a YouTube keyword is asked in that country when a key is set.
 - **Downloads go into Google Drive** (owner, 2026-12-28: "thêm chức năng tải video về là vào google drive mà tôi
-  setup"): Settings → General → Google Drive takes a folder that Google Drive for Desktop syncs on the engine's computer
-  (`DRIVE_FOLDER`, the `Motio` folder in "My Drive" is offered when found). With it set, a pick in the app downloads the
-  video at once, and every download (app or connector) is copied there in its own folder with the subtitles and an
-  `info.json`; Picked shows "in Google Drive" or a "Download to Drive" button. Motio does not call the Drive API (the
-  OAuth version of 10/2026 was deleted with the video modes); a server would use an rclone mount as that folder.
+  setup", then "dùng Drive API đi"): Settings → General → Google Drive takes the owner's own OAuth client (ID + secret,
+  type "TVs and Limited Input devices") and signs in with Google's device flow, scope `drive.file`. Once signed in, a
+  pick in the app downloads the video at once, and every download (app or connector) is uploaded to `Motio/<video>/` in
+  My Drive with its subtitles and an `info.json`; Picked shows "in Google Drive" (a link to the folder) or a "Download
+  to Drive" button. The local copy stays for the connector's links. Runbook `docs/GOOGLE_DRIVE.md`.
 - Not in this scope: German (later), a Whisper transcript for videos without subtitles (Content listens itself), any
   tool that posts, deletes, changes a setting or spends money.
 

@@ -339,21 +339,42 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             db.insert_clips([{**row, "watch_id": None, "status": "old"}])
         note = ((body.note if body else None) or "").strip()[:500] or None
         db.set_clip_picked(cid, True, note=note, lang=lang)
-        if drive.folder():  # a Drive folder is set: the pick goes straight into the owner's Google Drive
+        if drive.enabled():  # signed in to Google Drive: the pick goes straight into the owner's Drive
             connector.start_download(cid, fetch.submit)
         return _clip(cid)
 
     @app.post("/api/clips/{cid}/download", dependencies=[Depends(auth)])
     def download_clip(cid: str):
-        """Downloads a video and copies it into the Google Drive folder of Settings (or copies it again)."""
+        """Downloads a video and uploads it to the owner's Google Drive (or uploads it again)."""
         _clip(cid)
-        if not drive.folder():
-            raise HTTPException(400, tr("No Google Drive folder is set in Settings"))
+        if not drive.enabled():
+            raise HTTPException(400, tr("Google Drive is not signed in: add the client ID and secret, then sign in in "
+                                        "Settings"))
         st = connector.fetch(cid, fetch.submit)
         return {"download": st["status"], "drive": connector.drive_of(cid)}
 
+    def _drive(fn, *args):
+        try:
+            return fn(*args)
+        except drive.DriveError as e:
+            raise HTTPException(400, str(e)) from None
+
     @app.get("/api/drive", dependencies=[Depends(auth)])
     def drive_status():
+        return drive.status()
+
+    @app.post("/api/drive/sign-in", dependencies=[Depends(auth)])
+    def drive_sign_in():
+        """Google's device flow: a code the owner enters at google.com/device with the Drive account."""
+        return _drive(drive.sign_in_start)
+
+    @app.post("/api/drive/sign-in/check", dependencies=[Depends(auth)])
+    def drive_sign_in_check():
+        return {"state": _drive(drive.sign_in_poll)}
+
+    @app.post("/api/drive/sign-out", dependencies=[Depends(auth)])
+    def drive_sign_out():
+        drive.sign_out()
         return drive.status()
 
     @app.delete("/api/clips/{cid}/pick", dependencies=[Depends(auth)])
@@ -390,7 +411,10 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     @app.put("/api/settings", dependencies=[Depends(auth)])
     def put_settings(changes: dict):
         try:
-            return settings.update(changes)
+            out = settings.update(changes)
+            if any(k.startswith("DRIVE_") for k in changes):
+                drive.reset()  # another client: the cached access token is not good any more
+            return out
         except (KeyError, ValueError) as e:
             raise HTTPException(400, str(e).strip("'")) from e
 

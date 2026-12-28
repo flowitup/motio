@@ -20,7 +20,7 @@ tool that posts, deletes, changes a setting, makes a video or spends money.
 | `pick_video(video_id, note, lang)` | Picks a video for a video in `lang` (`fr` or `de`, default `fr`) with a note, and downloads it on the engine, once |
 | `get_idea(video_id)` | The idea card of a picked video: numbers, the owner's note and language, the source's own subtitles as text (at most 2 languages, 20,000 characters each); marks the pick "taken" |
 | `mark_done(video_id, url)` | Content made a video from this idea; `url` is its https link (optional). The owner sees it under Picked → Done and gets a Slack message |
-| `get_video(video_id)` | Download state; once ready: title, length, size, the source's own subtitles when it has some, and download links that last one hour; `google_drive_folder` (its path under My Drive, like `Motio/<folder>`) once the copy is in the owner's Google Drive |
+| `get_video(video_id)` | Download state; once ready: title, length, size, the source's own subtitles when it has some, and download links that last one hour; `google_drive` (`folder`: its path under My Drive, `link`) once the video is uploaded to the owner's Google Drive |
 | `list_picked(state)` | Picked videos, with counts: `waiting` (Content has not read the idea), `taken`, `done` |
 
 `hot` (0-100) comes from the video's own numbers (`motio/hot.py`): views per hour since it was posted, plus likes and
