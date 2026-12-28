@@ -226,7 +226,13 @@ class _Session:
         return (result.get("result") or {}).get("value")
 
 
-def _run(executable: Path, profile: Path, url: str, script: str, timeout: float) -> object:
+def _cookie_params(cookies: dict[str, str], domain: str) -> list[dict]:
+    """The owner's own cookies for one site, as DevTools wants them: scoped to that site only, https only."""
+    return [{"name": k, "value": v, "domain": f".{domain}", "path": "/", "secure": True} for k, v in cookies.items()]
+
+
+def _run(executable: Path, profile: Path, url: str, script: str, timeout: float,
+         cookies: list[dict] | None = None) -> object:
     port = _free_port()
     proc = _launch(executable, profile, port, "--headless=new")
     session = None
@@ -235,6 +241,9 @@ def _run(executable: Path, profile: Path, url: str, script: str, timeout: float)
         session = _Session(_page_socket(port), timeout)
         session.call("Page.enable")
         session.call("Runtime.enable")
+        if cookies:  # the owner's own login for this one site (Settings → Browser cookies), never another site's
+            session.call("Network.enable")
+            session.call("Network.setCookies", cookies=cookies)
         session.call("Page.navigate", url=url)
         deadline = time.monotonic() + PAGE_TIMEOUT
         while time.monotonic() < deadline:
@@ -253,8 +262,12 @@ def _run(executable: Path, profile: Path, url: str, script: str, timeout: float)
         _stop(proc)
 
 
-def evaluate(url: str, script: str, *, timeout: float = 60.0) -> object:
+def evaluate(url: str, script: str, *, timeout: float = 60.0, cookies: dict[str, str] | None = None,
+             cookie_domain: str = "") -> object:
     """Open `url` in a fresh headless Chrome, run the async `script` in the page, return its JSON value.
+
+    `cookies` (name → value, from `search.site_cookies(cookie_domain)`) are set for `cookie_domain` only, before the
+    page opens: the owner's own session from their cookies.txt, in a throwaway profile deleted at the end.
 
     `script` must be an expression that evaluates to a Promise of a JSON value (for example an async arrow function
     called at once: `(async () => ({…}))()`). Missing / ChromeError when no browser can be used; the caller words it.
@@ -265,7 +278,8 @@ def evaluate(url: str, script: str, *, timeout: float = 60.0) -> object:
     profile = config.CACHE / "chrome" / f"session-{uuid.uuid4().hex}"
     profile.mkdir(parents=True, exist_ok=True)
     try:
-        return _run(executable, profile, url, script, timeout)
+        jar = _cookie_params(cookies, cookie_domain) if cookies and cookie_domain else None
+        return _run(executable, profile, url, script, timeout, jar)
     except ChromeError:
         raise
     except (OSError, subprocess.SubprocessError) as e:

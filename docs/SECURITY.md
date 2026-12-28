@@ -52,6 +52,8 @@ Titles, descriptions, subtitles, comments, file names and pages.
 
 - Motio uses a site's cookies only when the owner set that up (`YTDLP_COOKIES_FILE` or `YTDLP_COOKIES_FROM_BROWSER`).
   Never print them, never send them to another site, and never add a site without asking.
+- A headless Chrome gets them only through `chrome.evaluate(cookies=, cookie_domain=)`: set for that one site (today
+  facebook.com for a Page, tiktok.com when present, owner 2026-12-28), in a throwaway profile deleted after the call.
 - While working on Motio, never read a browser's cookies, passwords or history yourself.
 - Never solve a captcha or make up a session: report the check and stop.
 

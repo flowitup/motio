@@ -32,8 +32,8 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
 - **Step 3, TikTok and Facebook**: TikTok accounts (link or bare handle) through yt-dlp, followed and scanned; Facebook
   keyword search through the public `facebook.com/watch/search` page in a headless Chrome (read at most every 3 hours
   on schedule), each video read by yt-dlp on its public `watch/?v=` page. Facebook Pages and TikTok hashtags want a
-  session: a Page link is refused with a message saying so, and TikTok scans accounts only. Following them with the
-  owner's own cookies.txt is left for later. TikTok trending is read by the Content project through vidIQ, not by
+  session: added the same day on the owner's word ("làm cho tôi đi"): a Page is read with the owner's own Facebook
+  cookies, a TikTok hashtag through its tag page in a headless Chrome (no login needed after all). TikTok trending is read by the Content project through vidIQ, not by
   Motio.
 - Not in this scope: German (later), a Whisper transcript for videos without subtitles (Content listens itself), any
   tool that posts, deletes, changes a setting or spends money.

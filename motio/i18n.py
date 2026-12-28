@@ -51,12 +51,21 @@ VI = {
     "lang must be fr or de": "Ngôn ngữ phải là fr hoặc de",
     "This is a link to a single video: paste a channel or playlist link":
         "Đây là link một video: dán link kênh hoặc playlist",
-    "Only YouTube channels and playlists, Bilibili spaces, TikTok / Kuaishou / Douyin / Weibo accounts or search "
-    "keywords can be followed":
-        "Chỉ theo dõi được kênh, playlist YouTube, không gian Bilibili, tài khoản TikTok / Kuaishou / Douyin / Weibo "
-        "hoặc từ khoá tìm",
-    "A Facebook Page needs a login to list its videos: follow Facebook search keywords instead":
-        "Page Facebook cần đăng nhập mới liệt kê được video: hãy theo dõi từ khoá tìm trên Facebook",
+    "Only YouTube channels and playlists, Bilibili spaces, Facebook Pages, TikTok / Kuaishou / Douyin / Weibo "
+    "accounts, TikTok hashtags or search keywords can be followed":
+        "Chỉ theo dõi được kênh, playlist YouTube, không gian Bilibili, Page Facebook, tài khoản TikTok / Kuaishou / "
+        "Douyin / Weibo, hashtag TikTok hoặc từ khoá tìm",
+    "A Facebook Page needs your own Facebook login: set a cookies.txt (or a browser) in Settings → Browser cookies":
+        "Page Facebook cần chính tài khoản Facebook của anh: đặt file cookies.txt (hoặc trình duyệt) ở Cài đặt → "
+        "Cookie trình duyệt",
+    "Facebook showed no video on this Page (your cookies may have expired)":
+        "Facebook không trả video nào trên Page này (có thể cookie của anh đã hết hạn)",
+    "A TikTok hashtag is one word, like #nauan": "Hashtag TikTok là một từ, ví dụ #nauan",
+    "TikTok hashtags need Google Chrome, Chromium or Edge installed":
+        "Hashtag TikTok cần cài Google Chrome, Chromium hoặc Edge",
+    "TikTok hashtag failed: {error}": "Đọc hashtag TikTok lỗi: {error}",
+    "TikTok showed no video for this hashtag (it may have changed its page)":
+        "TikTok không trả video nào cho hashtag này (có thể TikTok đã đổi trang)",
     "Facebook search needs Google Chrome, Chromium or Edge installed":
         "Tìm trên Facebook cần cài Google Chrome, Chromium hoặc Edge",
     "Facebook search failed: {error}": "Tìm trên Facebook lỗi: {error}",

@@ -66,7 +66,7 @@ def test_classify(text, site, kind, target):
 
 @pytest.mark.parametrize("text", ["", "https://www.youtube.com/watch?v=a", "https://youtu.be/a",
                                   "https://www.bilibili.com/video/BV1", "https://www.douyin.com/user/x",
-                                  "https://www.facebook.com/somepage"])
+                                  "https://www.facebook.com/groups/somegroup"])
 def test_classify_rejects(text):
     with pytest.raises(ValueError):
         watch.classify(text)

@@ -5,8 +5,10 @@ it sends already carries the first results in its own data: the ids of the video
 2026-12-28 from a cloud machine with no account: "nấu ăn" gave about ten ids). `chrome.py` opens that page in a headless
 Chrome with the installed Chrome's own user agent, and the page's own HTML is read for `"video_id":"<digits>"`: nothing
 is clicked, no login, no captcha solved. Each video is then read by yt-dlp on its public `watch/?v=` page (title,
-author, views, reactions, length, date), which needs no account either. A Reel's `/reel/<id>` page and a Page's Reels
-tab ask for a login, so a Page is followed with the owner's own cookies.txt (Settings → Browser cookies) or not at all.
+author, views, reactions, length, date), which needs no account either. A Reel's `/reel/<id>` page and a Page's videos
+ask for a login, so a Page is followed with the owner's own Facebook cookies (owner, 2026-12-28: "làm cho tôi đi"),
+from the cookies.txt or browser set in Settings → Browser cookies: they are set for facebook.com only, in the
+throwaway Chrome profile, and the Page's `/videos` (then `/reels`) page is read the same way.
 
 Facebook changes its pages often; when the search gives no id at all the check reports it as an error, so the owner
 sees it on the source.
@@ -40,6 +42,10 @@ SCRIPT = r"""
 """.replace("MAX_IDS", str(MAX_IDS))
 
 
+NEEDS_COOKIES = ("A Facebook Page needs your own Facebook login: set a cookies.txt (or a browser) in Settings → "
+                 "Browser cookies")
+
+
 class FeedError(RuntimeError):
     pass
 
@@ -71,16 +77,39 @@ def clean_title(title: str, author: str | None) -> tuple[str, int | None]:
 
 def video_ids(word: str) -> list[str]:
     """The ids of the videos Facebook's search page shows a visitor for `word`."""
+    ids = _ids(SEARCH_PAGE + quote(word, safe=""))
+    if not ids:
+        raise FeedError(tr("Facebook showed no video for this search (it may have changed its page)"))
+    return ids
+
+
+def _ids(url: str, cookies: dict[str, str] | None = None) -> list[str]:
     try:
-        answer = chrome.evaluate(SEARCH_PAGE + quote(word, safe=""), SCRIPT, timeout=90)
+        answer = chrome.evaluate(url, SCRIPT, timeout=90, cookies=cookies, cookie_domain="facebook.com")
     except chrome.Missing as e:
         raise FeedError(tr("Facebook search needs Google Chrome, Chromium or Edge installed")) from e
     except chrome.ChromeError as e:
         raise FeedError(tr("Facebook search failed: {error}", error=str(e)[:200])) from e
-    ids = [i for i in (answer or {}).get("ids") or [] if isinstance(i, str) and _ID.match(i)]
-    if not ids:
-        raise FeedError(tr("Facebook showed no video for this search (it may have changed its page)"))
-    return ids
+    return [i for i in (answer or {}).get("ids") or [] if isinstance(i, str) and _ID.match(i)]
+
+
+def page_ids(page: str) -> list[str]:
+    """The ids of the latest videos of a Facebook Page (`https://www.facebook.com/<name>`), with the owner's cookies."""
+    cookies = search.site_cookies("facebook.com")
+    if not cookies.get("c_user"):  # c_user is set only for a signed-in session
+        raise FeedError(tr(NEEDS_COOKIES))
+    for tab in ("videos", "reels"):
+        if ids := _ids(f"{page.rstrip('/')}/{tab}", cookies):
+            return ids
+    raise FeedError(tr("Facebook showed no video on this Page (your cookies may have expired)"))
+
+
+def page_videos(page: str, limit: int = 12, watch_id: int | None = None) -> list[dict]:
+    """The latest videos of a Facebook Page, each read from its own public page (4 at a time)."""
+    ids = page_ids(page)[:limit]
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        rows = list(ex.map(lambda v: video(v, watch_id), ids))
+    return [r for r in rows if r]
 
 
 def video(vid: str, watch_id: int | None = None) -> dict | None:

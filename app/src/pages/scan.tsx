@@ -156,7 +156,13 @@ export default function ScanPage() {
       const results = await Promise.allSettled(
         lines.map((line) => {
           const link = /^https?:\/\//i.test(line);
-          const target = link ? line : ACCOUNT_SITES.includes(current!.site) ? `${current!.site}:user:${line}` : line;
+          const target = link
+            ? line
+            : ACCOUNT_SITES.includes(current!.site)
+              ? `${current!.site}:user:${line}`
+              : current!.site === "facebook"
+                ? `https://www.facebook.com/${line.replace(/^[@/\s]+|[/\s]+$/g, "")}`
+                : line;
           return api.addWatch({ target, site: current!.site });
         }),
       );
@@ -218,7 +224,8 @@ export default function ScanPage() {
               <Field label={t.scan.mode}>
                 <Choice value={effectiveMode} onChange={(v) => setMode(v as ScanMode)} options={modes.map((m) => [m, t.scan.modes[m]])} />
               </Field>
-              {!modes.includes("keyword") && <p className="-mt-2 text-xs text-muted-foreground">{t.scan.noSearch}</p>}
+              {!modes.includes("keyword") && !modes.includes("hashtag") && <p className="-mt-2 text-xs text-muted-foreground">{t.scan.noSearch}</p>}
+              {site === "facebook" && effectiveMode === "account" && <p className="-mt-2 text-xs text-muted-foreground">{t.scan.fbPageCookies}</p>}
               <Field label={t.scan.input[effectiveMode]} hint={t.scan.inputHint(options.data?.max_lines ?? 10)}>
                 <Textarea
                   value={text}

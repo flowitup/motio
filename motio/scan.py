@@ -14,6 +14,7 @@ A scan runs in a background thread and is read by polling (`view`); the rows are
 likes when the site gives them. "Download selected" and "Follow" are done by the app through the Tools downloads and
 `/api/watches`, so a scan itself never downloads anything.
 """
+import re
 import threading
 import time
 import uuid
@@ -21,15 +22,15 @@ from urllib.parse import quote
 
 from yt_dlp import YoutubeDL
 
-from . import accounts, douyin_feed, facebook, trending, watch, weibo_feed
+from . import accounts, douyin_feed, facebook, tiktok, trending, watch, weibo_feed
 from .i18n import tr
 
 PLATFORMS = ("youtube", "bilibili", "douyin", "tiktok", "facebook", "kuaishou", "weibo")
 MODES = {"youtube": ("account", "keyword", "hashtag"), "bilibili": ("account", "keyword", "hashtag"),
          "douyin": ("account", "keyword", "hashtag"), "kuaishou": ("account", "keyword", "hashtag"),
          "weibo": ("account", "keyword", "hashtag"),
-         "tiktok": ("account",),  # its search and hashtag pages show a visitor nothing (2026-12-28)
-         "facebook": ("keyword",)}  # a Page's videos need a login; its search does not
+         "tiktok": ("account", "hashtag"),  # its tag page in a headless Chrome; its search shows a visitor nothing
+         "facebook": ("account", "keyword")}  # a Page needs the owner's own Facebook cookies; its search does not
 MAX_LINES = 10
 LIMITS = (20, 50, 100)
 DEFAULT_LIMIT = 50
@@ -94,6 +95,12 @@ def _account(site: str, line: str, limit: int) -> list[dict]:
     if site in accounts.SITES:
         _name, rows = accounts.fetch(site, accounts.parse(site, line), limit)
         return rows
+    if site == "facebook":  # a Page link or its bare name, with the owner's own Facebook cookies
+        page = line if re.match(r"^https?://", line, re.I) else f"https://www.facebook.com/{line.strip('@/ ')}"
+        w = watch.classify(page, site)
+        if w["site"] != "facebook" or w["kind"] != "channel":
+            raise ValueError(tr("This link is not a {site} channel, playlist or account", site=site))
+        return facebook.page_videos(w["target"], min(limit, facebook.MAX_IDS))
     w = watch.classify(line, site)
     if w["site"] != site or w["kind"] not in ("channel", "playlist", "space"):
         raise ValueError(tr("This link is not a {site} channel, playlist or account", site=site))
@@ -115,6 +122,8 @@ def _tag(site: str, mode: str, line: str, limit: int) -> list[dict]:
         return weibo_feed.search(word, limit)
     if site == "facebook":  # its video search page in a headless Chrome, then each video's own page
         return facebook.search_videos(word, min(limit, facebook.MAX_IDS))
+    if site == "tiktok":  # its tag page in a headless Chrome, then each video's own page
+        return tiktok.tag_videos(word, min(limit, tiktok.MAX_IDS))
     if site == "bilibili":  # its search, the most played of the last 7 days
         rows = trending.fetch(f"bilibili:tag:{word}", limit)
         return [{**c, "watch_id": None} for c in rows]
@@ -127,7 +136,7 @@ def _read(site: str, mode: str, line: str, limit: int) -> list[dict]:
     try:
         return _account(site, line, limit) if mode == "account" else _tag(site, mode, line, limit)
     except (accounts.AccountError, trending.TrendingError, douyin_feed.FeedError, weibo_feed.FeedError,
-            facebook.FeedError) as e:
+            facebook.FeedError, tiktok.FeedError) as e:
         raise RuntimeError(str(e)) from e
 
 
