@@ -53,7 +53,8 @@ makes no video and calls no AI model.
 
 ## French dub
 
-- **Dub** (menu, or the *Dub* button on a picked video): paste a link, Motio downloads the film, Whisper writes what is
+- **Dub** (menu, or the *Dub* button on a picked video): paste a link, Motio downloads the film, puts the original in
+  your Google Drive (when signed in, Settings → General), Whisper writes what is
   said, Claude writes French lines sized to each moment, and (by default) Motio stops so you can read them before any
   voice is paid for. Change a line, who says it, each speaker's ElevenLabs voice, then *Read the voice*. The French
   voices are laid over the film's own music and sounds (MDX-Net removes the old voices).

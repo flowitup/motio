@@ -187,8 +187,8 @@ export type ConnectorStatus = {
 /** The French dub of a whole film (motio/dub.py): download → Whisper → Claude translates → review → ElevenLabs reads
  * → background → mix → the dubbed film; then parts cut from it. */
 export type DubStatus = "queued" | "running" | "review" | "done" | "failed" | "stopped";
-export type DubStep = "download" | "transcribe" | "translate" | "voice" | "background" | "mix" | "render";
-export const DUB_STEPS: DubStep[] = ["download", "transcribe", "translate", "voice", "background", "mix", "render"];
+export type DubStep = "download" | "drive" | "transcribe" | "translate" | "voice" | "background" | "mix" | "render";
+export const DUB_STEPS: DubStep[] = ["download", "drive", "transcribe", "translate", "voice", "background", "mix", "render"];
 export type DubSpeaker = { label: string; who: string; gender: string; lines: number };
 export type DubLine = {
   i: number;
@@ -249,6 +249,8 @@ export type Dub = {
   parts: DubPart[];
   log: { at: number; text: string }[];
   urls: { film: string | null; srt: string | null; source_file: string | null };
+  /** The original film's copy in the owner's Google Drive ("off": Drive not signed in when the dub ran). */
+  drive: { status: "copied" | "failed" | "off"; folder?: string; link?: string; error?: string } | null;
   script?: DubLine[];
   register?: string;
 };

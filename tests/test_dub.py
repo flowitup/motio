@@ -77,6 +77,76 @@ def test_a_link_or_a_found_video_is_needed():
         dub.create(clip_id="youtube:nope")
 
 
+# ---------- the original into Google Drive first ----------
+@pytest.fixture
+def fake_drive(monkeypatch):
+    from motio import drive
+    sent, fail = [], {"on": None}
+
+    def upload(path, folder_id):
+        if path.name == fail["on"]:
+            fail["on"] = None
+            raise drive.DriveError("Google Drive error 503: backend")
+        sent.append((path.name, folder_id))
+        return {"id": f"id-{path.name}"}
+
+    monkeypatch.setattr(drive, "enabled", lambda: True)
+    monkeypatch.setattr(drive, "_folder", lambda parts: "F1")
+    monkeypatch.setattr(drive, "upload", upload)
+    return sent, fail
+
+
+def _dub_with_source():
+    did = dub.create("https://www.bilibili.com/video/BV1ab411c7xx")
+    f = dub.folder(did) / "source" / "film.mp4"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(b"film")
+    dub.update(did, meta={"source": {"path": dub._rel(f), "title": "测试/片", "platform": "Bilibili",
+                                     "url": "https://www.bilibili.com/video/BV1ab411c7xx", "width": 640,
+                                     "height": 360, "duration": 12.0}})
+    return did
+
+
+def test_the_original_goes_to_drive_before_the_dub_and_a_retry_sends_only_the_rest(fake_drive):
+    sent, fail = fake_drive
+    assert dub.STEPS.index("drive") == dub.STEPS.index("download") + 1 < dub.STEPS.index("transcribe")
+    did = _dub_with_source()
+    fail["on"] = "info.json"
+    with pytest.raises(Exception, match="503"):
+        dub.RUNNERS["drive"](did)
+    d = dub.get(did)["meta"]["drive"]
+    assert d["status"] == "failed" and d["files"] == {"film.mp4": "id-film.mp4"}
+    assert "/" not in d["folder"] and d["folder"].endswith(f"- dub-{did}")
+    dub.RUNNERS["drive"](did)  # Make again: only info.json is sent
+    assert [n for n, _ in sent] == ["film.mp4", "info.json"]
+    v = dub.view(dub.get(did))
+    assert v["drive"]["status"] == "copied" and v["drive"]["link"].endswith("/F1")
+    info = json.loads((dub.folder(did) / "info.json").read_text(encoding="utf-8"))
+    assert info["video"] == "film.mp4" and info["dub"] == did
+    dub.RUNNERS["drive"](did)  # already there: nothing sent again
+    assert len(sent) == 2
+
+
+def test_a_picked_video_already_in_drive_is_not_sent_twice(fake_drive, monkeypatch):
+    from motio import connector
+    sent, _ = fake_drive
+    did = _dub_with_source()
+    dub.update(did, clip_id="bilibili:BV1ab411c7xx")
+    monkeypatch.setattr(connector, "drive_of", lambda cid: {"status": "copied", "folder": "2026-12-29 x - ab",
+                                                             "link": "https://drive.google.com/drive/folders/X"})
+    dub.RUNNERS["drive"](did)
+    assert not sent and dub.get(did)["meta"]["drive"]["link"].endswith("/X")
+
+
+def test_without_a_google_sign_in_the_dub_goes_on_and_says_so(monkeypatch):
+    from motio import drive
+    monkeypatch.setattr(drive, "enabled", lambda: False)
+    did = _dub_with_source()
+    dub.RUNNERS["drive"](did)
+    d = dub.get(did)["meta"]
+    assert d["drive"] == {"status": "off"} and "Google Drive" in d["log"][-1]["text"]
+
+
 # ---------- the whole film, with fakes ----------
 def _film(path: Path, seconds: int = 12) -> Path:
     subprocess.run([config.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=size=640x360:rate=25:"
@@ -150,6 +220,7 @@ def test_whole_film_is_dubbed_after_the_review_then_edited_and_cut(fakes):
     assert d["status"] == "review", d["error"]
     assert d["meta"]["lines"] == 3 and d["meta"]["credits"] == d["meta"]["chars"] > 0
     assert d["title"] == "Le repas" and not fakes["tts"]  # nothing read before the owner says so
+    assert d["meta"]["drive"] == {"status": "off"}  # no Google sign-in in tests: the dub goes on
 
     dub.run(did, "voice")
     d = dub.get(did)

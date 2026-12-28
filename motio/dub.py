@@ -37,11 +37,11 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config, db, llm, separate, subtitles, tts
+from . import config, db, drive, llm, separate, subtitles, tts
 from .asr import has_audio
 from .i18n import tr
 
-STEPS = ("download", "transcribe", "translate", "voice", "background", "mix", "render")
+STEPS = ("download", "drive", "transcribe", "translate", "voice", "background", "mix", "render")
 STATUSES = ("queued", "running", "review", "done", "failed", "stopped")
 MIN_SEG = 1.2  # s: an original line shorter than this joins the next one, so the French line has room
 CHARS_PER_SEC = 14  # French speech, characters a second, for the length budget Claude writes to
@@ -304,6 +304,11 @@ def _check(did: int) -> None:
         raise Stopped(tr("Stopped"))
 
 
+def at(step: str, frac: float = 0.0) -> float:
+    """Where a step is on the dub's progress bar, 0-100: `frac` of the way through `step`."""
+    return (STEPS.index(step) + frac) / len(STEPS) * 100
+
+
 def _progress(did: int, step: str, pct: float, message: str | None = None) -> None:
     _check(did)
     fields = {"step": step, "pct": round(max(0.0, min(pct, 100.0)), 1)}
@@ -322,11 +327,11 @@ def run(did: int, from_step: str = "download") -> None:
     k = STEPS.index(from_step)
     try:
         for step in STEPS[k:]:
-            _progress(did, step, STEPS.index(step) / len(STEPS) * 100)
+            _progress(did, step, at(step))
             RUNNERS[step](did)
             if step == "translate" and (get(did) or {}).get("meta", {}).get("review", True):
                 m = get(did)["meta"]
-                update(did, status="review", step="voice", pct=STEPS.index("voice") / len(STEPS) * 100,
+                update(did, status="review", step="voice", pct=at("voice"),
                        message=tr("Check the French lines, then read the voice ({credits} ElevenLabs credits)",
                                   credits=f"{m.get('credits', 0):,}"),
                        log=tr("Translated: {n} French lines, {chars} characters", n=m.get("lines", 0),
@@ -407,7 +412,7 @@ def _download(did: int) -> None:
             if st.get("status") == "downloading":
                 total = st.get("total_bytes") or st.get("total_bytes_estimate") or 0
                 if total:
-                    _progress(did, "download", 100 / len(STEPS) * st.get("downloaded_bytes", 0) / total * 0.98)
+                    _progress(did, "download", at("download", st.get("downloaded_bytes", 0) / total * 0.98))
                 else:
                     _check(did)
 
@@ -423,6 +428,57 @@ def _download(did: int) -> None:
            log=tr("Downloaded: {w}×{h}, {length}", w=p["width"], h=p["height"], length=clock(p["duration"])))
 
 
+def _to_drive(did: int) -> None:
+    """Puts the original film in the owner's Google Drive before anything is dubbed (owner, 2026-12-29: "trước khi
+    lồng tiếng down bản gốc về google drive đã"): Motio/<date> <site> <title> - dub-<id>/ with an info.json. A picked
+    video already uploaded for Content is not sent twice. Without a Google sign-in the dub goes on and says so; a
+    failed upload stops the dub at this step, and Make again sends only what is not up yet."""
+    d = get(did)
+    m = d["meta"]
+    before = m.get("drive") or {}
+    if before.get("status") == "copied":
+        return
+    if not drive.enabled():
+        update(did, meta={"drive": {"status": "off"}},
+               log=tr("Google Drive is not signed in: the original film stays only on this computer"))
+        return
+    if d.get("clip_id"):
+        from . import connector
+
+        picked = connector.drive_of(d["clip_id"]) or {}
+        if picked.get("status") == "copied":
+            update(did, meta={"drive": {"status": "copied", "folder": picked.get("folder"), "link": picked.get("link"),
+                                        "at": time.time()}},
+                   log=tr("The original is already in Google Drive: {folder}", folder=picked.get("folder")))
+            return
+    f = source_path(d)
+    src = m.get("source") or {}
+    name = before.get("folder") or drive.video_folder_name(
+        {"site": src.get("platform") or "", "title": src.get("title") or d.get("title") or ""}, f"dub-{did}")
+    files: dict[str, str] = dict(before.get("files") or {})
+    _progress(did, "drive", at("drive"), tr("Sending the original film to Google Drive"))
+    try:
+        fid = drive._folder((drive.ROOT, name))
+        rec = {"folder": name, "link": drive.folder_link(fid), "files": files}
+        if f.name not in files:
+            files[f.name] = drive.upload(f, fid)["id"]
+        _check(did)
+        if "info.json" not in files:
+            info = {"url": src.get("url") or d.get("link"), "platform": src.get("platform"), "title": src.get("title"),
+                    "channel": src.get("uploader"), "duration_s": round(src.get("duration") or 0, 1),
+                    "size": f"{src.get('width')}x{src.get('height')}", "video": f.name, "dub": did,
+                    "downloaded": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+            j = folder(did) / "info.json"
+            j.write_text(json.dumps({k: v for k, v in info.items() if v not in (None, "", 0)}, ensure_ascii=False,
+                                    indent=1), encoding="utf-8")
+            files["info.json"] = drive.upload(j, fid)["id"]
+    except drive.DriveError as e:
+        update(did, meta={"drive": {"status": "failed", "folder": name, "files": files, "error": str(e)[:300]}})
+        raise
+    update(did, meta={"drive": {"status": "copied", "at": time.time(), **rec}},
+           log=tr("Original film in Google Drive: {folder}", folder=f"{drive.ROOT}/{name}"))
+
+
 def _transcribe(did: int) -> None:
     from . import asr
 
@@ -430,7 +486,7 @@ def _transcribe(did: int) -> None:
     f = source_path(d)
     if not has_audio(f):
         raise RuntimeError(tr("The film has no sound: there is nothing to dub"))
-    _progress(did, "transcribe", 100 / len(STEPS),
+    _progress(did, "transcribe", at("transcribe"),
               tr("Listening to the film with Whisper ({engine}): a long film takes a while", engine=asr.engine_name()))
     t = asr.transcribe(f)
     segs = [g for g in t.get("segments") or [] if _one(g.get("text"))]
@@ -508,7 +564,7 @@ def _translate(did: int) -> None:
     for k in range(0, n, BATCH_LINES):
         chunk = rows[k:k + BATCH_LINES]
         last = k + len(chunk) - 1
-        _progress(did, "translate", 200 / len(STEPS) + 100 / len(STEPS) * k / n,
+        _progress(did, "translate", at("translate", k / n),
                   tr("Claude is translating lines {a}–{b} of {n}", a=k + 1, b=last + 1, n=n))
         if k == 0:
             part = FIRST_PART.format(first=0, last=last, n=n) if n > BATCH_LINES else ""
@@ -651,7 +707,7 @@ def _voice(did: int) -> None:
         tts.read_line(texts[k], assigned.get(ln.get("speaker") or "", main), out,
                       before=texts[k - 1] if k else "", after=texts[k + 1] if k + 1 < total else "")
 
-    _progress(did, "voice", 300 / len(STEPS), tr("ElevenLabs is reading {n} French lines", n=total))
+    _progress(did, "voice", at("voice"), tr("ElevenLabs is reading {n} French lines", n=total))
     with cf.ThreadPoolExecutor(READERS, thread_name_prefix="tts") as pool_ex:
         futs = [pool_ex.submit(read, k) for k in range(total)]
         try:
@@ -659,7 +715,7 @@ def _voice(did: int) -> None:
                 fut.result()
                 done += 1
                 if done % 5 == 0 or done == total:
-                    _progress(did, "voice", 300 / len(STEPS) + 100 / len(STEPS) * done / total,
+                    _progress(did, "voice", at("voice", done / total),
                               tr("Read {done} of {n} French lines", done=done, n=total))
         except BaseException:
             for x in futs:
@@ -683,15 +739,15 @@ def _background(did: int) -> None:
         return
     try:
         if not separate.model_ready():
-            _progress(did, "background", 400 / len(STEPS),
+            _progress(did, "background", at("background"),
                       tr("Downloading the voice separation AI model (67 MB, first dub only)"))
             separate.ensure_model()
         dur = float((d["meta"].get("source") or {}).get("duration") or 0) or tts.probe_duration(f)
-        _progress(did, "background", 400 / len(STEPS),
+        _progress(did, "background", at("background"),
                   tr("Separating the original voices from the music and sound effects"))
         part = bg.with_name("background.part.wav")
         separate.instrumental(f, part, 0.0, dur, progress=lambda a, b: _progress(
-            did, "background", 400 / len(STEPS) + 100 / len(STEPS) * a / max(b, 1)))
+            did, "background", at("background", a / max(b, 1))))
         part.replace(bg)
         update(did, meta={"background": "separated"})
     except Stopped:
@@ -745,7 +801,7 @@ def _mix(did: int) -> None:
     if missing:
         raise RuntimeError(tr("{n} French lines have no voice yet: run the dub again from Voice", n=missing))
     total = float((d["meta"].get("source") or {}).get("duration") or 0) or tts.probe_duration(f)
-    _progress(did, "mix", 500 / len(STEPS), tr("Placing the French lines"))
+    _progress(did, "mix", at("mix"), tr("Placing the French lines"))
     lengths_file = folder(did) / "voice" / "lengths.json"
     try:
         known = json.loads(lengths_file.read_text(encoding="utf-8"))
@@ -793,7 +849,7 @@ def _mix(did: int) -> None:
                 mixed = back * gain[None, :] + voice[None, :]
                 w.writeframes((np.clip(mixed.T, -1, 1) * 32767).astype("<i2").tobytes())
                 t += span
-                _progress(did, "mix", 500 / len(STEPS) + 100 / len(STEPS) * t / end,
+                _progress(did, "mix", at("mix", t / end),
                           tr("Mixing the voice and the background: {done} of {total}", done=clock(t), total=clock(end)))
         finally:
             if bg_reader:
@@ -913,7 +969,7 @@ def _render(did: int) -> None:
         f",tpad=stop_mode=clone:stop_duration={extra + 0.5:.3f}" if extra > 0.05 else "")  # last line runs past
     cmd = [config.ffmpeg(), "-y", "-v", "error", "-nostdin", "-i", str(f), "-i", str(folder(did) / "mix.wav")]
     if burn:
-        _progress(did, "render", 600 / len(STEPS), tr("Drawing {n} French captions", n=len(cues)))
+        _progress(did, "render", at("render"), tr("Drawing {n} French captions", n=len(cues)))
         track = subtitles.write_track(cues, work, s, 0.0, length)
         cmd += ["-f", "concat", "-safe", "0", "-i", str(track), "-filter_complex",
                 f"{base}[v0];[2:v]format=rgba[cap];[v0][cap]overlay=0:{s.y}:eof_action=pass,format=yuv420p[v]"]
@@ -922,15 +978,15 @@ def _render(did: int) -> None:
     cmd += ["-map", "[v]", "-map", "1:a", "-t", f"{length:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf",
             "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats",
             str(part)]
-    _progress(did, "render", 600 / len(STEPS) + 1, tr("Making the dubbed film: {length}", length=clock(length)))
-    _ffmpeg(did, "render", cmd, length, 600 / len(STEPS) + 1, 99.5, folder(did) / "render.log")
+    _progress(did, "render", at("render") + 1, tr("Making the dubbed film: {length}", length=clock(length)))
+    _ffmpeg(did, "render", cmd, length, at("render") + 1, 99.5, folder(did) / "render.log")
     part.replace(out)
     update(did, meta={"film": _rel(out), "srt": _rel(folder(did) / "film.fr.srt"),
                       "film_mb": round(out.stat().st_size / 1e6, 1), "rendered_at": round(time.time())})
 
 
-RUNNERS = {"download": _download, "transcribe": _transcribe, "translate": _translate, "voice": _voice,
-           "background": _background, "mix": _mix, "render": _render}
+RUNNERS = {"download": _download, "drive": _to_drive, "transcribe": _transcribe, "translate": _translate,
+           "voice": _voice, "background": _background, "mix": _mix, "render": _render}
 
 
 # ---------- editing ----------
@@ -1286,7 +1342,9 @@ def view(d: dict, lines: bool = False) -> dict:
                review=m.get("review", True), stale=m.get("stale"), length=m.get("length"),
                film=m.get("film"), srt=m.get("srt"), film_mb=m.get("film_mb"), rendered_at=m.get("rendered_at"),
                background=m.get("background"), parts=m.get("parts") or [], log=m.get("log") or [],
-               source_file=src.get("path"))
+               source_file=src.get("path"),
+               drive={k: v for k, v in (m.get("drive") or {}).items() if k in ("status", "folder", "link", "error")}
+               or None)
     if lines:
         try:
             plan = load_script(d["id"])

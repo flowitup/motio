@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Mic, TriangleAlert } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
+import { ExternalA } from "@/components/external-link";
 import { Field } from "@/components/form";
 import { Section } from "@/components/section";
 import { HUE_BORDER, HUE_TEXT, LedLabel, PageTitle, SITE_HUE, TopBar, type ProjectStatus } from "@/components/studio";
@@ -74,6 +75,20 @@ export function DubSource({ dub }: { dub: Dub }) {
       {(dub.length || dub.source.duration) && <span className="font-mono tabular-nums">· {t.dub.length(clock(dub.length || dub.source.duration))}</span>}
       {dub.lines != null && <span>· {t.dub.lineCount(dub.lines)}</span>}
       {dub.parts.length > 0 && <span>· {t.dub.partCount(dub.parts.length)}</span>}
+      {dub.drive?.status === "copied" && (
+        <span title={dub.drive.folder}>
+          ·{" "}
+          {dub.drive.link ? (
+            <ExternalA href={dub.drive.link} className="text-mint underline underline-offset-2">
+              {t.dub.driveCopied}
+            </ExternalA>
+          ) : (
+            <span className="text-mint">{t.dub.driveCopied}</span>
+          )}
+        </span>
+      )}
+      {dub.drive?.status === "failed" && <span className="text-amber" title={dub.drive.error}>· {t.dub.driveFailed}</span>}
+      {dub.drive?.status === "off" && <span className="text-amber">· {t.dub.driveOff}</span>}
       <span>· {t.age(dub.updated_at)}</span>
     </div>
   );

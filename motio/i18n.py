@@ -44,6 +44,11 @@ VI = {
     "Downloading the film": "Đang tải phim",
     "The downloaded file has no picture": "File tải về không có hình",
     "Downloaded: {w}×{h}, {length}": "Đã tải: {w}×{h}, {length}",
+    "Google Drive is not signed in: the original film stays only on this computer":
+        "Chưa đăng nhập Google Drive: bản gốc chỉ nằm trên máy này",
+    "The original is already in Google Drive: {folder}": "Bản gốc đã có trên Google Drive: {folder}",
+    "Sending the original film to Google Drive": "Đang đưa bản gốc lên Google Drive",
+    "Original film in Google Drive: {folder}": "Bản gốc đã lên Google Drive: {folder}",
     "The film has no sound: there is nothing to dub": "Phim không có tiếng: không có gì để lồng",
     "No speech found in this film: there is nothing to dub":
         "Không nghe thấy lời thoại nào trong phim: không có gì để lồng",

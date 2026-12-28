@@ -72,7 +72,8 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   tool that posts, deletes, changes a setting or spends money.
 - **French dub back** (owner, 2026-12-29: "Revert lại cho mình phần lồng tiếng phim và xử lý phim lồng tiếng, Content
   Project sẽ phụ trách phần phim AI 3D", then "lồng tiếng nguyên phim rồi cắt phim ra sau"): a Dub screen dubs a whole
-  film into French (Whisper, Claude, ElevenLabs, the film's background without its voices), stops before the voice is
+  film into French, after the original is saved to the owner's Google Drive ("trước khi lồng tiếng down bản gốc về
+  google drive đã", built on the Drive API sign-in) (Whisper, Claude, ElevenLabs, the film's background without its voices), stops before the voice is
   paid for so the owner can check the lines, lets the owner change lines, speakers, voices, captions and a band over the
   film's own subtitles (set by hand on that one film), then cuts the dubbed film into parts (split every N s, Claude's
   suggested moments, or by hand; tall 1080×1920 or the film's own frame). A picked video has a Dub button. The connector

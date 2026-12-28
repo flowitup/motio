@@ -151,7 +151,11 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     when a key is set. The key goes in the query string to googleapis.com only; an error carries Google's reason, never
     the URL
   - `dub.py` the French dub (owner, 2026-12-29): one row per film in the `dub` table, files in `data/dubs/<id>/`, one
-    worker thread. Steps `download` (yt-dlp, or the connector's copy of a picked video) → `transcribe` (`asr.py`) →
+    worker thread. Steps `download` (yt-dlp, or the connector's copy of a picked video) → `drive` (owner, 2026-12-29:
+    "trước khi lồng tiếng down bản gốc về google drive đã": the original film and an info.json go to
+    `Motio/<date> <site> <title> - dub-<id>/` in My Drive through `drive.py`; a picked video already uploaded is not
+    sent twice; not signed in = the dub goes on and says so; a failed upload stops the dub there and Make again sends
+    only what is missing) → `transcribe` (`asr.py`) →
     `translate` (Claude through `llm.ask_json`: French lines sized to each slot, speakers, title, tu/vous) → stop for
     review when the owner asked for it (`status` "review": the app edits lines, speakers, voices before any voice is
     paid for) → `voice` (`tts.py`, one ElevenLabs voice per speaker) → `background` (`separate.py`, the film without its
