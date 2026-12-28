@@ -72,8 +72,8 @@ change.
   - `accounts.py` + `scan.py` the videos of one Douyin account (owner, 2026-10-18: follow a channel, and a scanner;
     Kuaishou and Weibo dropped on 2026-12-28: "Bỏ weibo và kuaishou đi, tập trung bilibi và douyin"): `accounts.fetch`
     reads a Douyin account (f2 signs it); `watch.py` follows such an account (kind `account`, target
-    `<site>:user:<id>`, `accounts.identify` reads the link); a source followed earlier on Kuaishou or Weibo is kept, not
-    read, and says so (`watch.DROPPED`). `scan.py` is the Scan screen's engine (one platform of YouTube, Bilibili,
+    `<site>:user:<id>`, `accounts.identify` reads the link); a source followed earlier on Kuaishou or Weibo is deleted at start with its unpicked videos (`db.DROPPED_SITES`,
+    owner 2026-12-28: "xoá Kuaishou ở phần following"; a video picked for Content stays). `scan.py` is the Scan screen's engine (one platform of YouTube, Bilibili,
     Douyin, TikTok, Facebook + mode account / hashtag / keyword, 1–10 lines, a background job read by polling, nothing
     saved or made). Every row carries `hot` (`hot.py`) and `language`. Filters, all optional, because a scan of every
     language and age was too thin to find a video in (owner, 2026-12-28): a keyword filter (titles that hold every

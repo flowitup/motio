@@ -60,6 +60,10 @@ NEW_COLUMNS = {"clip": {"likes": "INTEGER", "pubdate": "REAL", "category": "TEXT
                }
 LANGS = ("fr", "de")  # languages Content makes videos in: French first (owner, 2026-12-28)
 PICK_STATES = ("waiting", "taken", "done")
+# Sites Motio no longer reads (owner, 2026-12-28: "Bỏ weibo và kuaishou đi"). Their followed sources were first only
+# marked; the owner then asked to remove them from Following ("xoá Kuaishou ở phần following", 2026-12-28), so they
+# are deleted at start with their unpicked videos. A video picked for Content stays.
+DROPPED_SITES = ("kuaishou", "weibo")
 
 
 def _migrate(c: sqlite3.Connection) -> None:
@@ -72,9 +76,18 @@ def _migrate(c: sqlite3.Connection) -> None:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
 
 
+def _drop_sites(c: sqlite3.Connection) -> None:
+    marks = ",".join("?" * len(DROPPED_SITES))
+    ids = [r[0] for r in c.execute(f"SELECT id FROM watch WHERE site IN ({marks})", DROPPED_SITES)]
+    for wid in ids:
+        c.execute("DELETE FROM clip WHERE watch_id=? AND IFNULL(status, '') != 'used' AND picked_at IS NULL", (wid,))
+        c.execute("DELETE FROM watch WHERE id=?", (wid,))
+
+
 with conn() as _c:
     _c.executescript(SCHEMA)
     _migrate(_c)
+    _drop_sites(_c)
 
 
 # ---------- nguồn theo dõi (watch) và video mới (clip) ----------
