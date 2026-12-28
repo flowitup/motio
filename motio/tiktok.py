@@ -14,8 +14,8 @@ answered every video page yt-dlp asked for with "Unexpected response", while the
 videos with their numbers in 9 s.
 """
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
-from itertools import zip_longest
 from urllib.parse import quote
 
 from yt_dlp import YoutubeDL
@@ -40,7 +40,7 @@ HOOK = r"""
         const n = (a, b) => (a != null ? a : b != null ? Number(b) : null);
         cards[String(it.id)] = {user: au.uniqueId, name: au.nickname, desc: it.desc, t: it.createTime,
           dur: vid.duration, cover: vid.cover || vid.originCover, plays: n(st.playCount, v2.playCount),
-          likes: n(st.diggCount, v2.diggCount), comments: n(st.commentCount, v2.commentCount)};
+          likes: n(st.diggCount, v2.diggCount), comments: n(st.commentCount, v2.commentCount), lang: it.textLanguage};
       }
     } catch (e) {}
   };
@@ -206,7 +206,20 @@ TRENDING_SCRIPT = r"""
   return {tags: names(), href: location.href};
 })()
 """
-TRENDING_PER_TAG = 10
+TRENDING_PER_TAG = 60  # read per hashtag: most are dropped by the checks below
+TRENDING_DAYS = 30
+# TikTok's own LIVE promotion: in Vietnam the top hashtags for a visitor were #liveiseasy and #justgolive (2026-12-28),
+# whose videos are mostly paid partnership ads of the LIVE programme, from any country
+_PROMO = re.compile(r"#(paidpartnership|liveincentiveprogram|justgolive|liveiseasy|golivegrowfast)", re.I)
+
+
+def _keep(card: dict | None, lang: str | None, since: float) -> bool:
+    """A tag page video worth showing as trending in a country: its numbers came with the page, it is recent, it is no
+    LIVE ad, and (when `lang` is given) TikTok detected its text as that language. TikTok gives a visitor no country
+    for a video (`locationCreated` is empty), so the language stands in for it."""
+    if not card or (_num(card.get("t")) or 0) < since or _PROMO.search(str(card.get("desc") or "")):
+        return False
+    return not lang or str(card.get("lang") or "").lower() == lang
 
 
 def trending_tags(country: str) -> list[str]:
@@ -236,30 +249,29 @@ def trending_tags(country: str) -> list[str]:
     return tags
 
 
-def trending_videos(country: str, take: int = 30) -> list[dict]:
-    """The videos of the hashtags trending on TikTok in `country`, the hashtags taking turns (each in its tag page's
-    order), each with `category` = "#tag". A hashtag whose page shows nothing is skipped."""
+def trending_videos(country: str, take: int = 30, lang: str | None = None) -> list[dict]:
+    """The videos of the hashtags trending on TikTok in `country`, most viewed first, each with `category` = "#tag".
+    Only videos of the last TRENDING_DAYS days, no LIVE ads, and with `lang` (ISO 639-1) only those whose text TikTok
+    detected as that language: a tag page is the same in every country, so a hashtag like #merrychristmas brings videos
+    from everywhere. FeedError when nothing is left, naming the hashtags, rather than filling the list with others."""
     tags = trending_tags(country)
-    per = max(TRENDING_PER_TAG, -(-take // len(tags)))
-    lists: list[list[tuple]] = []
-    for tag in tags:
-        try:
-            lists.append([(*x[:2], x[2] if len(x) > 2 else None, tag) for x in tag_items(tag, per)])
-        except FeedError:
-            continue
-    # one of each hashtag in turn, so the first rows show every hashtag; a video under two hashtags shows once
+    since = time.time() - TRENDING_DAYS * 86400
     picked: list[tuple] = []
     seen: set[str] = set()
-    for row in (x for group in zip_longest(*lists) for x in group if x):
-        if row[1] not in seen:
-            seen.add(row[1])
-            picked.append(row)
-    picked = picked[:take]
-    if not picked:
-        raise FeedError(tr("TikTok showed no video for this hashtag (it may have changed its page)"))
-    rows = read([x[:3] for x in picked])
-    out = []
-    for (*_, tag), r in zip(picked, rows, strict=True):
-        if r:
-            out.append({**r, "category": f"#{tag}", "rank": len(out) + 1})
-    return out
+    for tag in tags:
+        try:
+            items = tag_items(tag, TRENDING_PER_TAG)
+        except FeedError:
+            continue
+        for x in items:
+            card = x[2] if len(x) > 2 else None
+            if x[1] not in seen and _keep(card, lang, since):
+                seen.add(x[1])
+                picked.append((x[0], x[1], card, tag))
+    rows = [({**r, "category": f"#{tag}"}) for (*_, tag), r in zip(picked, read([x[:3] for x in picked]), strict=True)
+            if r]
+    rows.sort(key=lambda r: r.get("views") or 0, reverse=True)
+    if not rows:
+        raise FeedError(tr("TikTok's trending hashtags for {country} ({tags}) had no recent video in its language",
+                           country=country, tags=", ".join(f"#{t}" for t in tags)))
+    return [{**r, "rank": n} for n, r in enumerate(rows[:take], 1)]

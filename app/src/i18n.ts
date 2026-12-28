@@ -185,7 +185,7 @@ const en = {
     } as Record<string, string>,
     notes: {
       facebook: "What Facebook shows the account of your cookies, not a country chart.",
-      tiktok: "Creative Center shows a visitor 3 hashtags per country; their videos come from TikTok's tag pages.",
+      tiktok: "Creative Center shows a visitor 3 hashtags per country; Motio keeps their videos of the last 30 days in the country's language.",
     } as Record<string, string>,
     rankNew: "New on the list since the last read",
     rankUp: (n: number) => `Up ${n} since the last read`,
@@ -610,7 +610,7 @@ const vi: Messages = {
     } as Record<string, string>,
     notes: {
       facebook: "Những gì Facebook gợi ý cho tài khoản của cookie, không phải bảng theo nước.",
-      tiktok: "Creative Center chỉ cho khách xem 3 hashtag mỗi nước; video lấy từ trang hashtag của TikTok.",
+      tiktok: "Creative Center chỉ cho khách xem 3 hashtag mỗi nước; Motio giữ video 30 ngày qua bằng tiếng của nước đó.",
     } as Record<string, string>,
     rankNew: "Mới vào danh sách từ lần đọc trước",
     rankUp: (n: number) => `Lên ${n} hạng từ lần đọc trước`,

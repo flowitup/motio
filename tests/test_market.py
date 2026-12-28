@@ -164,23 +164,38 @@ def test_scan_youtube_keyword_in_a_country(youtube):
     assert json.dumps(job)  # the app reads it as JSON
 
 
-def test_tiktok_trending_reads_the_country_hashtags_then_their_videos(monkeypatch):
+def test_tiktok_trending_keeps_recent_videos_in_the_country_language_most_viewed_first(monkeypatch):
     pages: list[str] = []
 
     def page(url, script, **kw):
         pages.append(url)
-        return {"href": url, "tags": ["doumbe", "jakepaul", "bad tag", "doumbe"]}
+        return {"href": url, "tags": ["doumbe", "merrychristmas", "bad tag", "doumbe"]}
 
+    now = time.time()
+
+    def card(plays, lang="fr", days=1, desc="KO"):
+        return {"user": "u", "desc": desc, "t": int(now - days * 86400), "plays": plays, "lang": lang}
+
+    pages_items = {
+        "doumbe": [("u", "1" * 18, card(500)), ("u", "2" * 18, card(9000)),
+                   ("u", "3" * 18, card(10**6, days=45)),  # too old
+                   ("u", "4" * 18, None)],  # no numbers from the page: no language, no date
+        "merrychristmas": [("u", "1" * 18, card(500)),  # under two hashtags: once
+                           ("u", "5" * 18, card(10**7, lang="en")),  # another language
+                           ("u", "6" * 18, card(10**6, desc="#LIVEIncentiveProgram #PaidPartnership")),  # LIVE ad
+                           ("u", "7" * 18, card(700))],
+    }
     monkeypatch.setattr(chrome, "evaluate", page)
-    first = {"doumbe": "2", "jakepaul": "3"}
-    monkeypatch.setattr(tiktok, "tag_items", lambda tag, want: [("u", "1" * 18)] + [
-        ("u", f"{first[tag]}{n:017d}") for n in range(want - 1)])
-    monkeypatch.setattr(tiktok, "video", lambda user, vid, watch_id=None: {"id": f"tiktok:{vid}", "site": "tiktok"})
-    rows = tiktok.trending_videos("fr", take=12)
+    monkeypatch.setattr(tiktok, "tag_items", lambda tag, want: pages_items[tag])
+    monkeypatch.setattr(tiktok, "video", lambda *a, **k: pytest.fail("a tag page card is enough"))
+    rows = tiktok.trending_videos("fr", take=12, lang="fr")
     assert "countryCode=FR&region=FR" in pages[0]
-    assert [r["rank"] for r in rows] == list(range(1, len(rows) + 1))
-    assert [r["category"] for r in rows[:4]] == ["#doumbe", "#doumbe", "#jakepaul", "#doumbe"]  # turns, dup skipped
-    assert len({r["id"] for r in rows}) == len(rows)  # a video under two hashtags shows once
+    assert [(r["id"], r["views"], r["category"], r["rank"]) for r in rows] == [
+        ("tiktok:" + "2" * 18, 9000, "#doumbe", 1), ("tiktok:" + "7" * 18, 700, "#merrychristmas", 2),
+        ("tiktok:" + "1" * 18, 500, "#doumbe", 3)]
+    pages_items["doumbe"] = pages_items["merrychristmas"] = [("u", "5" * 18, card(10**7, lang="en"))]
+    with pytest.raises(tiktok.FeedError, match=r"\(#doumbe, #merrychristmas\) had no recent video"):
+        tiktok.trending_videos("fr", lang="fr")
 
 
 def test_tiktok_trending_refuses_another_countrys_list(monkeypatch):

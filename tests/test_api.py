@@ -26,6 +26,19 @@ def test_requires_token(client):
     assert 0 < body["disk"]["free"] <= body["disk"]["total"]  # app từ xa hiện ổ của máy chủ còn bao nhiêu
 
 
+def test_the_youtube_player_page_frames_only_that_video_and_needs_no_token(client):
+    # YouTube answers "Error 153" to a player with no Referer; the macOS app (tauri://localhost) sends none, so it
+    # frames this http page instead
+    r = client.get("/embed/youtube/jNQXAC9IVRw?autoplay=1")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert 'src="https://www.youtube-nocookie.com/embed/jNQXAC9IVRw?autoplay=1&rel=0&playsinline=1"' in r.text
+    assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "frame-src https://www.youtube-nocookie.com;" in r.headers["content-security-policy"]
+    assert "<script" not in r.text
+    for bad in ("short", "x" * 12, "abc%22def%3Cg", "a/b"):  # only an 11-character video id
+        assert client.get(f"/embed/youtube/{bad}").status_code == 404
+
+
 def test_video_making_routes_are_gone(client):
     for method, path in (("get", "/api/projects"), ("post", "/api/projects"), ("post", "/api/dubs"),
                          ("get", "/api/trends"), ("get", "/api/stats"), ("get", "/api/templates"),
