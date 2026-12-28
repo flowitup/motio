@@ -77,6 +77,8 @@ export type ScanJob = {
   keyword: string; // optional filter: only titles holding every word are kept
   lang?: string; // optional filter: only titles in this language
   days?: number; // optional filter: only videos posted in the last so many days
+  offset?: number; // this batch starts after so many videos of each line (0 = the first batch)
+  more?: boolean; // the lines gave videos in this batch: "Scan next" can read the following ones
   read: number; // videos read before the filters dropped some
   status: "running" | "done" | "failed" | "stopped";
   message: string | null;
@@ -188,6 +190,8 @@ export function makeApi(url: string, token: string) {
     /** The last scan the engine still holds (the page shows it again after a restart of the app). */
     latestScan: () => call<ScanJob | null>("GET", "/api/scan/latest"),
     stopScan: (id: string) => call<ScanJob>("POST", `/api/scan/${id}/stop`),
+    /** The next batch of a finished scan (same lines and filters, from the next video on); its rows are kept. */
+    moreScan: (id: string) => call<ScanJob>("POST", `/api/scan/${id}/more`),
     watchVideos: (id: number) => call<Clip[]>("GET", `/api/watches/${id}/videos`),
     checkWatch: (id: number) => call<{ started: boolean }>("POST", `/api/watches/${id}/check`),
     clips: (status: ClipStatus, watchId?: number, sort: "hot" | "new" = "hot") =>

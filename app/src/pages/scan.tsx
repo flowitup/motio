@@ -114,6 +114,14 @@ export default function ScanPage() {
     },
   });
   const stop = useMutation({ mutationFn: () => api.stopScan(jobId!), onSuccess: (j) => qc.setQueryData(["scan", "job", j.id], j) });
+  // the next batch: the engine starts a new job from the next video of each line, with this one's rows kept
+  const next = useMutation({
+    mutationFn: () => api.moreScan(jobId!),
+    onSuccess: (j) => {
+      setJobId(j.id);
+      qc.setQueryData(["scan", "job", j.id], j);
+    },
+  });
 
   const rows = current?.rows ?? [];
   const shown = useMemo(() => {
@@ -308,10 +316,22 @@ export default function ScanPage() {
         </div>
 
         <div className="grid min-w-0 content-start gap-3">
-          {status && (
-            <p className={cn("text-sm", current?.status === "failed" ? "text-destructive" : "text-muted-foreground")} aria-live="polite">
-              {status}
-            </p>
+          {(status || current?.status === "done") && (
+            <div className="flex flex-wrap items-center gap-3">
+              {status && (
+                <p className={cn("text-sm", current?.status === "failed" ? "text-destructive" : "text-muted-foreground")} aria-live="polite">
+                  {status}
+                </p>
+              )}
+              {current?.status === "done" && current.more && (
+                <Button size="sm" variant="outline" title={t.scan.scanNextHint} disabled={next.isPending} onClick={() => next.mutate()}>
+                  {next.isPending ? <Loader2 className="animate-spin" /> : <ScanSearch />}
+                  {t.scan.scanNext((current.offset ?? 0) + current.limit + 1, (current.offset ?? 0) + 2 * current.limit)}
+                </Button>
+              )}
+              {current?.status === "done" && !current.more && !!current.offset && <p className="text-sm text-muted-foreground">{t.scan.noMore}</p>}
+              {next.error && <p className="text-sm text-destructive">{next.error.message}</p>}
+            </div>
           )}
           {!!current?.errors.length && (
             <div className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">

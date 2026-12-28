@@ -17,19 +17,31 @@ from . import chrome, search
 from .i18n import tr
 
 TAG_PAGE = "https://www.tiktok.com/tag/"
-MAX_IDS = 30
+MAX_IDS = 30  # what the tag page shows before it is scrolled (a followed hashtag reads only these)
+MAX_SCROLL_IDS = 1000  # a scan scrolls the page for more, up to this many
 _TAG = re.compile(r"^[^\s#/?&]{1,100}$")
 
-# Runs in the page: [user, id] of each video the tag page links to, in page order, without duplicates.
+# Runs in the page: [user, id] of each video the tag page links to, in page order, without duplicates. Past the first
+# screen the page is scrolled (as a visitor would) until WANT videos show or nothing new comes three times in a row.
 SCRIPT = r"""
-(() => {
-  const html = document.documentElement.outerHTML;
-  const out = [];
-  for (const m of html.matchAll(/\/@([\w.-]{2,30})\/video\/(\d{15,25})/g))
-    if (!out.some((x) => x[1] === m[2])) out.push([m[1], m[2]]);
-  return {items: out.slice(0, MAX_IDS), title: document.title};
+(async () => {
+  const want = WANT;
+  const seen = new Map();
+  const grab = () => {
+    for (const m of document.documentElement.outerHTML.matchAll(/\/@([\w.-]{2,30})\/video\/(\d{15,25})/g))
+      if (!seen.has(m[2])) seen.set(m[2], m[1]);
+  };
+  grab();
+  for (let i = 0, still = 0; i < SCROLLS && seen.size < want && still < 3; i++) {
+    const before = seen.size;
+    window.scrollTo(0, document.body.scrollHeight);
+    await new Promise((r) => setTimeout(r, 1500));
+    grab();
+    still = seen.size === before ? still + 1 : 0;
+  }
+  return {items: [...seen].map(([id, user]) => [user, id]).slice(0, want), title: document.title};
 })()
-""".replace("MAX_IDS", str(MAX_IDS))
+"""
 
 
 class FeedError(RuntimeError):
@@ -44,12 +56,14 @@ def clean_tag(text: str) -> str:
     return tag
 
 
-def tag_items(tag: str) -> list[tuple[str, str]]:
-    """(user, video id) of the videos TikTok's tag page shows for `tag`."""
+def tag_items(tag: str, want: int = MAX_IDS) -> list[tuple[str, str]]:
+    """(user, video id) of the videos TikTok's tag page shows for `tag`, scrolled until `want` show (or no more)."""
+    want = max(1, min(int(want), MAX_SCROLL_IDS))
+    script = SCRIPT.replace("WANT", str(want)).replace("SCROLLS", str(want // 8 + 3))
     cookies = search.site_cookies("tiktok.com")
     try:
-        answer = chrome.evaluate(TAG_PAGE + quote(tag, safe=""), SCRIPT, timeout=90, cookies=cookies or None,
-                                 cookie_domain="tiktok.com")
+        answer = chrome.evaluate(TAG_PAGE + quote(tag, safe=""), script, timeout=90 + want // 4,
+                                 cookies=cookies or None, cookie_domain="tiktok.com")
     except chrome.Missing as e:
         raise FeedError(tr("TikTok hashtags need Google Chrome, Chromium or Edge installed")) from e
     except chrome.ChromeError as e:
@@ -80,9 +94,12 @@ def video(user: str, vid: str, watch_id: int | None = None) -> dict | None:
             "pubdate": info.get("timestamp")}
 
 
-def tag_videos(tag: str, limit: int = 15, watch_id: int | None = None) -> list[dict]:
-    """The videos TikTok shows for a hashtag, each read from its own page (4 at a time)."""
-    items = tag_items(clean_tag(tag))[:limit]
+def tag_videos(tag: str, limit: int = 15, watch_id: int | None = None, offset: int = 0) -> list[dict]:
+    """The videos TikTok shows for a hashtag, each read from its own page (4 at a time). `offset` skips the first
+    ones (a scan's next batch): the page is scrolled for them, but only the batch is read."""
+    items = tag_items(clean_tag(tag), offset + limit)[offset:offset + limit]
+    if not items:
+        return []
     with ThreadPoolExecutor(max_workers=4) as ex:
         rows = list(ex.map(lambda x: video(x[0], x[1], watch_id), items))
     return [r for r in rows if r]

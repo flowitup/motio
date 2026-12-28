@@ -247,7 +247,7 @@ def test_scan_fails_when_every_line_fails(douyin_account):
 def test_scan_hashtag_and_keyword_use_the_platform_search(monkeypatch):
     calls = []
 
-    def ytdlp(site, url, limit, w):
+    def ytdlp(site, url, limit, w, offset=0):
         calls.append((site, url, limit))
         return [{"id": "youtube:abc", "site": "youtube", "url": "https://www.youtube.com/watch?v=abc", "title": "t",
                  "uploader": "u", "duration": 60, "views": 5, "likes": None, "pubdate": None, "thumbnail": None}]
@@ -293,7 +293,7 @@ def test_scan_can_be_stopped(monkeypatch):
     import threading
     gate = threading.Event()
 
-    def slow(site, mode, line, limit):
+    def slow(site, mode, line, limit, offset=0):
         gate.wait(5)
         return []
 
@@ -302,3 +302,59 @@ def test_scan_can_be_stopped(monkeypatch):
     assert scan.stop(job["id"])["status"] == "running"
     gate.set()
     assert _wait(job["id"])["status"] == "stopped"
+
+
+def test_scan_next_batch_reads_from_the_offset_and_keeps_the_rows(monkeypatch):
+    asked = []
+
+    def read(site, mode, line, limit, offset=0):
+        asked.append((line, limit, offset))
+        if offset >= 4:
+            return []
+        return [{"id": f"douyin:75{offset + i:017d}", "site": "douyin", "url": f"https://www.douyin.com/video/{i}",
+                 "title": f"t{offset + i}", "views": offset + i} for i in range(limit)]
+
+    monkeypatch.setattr(scan, "_read", read)
+    first = _wait(scan.start("douyin", "keyword", "美食", 20)["id"])
+    assert len(first["rows"]) == 20 and first["more"] and first["offset"] == 0
+    with pytest.raises(ValueError, match="no more"):
+        scan.more(_wait(scan.start("douyin", "keyword", "猫", 20, offset=20)["id"])["id"])
+    second = _wait(scan.more(first["id"])["id"])
+    assert second["offset"] == 20 and second["read"] == 20
+    assert [r["title"] for r in second["rows"]] == [f"t{i}" for i in range(20)]  # nothing new past 4: kept rows only
+    assert not second["more"]
+    assert asked[0] == ("美食", 20, 0) and asked[-1] == ("美食", 20, 20)
+
+
+def test_scan_offset_reaches_each_reader(monkeypatch):
+    seen = {}
+
+    def fake(key):
+        def read(*args, **kw):
+            seen[key] = args[1:] + tuple(kw.values())
+            return []
+        return read
+
+    monkeypatch.setattr(scan.tiktok, "tag_videos", fake("tiktok"))
+    monkeypatch.setattr(scan.facebook, "search_videos", fake("fb"))
+    monkeypatch.setattr(scan.trending, "search_tag", fake("bili"))
+    monkeypatch.setattr(douyin_feed, "search", fake("douyin"))
+    for site in ("tiktok", "bilibili", "douyin"):
+        scan._read(site, "hashtag", "#x", 100, 200)
+    scan._read("facebook", "keyword", "x", 100, 200)
+    assert seen == {"tiktok": (100, 200), "fb": (100, 200), "bili": (200, 100), "douyin": (300,)}
+
+
+def test_tiktok_and_facebook_batches_read_only_their_window(monkeypatch):
+    wanted = []
+
+    def items(tag, want):
+        wanted.append(want)
+        return [("cook", str(7 * 10**18 + i)) for i in range(want)]
+
+    monkeypatch.setattr(scan.tiktok, "tag_items", items)
+    monkeypatch.setattr(scan.tiktok, "video", lambda user, vid, watch_id=None: {"id": vid})
+    assert [int(r["id"]) - 7 * 10**18 for r in scan.tiktok.tag_videos("x", 3, offset=5)] == [5, 6, 7]
+    assert wanted == [8]  # the page is scrolled for 8, only the last 3 are read
+    monkeypatch.setattr(scan.facebook, "video_ids", lambda w: pytest.fail("past what Facebook shows: not read"))
+    assert scan.facebook.search_videos("x", 10, offset=scan.facebook.MAX_IDS) == []

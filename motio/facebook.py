@@ -104,9 +104,12 @@ def page_ids(page: str) -> list[str]:
     raise FeedError(tr("Facebook showed no video on this Page (your cookies may have expired)"))
 
 
-def page_videos(page: str, limit: int = 12, watch_id: int | None = None) -> list[dict]:
-    """The latest videos of a Facebook Page, each read from its own public page (4 at a time)."""
-    ids = page_ids(page)[:limit]
+def page_videos(page: str, limit: int = 12, watch_id: int | None = None, offset: int = 0) -> list[dict]:
+    """The latest videos of a Facebook Page, each read from its own public page (4 at a time). `offset` skips the
+    first ones (a scan's next batch); the page gives at most MAX_IDS."""
+    if offset >= MAX_IDS:
+        return []
+    ids = page_ids(page)[offset:offset + limit]
     with ThreadPoolExecutor(max_workers=4) as ex:
         rows = list(ex.map(lambda v: video(v, watch_id), ids))
     return [r for r in rows if r]
@@ -130,9 +133,12 @@ def video(vid: str, watch_id: int | None = None) -> dict | None:
             "thumbnail": info.get("thumbnail"), "pubdate": info.get("timestamp")}
 
 
-def search_videos(word: str, limit: int = 12, watch_id: int | None = None) -> list[dict]:
-    """The videos Facebook's search shows for `word`, each read from its own page (4 at a time)."""
-    ids = video_ids(word)[:limit]
+def search_videos(word: str, limit: int = 12, watch_id: int | None = None, offset: int = 0) -> list[dict]:
+    """The videos Facebook's search shows for `word`, each read from its own page (4 at a time). `offset` skips the
+    first ones (a scan's next batch); the search gives a visitor at most MAX_IDS."""
+    if offset >= MAX_IDS:
+        return []
+    ids = video_ids(word)[offset:offset + limit]
     with ThreadPoolExecutor(max_workers=4) as ex:
         rows = list(ex.map(lambda v: video(v, watch_id), ids))
     return [r for r in rows if r]

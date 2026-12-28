@@ -23,7 +23,7 @@ SITES = ("douyin",)
 KEY = "user"  # target = "<site>:user:<id>"
 TIMEOUT = 30.0
 TAKE = 50
-MAX_PAGES = 6
+MAX_PAGES = 6  # pages of 20 for TAKE rows; a scan's later batch asks for more and reads proportionally more
 _PAUSE = 0.6
 _transport: httpx.BaseTransport | None = None  # tests swap in an httpx.MockTransport
 
@@ -131,7 +131,7 @@ async def _douyin_page(sec: str, cursor: int) -> dict:
 def _douyin(ident: str, take: int) -> tuple[str, list[dict]]:
     rows: dict[str, dict] = {}
     name, cursor, errors, answered = "", 0, [], False
-    for i in range(MAX_PAGES):
+    for i in range(max(MAX_PAGES, take // 20 + 2)):
         if i:
             time.sleep(_PAUSE)
         try:

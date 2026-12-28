@@ -61,6 +61,7 @@ WINDOW_DAYS = 7  # a tag looks at what was posted in the last week
 RANKING_MAX_AGE_DAYS = 30  # a category's ranking part skips older videos (a ranking also lists year-old ones)
 TAG_TAKE = 20  # usable videos kept per tag
 TAG_POOL = 30  # search hits read (paid / film flags checked) per tag at most
+SCAN_PAGE = 50  # search hits per page for the Scan screen (Bilibili's largest page)
 TAG_MAX = 40  # longest tag, in characters
 MIN_SECONDS = 15
 TAKE = 100  # rows read from a list (a ranking has up to 100)
@@ -190,11 +191,11 @@ def _signed(client: httpx.Client, params: dict) -> dict:
     return {**params, "w_rid": hashlib.md5((query + _wbi_key(client)).encode()).hexdigest()}
 
 
-def _search(client: httpx.Client, word: str) -> list[dict]:
+def _search(client: httpx.Client, word: str, page: int = 1, size: int = TAG_POOL) -> list[dict]:
     """The most played videos of the last week for one keyword, as Bilibili search hits."""
     now = int(time.time())
     data = _get(client, "/x/web-interface/wbi/search/type", _signed(client, {
-        "search_type": "video", "keyword": word, "order": "click", "page": 1, "page_size": TAG_POOL,
+        "search_type": "video", "keyword": word, "order": "click", "page": page, "page_size": size,
         "pubtime_begin_s": now - WINDOW_DAYS * 86400, "pubtime_end_s": now}))
     return [h for h in data.get("result") or [] if isinstance(h, dict) and h.get("bvid")]
 
@@ -220,6 +221,25 @@ def _tag(client: httpx.Client, word: str, take: int) -> list[dict]:
             if len(found) >= take:
                 break
     return found[:take]
+
+
+def search_tag(word: str, offset: int = 0, take: int = 50) -> list[dict]:
+    """One batch of a keyword search for the Scan screen: hits `offset` to `offset + take` of the most played of the
+    last week (pages of SCAN_PAGE), the usable ones as `clip` rows. TrendingError if Bilibili says no."""
+    with _new_client() as client:
+        _anonymous_cookies(client)
+        first = offset // SCAN_PAGE + 1
+        skip = offset - (first - 1) * SCAN_PAGE
+        hits: list[dict] = []
+        for page in range(first, first + take // SCAN_PAGE + 2):
+            batch = _search(client, word, page, SCAN_PAGE)
+            hits += batch
+            if len(batch) < SCAN_PAGE or len(hits) >= skip + take:
+                break
+        hits = hits[skip:skip + take]
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            found = [v for v in ex.map(lambda h: _detail(client, h), hits) if v and usable(v)]
+    return [clip(v, offset + i + 1) for i, v in enumerate(found)]
 
 
 def _new_client() -> httpx.Client:

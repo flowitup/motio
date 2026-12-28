@@ -241,6 +241,15 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
+    @app.post("/api/scan/{job_id}/more", status_code=202, dependencies=[Depends(auth)])
+    def scan_more(job_id: str):
+        try:
+            return scan.more(job_id)
+        except KeyError as e:
+            raise HTTPException(404, tr("Scan not found")) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
     @app.get("/api/scan/latest", dependencies=[Depends(auth)])
     def scan_latest():
         return scan.latest()

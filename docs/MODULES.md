@@ -77,7 +77,12 @@ change.
     saved or made). Every row carries `hot` (`hot.py`) and `language`. Filters, all optional, because a scan of every
     language and age was too thin to find a video in (owner, 2026-12-28): a keyword filter (titles that hold every
     word), the video's language (`lang`, one of `language.LANGUAGES`, from the title) and "posted within" (`days`, 0 / 7 /
-    30 / 90; a row with no date is kept). The job keeps `read`, the count before the filters. The app sorts by hot by
+    30 / 90; a row with no date is kept). The job keeps `read`, the count before the filters. A scan reads one batch
+    per line (100 by default); "Scan next" (`scan.more`, `POST /api/scan/{id}/more`) reads the next batch from
+    `offset` with the same lines and filters and keeps the rows so far, up to the 1000th video of a line (owner,
+    2026-12-28: "quét 100 video 1 lần"). yt-dlp lists start at the offset (`playliststart`); Douyin and Bilibili
+    searches and Douyin accounts read the earlier pages again; a TikTok tag page is scrolled (`tiktok.MAX_SCROLL_IDS`)
+    and only the batch is read video by video; Facebook shows a visitor about 30 and no more. The app sorts by hot by
     default and remembers the last language and age. YouTube / Bilibili go through yt-dlp and `trending.py`; Douyin
     keyword and hashtag through its own search, f2-signed with a douyin.com login, or its public `so.douyin.com` search
     page in a headless Chrome with no account; TikTok scans accounts and hashtags (`tiktok.py`), Facebook keywords and

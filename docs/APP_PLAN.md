@@ -41,7 +41,9 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   out for now.
 - **Scan less thin** (owner, 2026-12-28: "Phần scan (all languages) vẫn bị quá loãng khó tìm video"): the Scan form
   asks for the video's language and "posted within" (7, 30 or 90 days, 30 by default) before the scan, every row has a
-  hotness number, and results are sorted hottest first with a minimum-hotness filter.
+  hotness number, and results are sorted hottest first with a minimum-hotness filter. More than 100 videos (owner,
+  2026-12-28: "tôi cần nhiều hơn, nhưng có thể set offset để quét nhanh hơn, nghĩa là quét 100 video 1 lần"): a scan
+  reads 100 per line by default and "Scan next" adds the next 100, up to 1000 per line.
 - **Kuaishou and Weibo dropped** (owner, 2026-12-28: "Bỏ weibo và kuaishou đi, tập trung bilibi và douyin"): their
   readers, trending lists, account follow and scans are deleted; a source followed on them earlier stays in the
   database and says it is no longer read. This replaces the plan's choice of the same day to keep them.
