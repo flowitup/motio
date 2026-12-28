@@ -3,12 +3,12 @@
 Run by .github/workflows/prune-releases.yml:
 
     gh api --paginate repos/<repo>/releases > releases.json
-    python3 tools/prune_releases.py --releases releases.json --keep 3 --latest-id <id>
+    python3 tools/prune_releases.py --releases releases.json --keep 1 --latest-id <id>
 
 The input is the releases list from the GitHub API (one array, or several arrays when --paginate wrote one per page).
 The output is a JSON list of {"id", "tag", "draft", "reason"} to delete; nothing is deleted here.
 
-Rules (owner, 2026-11-21: keep only the 3 newest releases, delete the older ones):
+Rules (owner, 2026-11-21: keep only the 3 newest releases; 2026-12-28: keep only the newest one):
 - Releases are ordered by the version in the tag (v0.7.10 is newer than v0.7.9), not by date: a draft has no
   publish date, and a tag that does not read as vX.Y.Z is never touched.
 - Only published releases count toward the number kept, so a draft in progress never pushes a published one out.
@@ -33,7 +33,7 @@ def version(tag: str) -> tuple[int, int, int] | None:
     return (int(m[1]), int(m[2]), int(m[3])) if m else None
 
 
-def plan(releases: list[dict], keep: int = 3, latest_id: int | None = None) -> list[dict]:
+def plan(releases: list[dict], keep: int = 1, latest_id: int | None = None) -> list[dict]:
     if keep < 1:
         raise ValueError("keep must be at least 1")
     known = [r for r in releases if version(r["tag_name"])]
@@ -74,7 +74,7 @@ def load(path: Path) -> list[dict]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--releases", type=Path, required=True)
-    ap.add_argument("--keep", type=int, default=3)
+    ap.add_argument("--keep", type=int, default=1)
     ap.add_argument("--latest-id", type=int, default=None)
     args = ap.parse_args(argv)
     json.dump(plan(load(args.releases), args.keep, args.latest_id), sys.stdout, indent=2)

@@ -1,6 +1,6 @@
 name: Prune releases
 
-# Keeps only the newest 3 published GitHub Releases and deletes the older ones (owner, 2026-11-21).
+# Keeps only the newest published GitHub Release and deletes the older ones (owner: 3 on 2026-11-21, 1 on 2026-12-28).
 # Runs when a release is published, so the cleanup follows the owner's Publish click, and by hand
 # (Actions → Prune releases → Run workflow; "dry_run" is on by default and only lists what would go).
 # Only Release objects (notes + installers + latest.json) are deleted; git tags stay. Which release goes is decided
@@ -14,7 +14,7 @@ on:
     inputs:
       keep:
         description: Published releases to keep
-        default: "3"
+        default: "1"
       dry_run:
         description: Only list what would be deleted
         type: boolean
@@ -39,7 +39,7 @@ jobs:
       - name: Pick and delete
         env:
           GH_TOKEN: ${{ github.token }}
-          KEEP: ${{ inputs.keep || '3' }}
+          KEEP: ${{ inputs.keep || '1' }}
           # A published release always deletes; a manual run deletes only when dry_run is switched off.
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |

@@ -83,9 +83,13 @@ jobs:
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@stable
+      # A tag can only read caches saved on master (each tag is a new ref), so the Rust dependencies come from the
+      # cache that warm-rust-cache.yml keeps on master under this shared key; tag and PR builds only read it.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/src-tauri
+          shared-key: tauri-release
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - run: pnpm install --frozen-lockfile
       - name: Build installers
@@ -126,7 +130,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: tools
+          sparse-checkout: |
+            tools
+            docs/releases
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -138,11 +144,20 @@ jobs:
           find dist -type f -name '*.sig' -exec mv {} sigs/ \;
           find dist -type f -exec mv {} files/ \;
           ls -l files sigs
+      # The notes come from docs/releases/<tag>.md (added in the bump PR), so the draft is ready to publish without
+      # running the Release notes workflow; with no such file GitHub writes its own list of changes.
+      - name: Find the release notes
+        id: notes
+        run: |
+          f="docs/releases/$GITHUB_REF_NAME.md"
+          if [ -f "$f" ]; then echo "path=$f" >> "$GITHUB_OUTPUT"; else echo "::warning::No $f: using GitHub's notes"; fi
       - uses: softprops/action-gh-release@v2
         id: draft
         with:
           draft: true
-          generate_release_notes: true
+          name: Motio ${{ github.ref_name }}
+          body_path: ${{ steps.notes.outputs.path }}
+          generate_release_notes: ${{ steps.notes.outputs.path == '' }}
           files: files/*
       - name: Attach the updater manifest (latest.json)
         env:

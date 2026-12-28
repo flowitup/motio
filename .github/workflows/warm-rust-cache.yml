@@ -1,0 +1,64 @@
+name: Warm Rust cache
+
+# Keeps the Rust build of the desktop app cached on master for release.yml. A release builds on a new tag, and a tag
+# can only read caches saved on its own ref or on master, so without this every release compiled all ~300 crates from
+# scratch (about 5 minutes on each of macOS and Windows). This job compiles the same release build (same toolchain,
+# `tauri build` features and cache key `tauri-release`) and saves it on master; release.yml only reads it.
+# Twice a week, because GitHub drops a cache nobody read for 7 days and the stable toolchain moves; also when this
+# file changes and by hand (Actions → Warm Rust cache → Run workflow, on master).
+on:
+  schedule:
+    - cron: "23 2 * * 1,4" # Monday and Thursday, 02:23 UTC
+  push:
+    branches: [master]
+    paths:
+      - ".github/workflows/warm-rust-cache.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: warm-rust-cache
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: Warm (${{ matrix.name }})
+    if: github.repository == 'flowitup/motio' && github.ref == 'refs/heads/master'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+          - name: Windows
+            os: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+      # Same inputs as in release.yml, so the key matches.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+          shared-key: tauri-release
+      - run: pnpm install --frozen-lockfile
+      - name: Build the app binary (no installers)
+        # tauri-build needs the bundled-engine folder to exist; the release fills it, here it stays empty.
+        run: |
+          mkdir -p src-tauri/resources/motio-engine
+          pnpm tauri build --no-bundle

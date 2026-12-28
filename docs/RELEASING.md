@@ -22,9 +22,14 @@ Windows, `pnpm build` (tsc + vite) and `cargo clippy`.
 2. Merge the bump PR to `master`. `tag-release.yml` tags `vX.Y.Z` on the merge commit (skipped if the tag exists)
    and starts `release.yml`. By hand: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. CI freezes the engine, builds the `.dmg` (macOS Apple Silicon) and `.msi` / `.exe` (Windows), and makes a draft
-   GitHub Release. Check it, then **Publish**.
-4. Publishing runs `prune-releases.yml`: only the 3 newest published releases stay, and older drafts are deleted.
-   Git tags are kept. Try it first from Actions → Prune releases → Run workflow (dry run by default).
+   GitHub Release titled `Motio vX.Y.Z` with the notes from `docs/releases/vX.Y.Z.md`. Check it, then **Publish**.
+   The **Release notes** workflow is only needed after editing a notes file of a release that already exists.
+4. Publishing runs `prune-releases.yml`: only the newest published release stays (owner, 2026-12-28), and older
+   drafts are deleted. Git tags are kept. Try it first from Actions → Prune releases → Run workflow (dry run by default).
+
+How long it takes: the engine freeze (~1 min), the Rust build and the installers. The Rust dependencies come from a cache
+that `warm-rust-cache.yml` keeps on `master` (a tag cannot read another tag's cache). The rest of the wait is GitHub
+finding a macOS runner: that queue is GitHub's and can take from a few minutes to over half an hour.
 
 ## Auto-update
 

@@ -55,3 +55,8 @@ def test_cli_prints_the_plan(tmp_path, capsys):
     f.write_text(json.dumps([rel(f"v0.1.{n}", id=n) for n in range(1, 6)]))
     assert main(["--releases", str(f), "--keep", "3"]) == 0
     assert [x["tag"] for x in json.loads(capsys.readouterr().out)] == ["v0.1.2", "v0.1.1"]
+
+
+def test_by_default_only_the_newest_published_stays():
+    rels = [rel("v0.7.34", draft=True), rel("v0.7.33"), rel("v0.7.31"), rel("v0.7.29"), rel("v0.7.32", draft=True)]
+    assert tags(plan(rels)) == ["v0.7.29", "v0.7.31", "v0.7.32"]
