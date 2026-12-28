@@ -61,7 +61,8 @@ def test_acfun_ranking_becomes_clip_rows(sites):
     rows = feeds.fetch("acfun:rank")
     assert [r["id"] for r in rows] == ["acfun:1", "acfun:3"]  # a 5 s video is dropped
     assert rows[0] == {"id": "acfun:1", "site": "acfun", "url": "https://www.acfun.cn/v/ac1", "title": "视频 1 & 更多",
-                       "uploader": "UP主", "duration": 120, "views": 3000, "likes": 80, "pubdate": 1_792_128_480.012,
+                       "uploader": "UP主", "duration": 120, "views": 3000, "likes": 80, "comments": None,
+                       "pubdate": 1_792_128_480.012,
                        "category": "搞笑", "thumbnail": "https://tx-free-imgs.acfun.cn/1.png", "rank": 1}
     assert rows[1]["rank"] == 3  # the rank on the site, not in the kept list
     req = sites.calls[0]

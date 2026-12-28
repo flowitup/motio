@@ -4,20 +4,15 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { useSearchParams } from "react-router";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Choice, Field } from "@/components/form";
-import { LogosCard } from "@/components/logos-card";
 import { Section } from "@/components/section";
 import { PageTitle, Segmented, TopBar } from "@/components/studio";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
-import { VoicePicker } from "@/components/voice-picker";
-import { ChannelsPanel } from "@/pages/channels";
-import { StatsPanel } from "@/pages/stats";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { useApi, type Api, type Settings } from "@/lib/api";
 import { inTauri, openExternal, useEngine, type EngineConfig } from "@/lib/engine";
-import { DEFAULT_FAL_MODEL, FAL_MODELS, FAL_PICTURE_USD } from "@/lib/image-models";
 import { useUpdater } from "@/lib/updater";
 import { cn } from "@/lib/utils";
 import { LANGS, setLang, t, useLang, type Lang } from "@/i18n";
@@ -203,110 +198,6 @@ function bytes(n: number) {
   return `${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
 }
 
-/** Sign in to Google, see what is on Drive, and move finished work now. Needs the client ID / secret saved first. */
-function DriveActions({ api, dirty }: { api: Api; dirty: boolean }) {
-  const qc = useQueryClient();
-  const [code, setCode] = useState<{ code: string; url: string; interval: number } | null>(null);
-  const [outcome, setOutcome] = useState<"denied" | "expired" | null>(null);
-  const { data: d } = useQuery({
-    queryKey: ["drive"],
-    queryFn: () => api.drive(),
-    refetchInterval: (q) => (q.state.data?.sync.running ? 3000 : 30_000),
-  });
-  const signIn = useMutation({
-    mutationFn: () => api.driveSignIn(),
-    onSuccess: (r) => {
-      setOutcome(null);
-      setCode(r);
-    },
-  });
-  const signOut = useMutation({
-    mutationFn: () => api.driveSignOut(),
-    onSuccess: (next) => {
-      qc.setQueryData(["drive"], next);
-      qc.invalidateQueries({ queryKey: ["settings"] });
-    },
-  });
-  const sync = useMutation({ mutationFn: () => api.driveSync(), onSuccess: () => qc.invalidateQueries({ queryKey: ["drive"] }) });
-
-  useEffect(() => {
-    if (!code) return;
-    const timer = setInterval(async () => {
-      try {
-        const { state } = await api.driveSignInCheck();
-        if (state === "pending") return;
-        setCode(null);
-        if (state === "ok") {
-          qc.invalidateQueries({ queryKey: ["drive"] });
-          qc.invalidateQueries({ queryKey: ["settings"] });
-        } else setOutcome(state);
-      } catch {
-        // try again on the next tick
-      }
-    }, Math.max(code.interval, 3) * 1000);
-    return () => clearInterval(timer);
-  }, [code, api, qc]);
-
-  if (!d) return null;
-  const error = signIn.error ?? signOut.error ?? sync.error;
-  return (
-    <div className="grid gap-3 rounded-lg border bg-strip p-4">
-      {!d.client ? (
-        <p className="text-sm text-muted-foreground">{t.settings.driveNeedClient}</p>
-      ) : d.signed_in ? (
-        <>
-          <p className="flex items-center gap-1 text-sm">
-            <Check className="size-4 text-mint" />
-            {d.account.email ? t.settings.driveAccount(d.account.email) : t.settings.driveSignedIn}
-          </p>
-          {d.account.used != null && d.account.limit != null && (
-            <p className="text-xs text-muted-foreground">{t.settings.driveSpace(bytes(d.account.used), bytes(d.account.limit))}</p>
-          )}
-          <p className="text-xs text-muted-foreground">{t.settings.driveOnDrive(d.files, bytes(d.bytes))}</p>
-          {!d.enabled && <p className="text-xs text-muted-foreground">{t.settings.driveOffNote}</p>}
-          <div className="flex flex-wrap items-center gap-3">
-            <Button size="sm" onClick={() => sync.mutate()} disabled={dirty || !d.enabled || d.sync.running || sync.isPending}>
-              {(d.sync.running || sync.isPending) && <Loader2 className="animate-spin" />}
-              {d.sync.running ? t.settings.driveSyncRunning : t.settings.driveSync}
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
-              {t.settings.driveSignOut}
-            </Button>
-            {dirty && <span className="text-xs text-muted-foreground">{t.settings.driveSaveFirst}</span>}
-            {!d.sync.running && d.sync.finished > 0 && !d.sync.error && (
-              <span role="status" className="text-sm text-muted-foreground">{t.settings.driveSyncDone(bytes(d.sync.freed))}</span>
-            )}
-          </div>
-          {d.sync.error && <p role="alert" className="text-sm text-destructive">{d.sync.error}</p>}
-        </>
-      ) : code ? (
-        <div className="grid gap-2">
-          <p className="text-sm">{t.settings.driveCodeIntro(code.code)}</p>
-          <Button variant="link" size="sm" className="justify-self-start px-0" onClick={() => openExternal(code.url)}>
-            {code.url}
-          </Button>
-          <p className="font-mono text-2xl tracking-widest">{code.code}</p>
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="size-3 animate-spin" />
-            {t.settings.driveWaiting}
-          </p>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button size="sm" onClick={() => signIn.mutate()} disabled={dirty || signIn.isPending}>
-            {signIn.isPending && <Loader2 className="animate-spin" />}
-            {t.settings.driveSignIn}
-          </Button>
-          {dirty && <span className="text-xs text-muted-foreground">{t.settings.driveSaveFirst}</span>}
-          {outcome === "denied" && <span className="text-sm text-destructive">{t.settings.driveDenied}</span>}
-          {outcome === "expired" && <span className="text-sm text-destructive">{t.settings.driveExpired}</span>}
-        </div>
-      )}
-      {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
-    </div>
-  );
-}
-
 function HealthCard({ api }: { api: Api }) {
   const { data: h, error } = useQuery({ queryKey: ["health"], queryFn: () => api.health(), refetchInterval: 30_000 });
   if (error) return <p role="alert" className="text-sm text-destructive">{error.message}</p>;
@@ -314,23 +205,12 @@ function HealthCard({ api }: { api: Api }) {
   const rows: [string, ReactNode][] = [
     [t.settings.version, h.version],
     [t.settings.platform, `${h.platform.system} ${h.platform.machine} · Python ${h.platform.python}`],
-    [
-      "LLM",
-      h.providers.llm.key ? (
-        `${h.providers.llm.model} · ${h.providers.llm.fast_model}`
-      ) : (
-        <span className="text-destructive">{t.settings.llmNoKey}</span>
-      ),
-    ],
-    ["TTS", h.providers.tts ?? <span className="text-destructive">{t.settings.none}</span>],
-    ["ASR", `${h.providers.asr.engine} · ${h.providers.asr.model}`],
     ["ffmpeg", h.ffmpeg ?? <span className="text-destructive">{t.settings.notFound}</span>],
     [t.settings.jsRuntime, h.js_runtime ?? <span className="text-destructive">{t.settings.jsRuntimeMissing}</span>],
-    ["Postiz", h.postiz ? "✓" : <span className="text-muted-foreground">{t.settings.none}</span>],
     ["data", h.data_dir],
     [t.settings.disk, h.disk ? t.settings.diskFree(bytes(h.disk.free), bytes(h.disk.total)) : "—"],
   ];
-  const missing = [!h.providers.tts && "TTS", !h.ffmpeg && "ffmpeg"].filter(Boolean).join(", ");
+  const missing = [!h.ffmpeg && "ffmpeg", !h.js_runtime && "JS"].filter(Boolean).join(", ");
   return (
     <Section id="health" title={t.settings.health} collapsible defaultOpen={false} aside={missing ? <span className="text-coral">{missing}</span> : `${t.settings.version} ${h.version}`}>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
@@ -346,17 +226,13 @@ function HealthCard({ api }: { api: Api }) {
 }
 
 /** The tabs of the page, in order. Each one holds what a person looks for together; the technical options sit last. */
-const TABS = ["general", "ai", "publishing", "channels", "storage", "stats", "app", "advanced"] as const;
-/** Tabs that save by themselves (their own forms), so the page-wide Save bar stays out of their way. */
-const OWN_SAVE: readonly TabId[] = ["channels", "stats"];
+const TABS = ["general", "connector", "app", "advanced"] as const;
 type TabId = (typeof TABS)[number];
 
 /** Which tab a setting lives on (to mark a tab that holds unsaved changes). */
 function tabOf(key: string): TabId {
-  if (/^(REFRESH_EVERY_MIN|NEWS_TOPICS|SOURCE_QUALITY)$/.test(key)) return "general";
-  if (/^(LLM_|ANTHROPIC_|ELEVENLABS_|MONTHLY_BUDGET_USD|AI_CLIP_USD_PER_SEC|FAL_KEY|IMAGE_STYLE)/.test(key)) return "ai";
-  if (/^(POSTIZ_|SLACK_|CONNECTOR_)/.test(key)) return "publishing";
-  if (/^DRIVE_/.test(key)) return "storage";
+  if (/^(REFRESH_EVERY_MIN|SOURCE_QUALITY)$/.test(key)) return "general";
+  if (/^(SLACK_|CONNECTOR_)/.test(key)) return "connector";
   return "advanced";
 }
 
@@ -420,7 +296,7 @@ type Kit = ReturnType<typeof useKit>;
 const GRID = "grid items-start gap-4 @md:grid-cols-2";
 
 function GeneralTab({ kit, unsaved }: { kit: Kit; unsaved: number }) {
-  const { val, set, src, num, switchRow } = kit;
+  const { val, set, src, num } = kit;
   return (
     <>
       <Section id="general" title={t.settings.general} bodyClassName={GRID}>
@@ -436,7 +312,6 @@ function GeneralTab({ kit, unsaved }: { kit: Kit; unsaved: number }) {
         <Field label={t.settings.refreshEvery} hint={src("REFRESH_EVERY_MIN") ?? t.settings.refreshHint}>
           {num("REFRESH_EVERY_MIN", "0", "1")}
         </Field>
-        <div className="@md:col-span-2">{switchRow("NEWS_TOPICS", t.settings.newsTopics, t.settings.newsTopicsHint)}</div>
       </Section>
       <Section id="appearance" title={t.settings.theme} bodyClassName={GRID}>
         <ThemeField />
@@ -446,137 +321,12 @@ function GeneralTab({ kit, unsaved }: { kit: Kit; unsaved: number }) {
   );
 }
 
-function AiTab({ api, kit }: { api: Api; kit: Kit }) {
-  const { val, set, text, num, secret, src, saved } = kit;
-  const hasElKey = saved("ELEVENLABS_API_KEY");
-  const ttsProviders: [string, string][] = [
-    ["", t.settings.ttsProviderAuto],
-    ["elevenlabs", "ElevenLabs"],
-    ["gemini", "Gemini"],
-  ];
-  return (
-    <>
-      <Section id="llm" title={t.settings.llm} aside={<KeyStatus on={saved("ANTHROPIC_API_KEY")} />} bodyClassName={GRID}>
-        <p className="text-sm text-muted-foreground @md:col-span-2">{t.settings.modelHint}</p>
-        <div className="@md:col-span-2">
-          <Field label={t.settings.apiKey} hint={src("ANTHROPIC_API_KEY")}>
-            {secret("ANTHROPIC_API_KEY")}
-          </Field>
-        </div>
-        <Field label={t.settings.model} hint={src("LLM_MODEL")}>
-          {text("LLM_MODEL", "claude-opus-5-5")}
-        </Field>
-        <Field label={t.settings.modelFast} hint={src("LLM_MODEL_FAST")}>
-          {text("LLM_MODEL_FAST", "claude-haiku-5-5")}
-        </Field>
-      </Section>
-
-      <Section id="voice" title={t.settings.voice} aside={<KeyStatus on={hasElKey || saved("GEMINI_API_KEY")} />} bodyClassName={GRID}>
-        <div className="@md:col-span-2">
-          <Field label={t.settings.ttsProvider} hint={src("TTS_PROVIDER") ?? t.settings.ttsProviderHint}>
-            <Choice value={val("TTS_PROVIDER")} onChange={(v) => set("TTS_PROVIDER", v)} options={ttsProviders} className="w-64" />
-          </Field>
-        </div>
-        <Field label="ELEVENLABS_API_KEY" hint={src("ELEVENLABS_API_KEY")}>
-          {secret("ELEVENLABS_API_KEY")}
-        </Field>
-        <Field label={t.settings.voiceLabel}>
-          <VoicePicker
-            api={api}
-            hasKey={hasElKey}
-            provider="elevenlabs"
-            value={val("ELEVENLABS_VOICE_ID")}
-            onChange={(v) => set("ELEVENLABS_VOICE_ID", v)}
-          />
-        </Field>
-        <Field label={t.settings.ttsModel} hint={src("ELEVENLABS_MODEL")}>
-          {text("ELEVENLABS_MODEL", "eleven_multilingual_v2")}
-        </Field>
-        <Field label="GEMINI_API_KEY" hint={src("GEMINI_API_KEY") ?? t.settings.geminiKeyHint}>
-          {secret("GEMINI_API_KEY")}
-        </Field>
-        <Field label={t.settings.geminiVoice}>
-          <VoicePicker
-            api={api}
-            hasKey
-            provider="gemini"
-            autoLabel={t.settings.geminiVoiceAuto}
-            value={val("GEMINI_VOICE")}
-            onChange={(v) => set("GEMINI_VOICE", v)}
-          />
-        </Field>
-        <Field label={t.settings.geminiModel} hint={src("GEMINI_TTS_MODEL") ?? t.settings.geminiModelHint}>
-          {text("GEMINI_TTS_MODEL", "gemini-3.1-flash-tts-preview")}
-        </Field>
-      </Section>
-
-      <Section id="images" title={t.settings.imagesClips} aside={<KeyStatus on={saved("FAL_KEY")} />} bodyClassName={GRID}>
-        <div className="@md:col-span-2">
-          <Field label={t.settings.apiKey} hint={src("FAL_KEY") ?? t.settings.falKeyHint}>
-            {secret("FAL_KEY")}
-          </Field>
-        </div>
-        <div className="@md:col-span-2">
-          <Field label={t.settings.imageStyle} hint={src("IMAGE_STYLE") ?? t.settings.imageStyleHint}>
-            {text("IMAGE_STYLE", "photorealistic, natural light, sharp focus, no text, no watermark")}
-          </Field>
-        </div>
-      </Section>
-
-      <Section id="costs" title={t.settings.costs} bodyClassName={GRID}>
-        <Field label={t.settings.monthlyBudget} hint={t.settings.monthlyBudgetHint}>
-          {num("MONTHLY_BUDGET_USD", "0", "1")}
-        </Field>
-        <Field label={t.settings.voicePrice} hint={t.settings.voicePriceHint}>
-          {num("ELEVENLABS_USD_PER_1K_CHARS", "0.22", "0.01")}
-        </Field>
-        <Field label={t.settings.geminiPrice} hint={t.settings.geminiPriceHint}>
-          {num("GEMINI_TTS_USD_PER_MIN", "0.03", "0.01")}
-        </Field>
-        <Field label={t.settings.clipPrice} hint={t.settings.clipPriceHint}>
-          {num("AI_CLIP_USD_PER_SEC", val("CLIP_PROVIDER") === "heygen" ? "0.02" : "0.08", "0.01")}
-        </Field>
-      </Section>
-    </>
-  );
-}
-
-function PublishingTab({ api, s, kit, dirty }: { api: Api; s: Settings; kit: Kit; dirty: boolean }) {
-  const { text, secret, src, saved } = kit;
+function ConnectorTab({ api, s, kit, dirty }: { api: Api; s: Settings; kit: Kit; dirty: boolean }) {
+  const { secret, src, saved } = kit;
   const testSlack = useMutation({ mutationFn: () => api.testSlack() });
-  const testPostiz = useMutation({ mutationFn: () => api.postizChannels() });
   return (
     <>
-      <Section id="posting" title={t.settings.postiz} aside={<KeyStatus on={saved("POSTIZ_URL") && saved("POSTIZ_API_KEY")} />} bodyClassName={GRID}>
-        <Field label={t.settings.postizUrl} hint={src("POSTIZ_URL") ?? t.settings.postizHint}>
-          {text("POSTIZ_URL", "https://postiz.example.com/api")}
-        </Field>
-        <Field label={t.settings.apiKey} hint={src("POSTIZ_API_KEY")}>
-          {secret("POSTIZ_API_KEY")}
-        </Field>
-        <div className="flex flex-wrap items-center gap-3 @md:col-span-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => testPostiz.mutate()}
-            disabled={dirty || !s.POSTIZ_URL?.value || !s.POSTIZ_API_KEY?.value || testPostiz.isPending}
-          >
-            {testPostiz.isPending && <Loader2 className="animate-spin" />}
-            {t.settings.postizTest}
-          </Button>
-          {dirty && <span className="text-xs text-muted-foreground">{t.settings.postizSaveFirst}</span>}
-          <span role="status" className="contents">
-            {testPostiz.isSuccess && !dirty && (
-              <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                <Check className="size-4" />
-                {t.settings.postizConnected(testPostiz.data.length)}
-              </span>
-            )}
-          </span>
-          {testPostiz.error && <span role="alert" className="text-sm text-destructive">{testPostiz.error.message}</span>}
-        </div>
-      </Section>
-
+      <ConnectorCard api={api} kit={kit} dirty={dirty} />
       <Section id="slack" title={t.settings.slack} aside={<KeyStatus on={saved("SLACK_WEBHOOK_URL")} />} bodyClassName="grid gap-4">
         <Field label={t.settings.slackLink} hint={src("SLACK_WEBHOOK_URL") ?? t.settings.slackHint}>
           {secret("SLACK_WEBHOOK_URL")}
@@ -603,8 +353,6 @@ function PublishingTab({ api, s, kit, dirty }: { api: Api; s: Settings; kit: Kit
           {testSlack.error && <span role="alert" className="text-sm text-destructive">{testSlack.error.message}</span>}
         </div>
       </Section>
-
-      <ConnectorCard api={api} kit={kit} dirty={dirty} />
     </>
   );
 }
@@ -677,31 +425,6 @@ function ConnectorCard({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean
   );
 }
 
-function StorageTab({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) {
-  const { text, secret, src, switchRow } = kit;
-  return (
-    <>
-      <Section id="storage" title={t.settings.storage} bodyClassName={GRID}>
-        <div className="@md:col-span-2">{switchRow("DRIVE_ON", t.settings.driveOn, t.settings.driveOnHint)}</div>
-        <Field label={t.settings.driveClientId} hint={src("DRIVE_CLIENT_ID") ?? t.settings.driveClientHint}>
-          {text("DRIVE_CLIENT_ID")}
-        </Field>
-        <Field label={t.settings.driveClientSecret} hint={src("DRIVE_CLIENT_SECRET") ?? t.settings.driveSecretHint}>
-          {secret("DRIVE_CLIENT_SECRET")}
-        </Field>
-        <Field label={t.settings.driveFolder} hint={src("DRIVE_FOLDER") ?? t.settings.driveFolderHint}>
-          {text("DRIVE_FOLDER", "Motio")}
-        </Field>
-        {switchRow("DRIVE_KEEP_LOCAL", t.settings.driveKeep, t.settings.driveKeepHint)}
-        <div className="@md:col-span-2">
-          <DriveActions api={api} dirty={dirty} />
-        </div>
-      </Section>
-      <LogosCard api={api} />
-    </>
-  );
-}
-
 function AppTab({ api }: { api: Api }) {
   return (
     <>
@@ -714,39 +437,9 @@ function AppTab({ api }: { api: Api }) {
 
 /** Technical options: the defaults work for most setups, so they have a tab of their own, last. */
 function AdvancedTab({ kit }: { kit: Kit }) {
-  const { val, set, text, secret, src } = kit;
+  const { val, set, text } = kit;
   return (
     <>
-      <Section id="providers" title={t.settings.aiProviders} bodyClassName={GRID}>
-        <Field label={t.settings.imageProvider} hint={src("IMAGE_PROVIDER")}>
-          <Choice
-            value={val("IMAGE_PROVIDER") || "fal"}
-            onChange={(v) => set("IMAGE_PROVIDER", v)}
-            options={(["fal", "modal", "placeholder"] as const).map((k) => [k, t.ai.providers[k]])}
-          />
-        </Field>
-        {(val("IMAGE_PROVIDER") || "fal") === "fal" && (
-          <Field label={t.settings.falModel} hint={src("FAL_IMAGE_MODEL") ?? t.settings.falModelHint}>
-            <Choice
-              value={val("FAL_IMAGE_MODEL") || DEFAULT_FAL_MODEL}
-              onChange={(v) => set("FAL_IMAGE_MODEL", v)}
-              options={FAL_MODELS.map((k) => [k, `${t.ai.falModels[k]} · ~$${FAL_PICTURE_USD[k].toFixed(3)}`])}
-            />
-          </Field>
-        )}
-        <p className="text-xs text-muted-foreground @md:col-span-2">{t.settings.imageProviderHint}</p>
-        <Field label={t.settings.clipProvider} hint={src("CLIP_PROVIDER") ?? t.settings.clipProviderHint}>
-          <Choice
-            value={val("CLIP_PROVIDER") || "fal"}
-            onChange={(v) => set("CLIP_PROVIDER", v)}
-            options={(["fal", "heygen"] as const).map((k) => [k, t.ai.clipProviders[k]])}
-          />
-        </Field>
-        <Field label={t.settings.heygenKey} hint={src("HEYGEN_API_KEY") ?? t.settings.heygenKeyHint}>
-          {secret("HEYGEN_API_KEY")}
-        </Field>
-      </Section>
-
       <Section id="sources" title={t.settings.sourcesAdv} bodyClassName={GRID}>
         <Field label={t.settings.cookies} hint={t.settings.cookiesHint}>
           <Choice
@@ -765,12 +458,6 @@ function AdvancedTab({ kit }: { kit: Kit }) {
         </Field>
         <Field label={t.settings.cookiesFile} hint={t.settings.cookiesFileHint}>
           {text("YTDLP_COOKIES_FILE", cookieExample())}
-        </Field>
-        <Field label={t.settings.newsnowUrl} hint={src("NEWSNOW_URL") ?? t.settings.newsnowHint}>
-          {text("NEWSNOW_URL", "https://newsnow.busiyi.world")}
-        </Field>
-        <Field label={t.settings.whisper} hint={src("WHISPER_MODEL")}>
-          {text("WHISPER_MODEL")}
         </Field>
       </Section>
     </>
@@ -830,7 +517,7 @@ export default function SettingsPage() {
   const [params] = useSearchParams();
   const asked = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as TabId) : null;
   const [tab, setTab] = useState<TabId>(asked ?? "general");
-  // A link to another tab while the page is open (Channels → "Auto refresh" is in General).
+  // A link to another tab while the page is open.
   useEffect(() => {
     if (asked) setTab(asked);
   }, [asked]);
@@ -848,7 +535,6 @@ export default function SettingsPage() {
     onSuccess: (next: Settings) => {
       qc.setQueryData(["settings"], next);
       qc.invalidateQueries({ queryKey: ["health"] });
-      qc.invalidateQueries({ queryKey: ["voices"] });
       setDraft({});
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -856,7 +542,6 @@ export default function SettingsPage() {
   });
 
   const dirtyTabs = new Set(changed.map(tabOf));
-  const wide = OWN_SAVE.includes(tab);
   const tabOptions = TABS.map((id) => ({
     value: id,
     label: (
@@ -879,18 +564,13 @@ export default function SettingsPage() {
           <SideTabs className="hidden lg:flex" label={t.settings.sections} value={tab} onChange={setTab} options={tabOptions} />
         </div>
         <div className="min-w-0">
-          {/* Channels and Stats explain themselves below */}
-          {!wide && <p className="text-sm text-muted-foreground max-lg:mt-3">{t.settings.tabHints[tab]}</p>}
+          <p className="text-sm text-muted-foreground max-lg:mt-3">{t.settings.tabHints[tab]}</p>
           <div className="space-y-5 pt-5 pb-6 lg:pt-4">
             {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
             {api && s && (
-              <div role="tabpanel" className={cn("space-y-5", !wide && "xl:block xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid")}>
+              <div role="tabpanel" className={cn("space-y-5", "xl:block xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid")}>
                 {tab === "general" && <GeneralTab kit={kit} unsaved={changed.length} />}
-                {tab === "ai" && <AiTab api={api} kit={kit} />}
-                {tab === "publishing" && <PublishingTab api={api} s={s} kit={kit} dirty={dirty} />}
-                {tab === "channels" && <ChannelsPanel />}
-                {tab === "stats" && <StatsPanel />}
-                {tab === "storage" && <StorageTab api={api} kit={kit} dirty={dirty} />}
+                {tab === "connector" && <ConnectorTab api={api} s={s} kit={kit} dirty={dirty} />}
                 {tab === "app" && <AppTab api={api} />}
                 {tab === "advanced" && <AdvancedTab kit={kit} />}
               </div>

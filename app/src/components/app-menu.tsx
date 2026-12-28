@@ -1,4 +1,4 @@
-import { Compass, Download, FolderKanban, Plus, Settings as SettingsIcon, TriangleAlert, Wrench } from "lucide-react";
+import { BookmarkCheck, Compass, Download, Settings as SettingsIcon } from "lucide-react";
 import { Link, NavLink, useLocation } from "react-router";
 import { inSection, type SectionKey } from "@/components/section-tabs";
 import { HUE_SOLID, HUE_TILE, Led, type Hue } from "@/components/studio";
@@ -8,38 +8,13 @@ import { cn } from "@/lib/utils";
 import { t, type Messages } from "@/i18n";
 
 type NavItem = { to: string; label: keyof Messages["nav"]; icon: typeof Compass; hue?: Hue; section?: SectionKey };
-/** The menu entries in groups split by a thin rule: find + make, tools. Settings sits apart and holds Channels and Stats as tabs.
- * A `section` entry holds several pages as tabs (Discover: Feed, News topics, Scan; Tools: Quick jobs, Remove logo). */
-const NAV: NavItem[][] = [
-  [
-    { to: "/clips", label: "discover", icon: Compass, hue: "amber", section: "discover" },
-    { to: "/projects", label: "projects", icon: FolderKanban, hue: "violet" },
-  ],
-  [{ to: "/tools", label: "tools", icon: Wrench, hue: "lime", section: "tools" }],
+/** The menu entries. Settings sits apart. A `section` entry holds several pages as tabs (Discover: Feed, Scan). */
+const NAV: NavItem[] = [
+  { to: "/clips", label: "discover", icon: Compass, hue: "amber", section: "discover" },
+  { to: "/picked", label: "picked", icon: BookmarkCheck, hue: "mint" },
 ];
 
-type Counts = { review?: number; failed_recent?: number } | undefined;
-
-/** A count in the menu: pink = waiting for you (approvals), coral = failed lately. */
-function NavBadge({ count, label, tone }: { count: number; label: string; tone: "amber" | "coral" }) {
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      className={cn(
-        "dock-badge flex h-4 min-w-4 items-center justify-center gap-0.5 rounded-full px-1 font-mono text-[11px] leading-none font-medium tabular-nums",
-        tone === "amber" ? "bg-pink text-on-pink" : "bg-coral text-on-amber",
-      )}
-    >
-      {/* The warning sign tells the failed count from the pink "needs you" count when both show the same number. */}
-      {tone === "coral" && <TriangleAlert className="size-2.5" strokeWidth={3} />}
-      {count}
-    </span>
-  );
-}
-
-function Item({ to, label, icon: Icon, hue, count, failed, section }: { to: string; label: string; icon: typeof Compass; hue?: Hue; count?: number; failed?: number; section?: SectionKey }) {
+function Item({ to, label, icon: Icon, hue, section }: { to: string; label: string; icon: typeof Compass; hue?: Hue; section?: SectionKey }) {
   const { pathname } = useLocation();
   // A section entry is lit on every page of its tabs, not only on its own route.
   const isActive = section ? inSection(section, pathname) : pathname === to || pathname.startsWith(`${to}/`);
@@ -59,16 +34,6 @@ function Item({ to, label, icon: Icon, hue, count, failed, section }: { to: stri
         <Icon className="size-[18px]" />
       </span>
       <span className="dock-label max-w-full truncate text-[11px] font-medium">{label}</span>
-      {!!count && (
-        <span className="absolute top-0.5 right-2">
-          <NavBadge count={count} label={t.studio.needsYouCount(count)} tone="amber" />
-        </span>
-      )}
-      {!!failed && (
-        <span className="absolute top-0.5 left-2">
-          <NavBadge count={failed} label={t.studio.failedCount(failed)} tone="coral" />
-        </span>
-      )}
     </Link>
   );
 }
@@ -137,30 +102,18 @@ function Logo() {
 }
 
 /** The menu: a floating dock at the bottom of the window, icon over name, like a Mac dock. The page keeps the whole window. */
-export function AppMenu({ counts }: { counts: Counts }) {
+export function AppMenu() {
   return (
     <nav aria-label={t.studio.mainNav} className="dock fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-2xl border bg-monitor/95 px-2 py-1.5 shadow-2xl backdrop-blur">
       <NavLink to="/clips" title={t.appName} aria-label={t.appName} className="dock-brand flex size-10 shrink-0 items-center justify-center">
         <Logo />
       </NavLink>
       <div className="dock-sep mx-1 h-8 w-px bg-border" />
-      {NAV.map((group, i) => (
-        <div key={i} className="dock-group flex items-center gap-1">
-          {i > 0 && <div className="dock-sep mx-1 h-8 w-px bg-border" />}
-          {group.map(({ to, label, icon, hue, section }) => (
-            <Item key={to} to={to} label={t.nav[label]} icon={icon} hue={hue} section={section} count={to === "/projects" ? counts?.review : undefined} failed={to === "/projects" ? counts?.failed_recent : undefined} />
-          ))}
-        </div>
-      ))}
-      <div className="dock-sep mx-1 h-8 w-px bg-border" />
-      <NavLink
-        to="/projects/new"
-        title={t.board.newVideo}
-        aria-label={t.board.newVideo}
-        className="dock-new flex size-11 shrink-0 items-center justify-center rounded-xl bg-pink text-on-pink hover:bg-primary-hover hover:text-on-pink"
-      >
-        <Plus className="size-5" />
-      </NavLink>
+      <div className="dock-group flex items-center gap-1">
+        {NAV.map(({ to, label, icon, hue, section }) => (
+          <Item key={to} to={to} label={t.nav[label]} icon={icon} hue={hue} section={section} />
+        ))}
+      </div>
       <div className="dock-sep mx-1 h-8 w-px bg-border" />
       <UpdateNotice />
       <Item to="/settings" label={t.nav.settings} icon={SettingsIcon} />

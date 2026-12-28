@@ -1,5 +1,4 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
-import type { ProjectStatus } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 /* Pieces of the "Studio" look that more than one screen uses: LED statuses, score meters, docked panels,
@@ -70,6 +69,8 @@ export function hueFor(key: string): Hue {
   return HUE_ORDER[h % HUE_ORDER.length];
 }
 
+/** The states a light shows: the engine badge uses ready = done, starting = review, error = failed. */
+export type ProjectStatus = "queued" | "running" | "review" | "done" | "failed";
 const LED: Record<ProjectStatus, string> = {
   queued: "box-border border-2 border-muted-foreground",
   running: "bg-cyan shadow-[0_0_0_3px_color-mix(in_srgb,var(--cyan)_22%,transparent)]",
@@ -80,7 +81,7 @@ const LED: Record<ProjectStatus, string> = {
 /** The hue of each project status (queued has none: it stays neutral). */
 export const STATUS_HUE: Record<ProjectStatus, Hue | undefined> = { queued: undefined, running: "cyan", review: "amber", done: "mint", failed: "coral" };
 /** Followed sources, one hue per site. */
-export const SITE_HUE: Record<string, Hue> = { bilibili: "cyan", douyin: "pink", kuaishou: "amber", weibo: "coral", acfun: "violet", pearvideo: "lime", youtube: "orange" };
+export const SITE_HUE: Record<string, Hue> = { bilibili: "cyan", douyin: "pink", acfun: "violet", pearvideo: "lime", youtube: "orange", tiktok: "mint", facebook: "blue" };
 
 const LED_TEXT: Record<ProjectStatus, string> = {
   queued: "text-muted-foreground",
@@ -150,7 +151,7 @@ export function ScoreBadge({ score, gap, className }: { score: number; gap?: str
 }
 export const toneText = (score: number) => TONE_TEXT[toneOf(score)];
 
-/** The news source (Weibo, Douyin…) as a small mono badge. */
+/** The news source (Douyin, Bilibili…) as a small mono badge. */
 export function SourceBadge({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <span

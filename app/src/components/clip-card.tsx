@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookmarkCheck, BookmarkPlus, ExternalLink, Eye, EyeOff, FolderOpen, Video } from "lucide-react";
-import { Link, useNavigate } from "react-router";
+import { ExternalLink, Eye, EyeOff } from "lucide-react";
+import { Link } from "react-router";
 import { ExternalA } from "@/components/external-link";
+import { PickButton, PickNote } from "@/components/pick-for-content";
 import { ScoreBadge } from "@/components/status-chip";
 import { HUE_BORDER, HUE_TEXT, hueFor, SITE_HUE } from "@/components/studio";
 import { Badge } from "@/components/ui/badge";
@@ -16,10 +17,9 @@ import { t } from "@/i18n";
 const clipSource = (c: Clip) => (c.watch_kind === "trending" && c.watch_target ? listName(c.watch_target) : undefined) ?? c.watch_name;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-/** Một video mới: ảnh, tiêu đề Pháp + gốc, kênh, độ dài, lượt xem; làm video / ẩn. */
+/** Một video mới: ảnh, tiêu đề, kênh, độ dài, lượt xem; chọn cho Content / ẩn. */
 export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const status = useMutation({
     mutationFn: (s: "new" | "hidden") => api.setClipStatus(clip.id, s),
     onSuccess: () => {
@@ -27,15 +27,8 @@ export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
       qc.invalidateQueries({ queryKey: ["watches"] });
     },
   });
-  const pick = useMutation({
-    mutationFn: () => (clip.picked_at ? api.unpickClip(clip.id) : api.pickClip(clip.id)),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["clips"] });
-      qc.invalidateQueries({ queryKey: ["watch-videos"] });
-    },
-  });
-  const title = clip.title_fr || clip.title || clip.url;
-  const error = status.error ?? pick.error;
+  const title = clip.title || clip.url;
+  const error = status.error;
 
   return (
     <Card className="gap-3 p-4">
@@ -58,11 +51,14 @@ export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
         </ExternalA>
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-start gap-3">
-            {clip.score != null && <ScoreBadge score={clip.score} />}
+            {clip.hot != null && (
+              <span title={t.clips.hotHint}>
+                <ScoreBadge score={clip.hot} />
+              </span>
+            )}
             <div className="min-w-0 space-y-1">
               <div className="card-headline font-medium leading-snug">{title}</div>
-              {clip.title_fr && clip.title && <div className="text-sm text-muted-foreground">{clip.title}</div>}
-              {clip.reason && <div className="text-sm">{clip.reason}</div>}
+              <PickNote clip={clip} />
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
@@ -72,6 +68,7 @@ export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
             {clip.uploader && <span>{clip.uploader}</span>}
             {clip.views != null && <span>· {t.clips.views(clip.views)}</span>}
             {clip.likes != null && <span>· {t.clips.likes(clip.likes)}</span>}
+            {clip.comments != null && <span>· {t.clips.comments(clip.comments)}</span>}
             {clip.category && <span className={cn("font-medium", HUE_TEXT[hueFor(clip.category)])}>· {clip.category}</span>}
             {clip.rank != null && <span>· {t.clips.rank(clip.rank)}</span>}
             {clip.pubdate != null && <span>· {t.clips.posted} {t.age(clip.pubdate)}</span>}
@@ -93,12 +90,6 @@ export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
               </Badge>
             )}
             {clip.status === "hidden" && <Badge variant="outline">{t.clips.tabs.hidden}</Badge>}
-            {!!clip.picked_at && (
-              <Badge variant="outline" title={t.clips.pickHint}>
-                <BookmarkCheck className="size-3" />
-                {t.clips.picked}
-              </Badge>
-            )}
             <span>· {t.age(clip.first_seen)}</span>
             <ExternalA href={clip.url} className="inline-flex items-center gap-1">
               <ExternalLink className="size-3" aria-label={t.clips.openOriginal} />
@@ -106,42 +97,17 @@ export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
           </div>
         </div>
         <div className="flex items-center gap-1">
-          {clip.status !== "used" && (
-            <Button
-              variant="ghost"
-              size="icon"
-              title={clip.picked_at ? t.clips.unpick : `${t.clips.pick}: ${t.clips.pickHint}`}
-              aria-label={clip.picked_at ? t.clips.unpick : t.clips.pick}
-              aria-pressed={!!clip.picked_at}
-              disabled={pick.isPending}
-              onClick={() => pick.mutate()}
-            >
-              {clip.picked_at ? <BookmarkCheck className="text-mint" /> : <BookmarkPlus />}
-            </Button>
-          )}
-          {clip.status === "used" && clip.project_id ? (
-            <Button variant="outline" onClick={() => navigate(`/projects/${clip.project_id}`)}>
-              <FolderOpen />
-              {t.clips.openProject}
-            </Button>
-          ) : (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                title={clip.status === "hidden" ? t.clips.unhide : t.clips.hide}
-                aria-label={clip.status === "hidden" ? t.clips.unhide : t.clips.hide}
-                disabled={status.isPending}
-                onClick={() => status.mutate(clip.status === "hidden" ? "new" : "hidden")}
-              >
-                {clip.status === "hidden" ? <Eye /> : <EyeOff />}
-              </Button>
-              <Button variant={(clip.score ?? 0) >= 75 ? "default" : "outline"} onClick={() => navigate(`/projects/new?clip=${encodeURIComponent(clip.id)}`)}>
-                <Video />
-                {t.clips.produce}
-              </Button>
-            </>
-          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            title={clip.status === "hidden" ? t.clips.unhide : t.clips.hide}
+            aria-label={clip.status === "hidden" ? t.clips.unhide : t.clips.hide}
+            disabled={status.isPending}
+            onClick={() => status.mutate(clip.status === "hidden" ? "new" : "hidden")}
+          >
+            {clip.status === "hidden" ? <Eye /> : <EyeOff />}
+          </Button>
+          <PickButton api={api} clip={clip} />
         </div>
       </div>
       {error && <p className="text-sm text-destructive">{error.message}</p>}

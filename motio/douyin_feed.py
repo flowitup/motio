@@ -46,9 +46,9 @@ FEATURED = "douyin:featured"
 NAMES = {FEED: "Douyin feed", HOT: "Douyin hot board", FEATURED: "Douyin featured"}
 PAGES = 5  # answers read per check (about 10 videos each, some repeated)
 MIN_SECONDS = 15
-TAKE_MAX = 100  # a search reads at most this many rows
+TAKE_MAX = 1000  # a search reads at most this many rows (a scan's later batches read the earlier ones again)
 SEARCH_COUNT = 20  # rows asked per search answer (the web page asks about 20)
-SEARCH_PAGES = 10  # answers read at most for one search (take <= TAKE_MAX needs 5)
+SEARCH_PAGES = 10  # answers read at most for a search of up to 100 rows; more rows read proportionally more
 _SEARCH_FILTER = '{"sort_type":"0","publish_time":"0","filter_duration":"","search_range":"0"}'
 _PAUSE = 0.8  # between two answers, like douyin._pause
 _HOT_PAUSE = 0.5  # between two topics' searches in the browser
@@ -58,7 +58,7 @@ HOT_TOPICS = 20  # topics of the board whose videos are read (one search request
 HOT_PER_TOPIC = 3  # recent videos kept per topic
 HOT_MAX_AGE_DAYS = 7  # a hot topic's video older than this is a leftover of the same words, not the news
 HOT_LIST = "/aweme/v1/web/hot/search/list/"
-WEB_PAGES = 12  # cards asked per answer is 10: this many answers cover TAKE_MAX
+WEB_PAGES = 12  # cards asked per answer is 10: this many answers cover 100 rows, more rows proportionally more
 _WEB_COMMON = """
   const base = {
     aid: '581610', device_platform: 'webapp', search_source: 'normal_search',
@@ -233,6 +233,7 @@ def _clip(post: dict, rank: int, min_seconds: float = MIN_SECONDS) -> dict | Non
     return {"id": f"douyin:{pid}", "site": "douyin", "url": f"https://www.douyin.com/video/{pid}", "title": desc,
             "uploader": (post.get("author") or {}).get("nickname") or "", "duration": round(seconds),
             "views": stat.get("play_count") or None, "likes": stat.get("digg_count") or None,
+            "comments": stat.get("comment_count") or None,
             "pubdate": post.get("create_time") or None, "category": None, "thumbnail": cover, "rank": rank}
 
 
@@ -469,7 +470,7 @@ def search_web(keyword: str, take: int = 50) -> list[dict]:
     from . import chrome  # a scan of the other sites never pays for this import
 
     script = (WEB_SCRIPT.replace("__WORD__", json.dumps(word, ensure_ascii=False))
-                        .replace("__TAKE__", str(take)).replace("__PAGES__", str(WEB_PAGES))
+                        .replace("__TAKE__", str(take)).replace("__PAGES__", str(max(WEB_PAGES, take // 10 + 2)))
                         .replace("__API__", WEB_API))
     try:
         answer = chrome.evaluate(WEB_PAGE + quote(word, safe=""), script, timeout=90)
@@ -505,7 +506,7 @@ def _search_api(keyword: str, take: int = 50) -> list[dict]:
     refused: tuple[str, dict] | None = None
     answered = False
     offset, search_id = 0, ""
-    for i in range(SEARCH_PAGES):
+    for i in range(max(SEARCH_PAGES, take // SEARCH_COUNT + 2)):
         if i:
             time.sleep(_PAUSE)
         try:
@@ -548,10 +549,10 @@ def search(keyword: str, take: int = 50) -> list[dict]:
     """Videos for a keyword in Douyin's own order, as `clip` rows (id, url, title, uploader, duration, views, likes,
     pubdate, thumbnail, rank). At most TAKE_MAX rows. FeedError with an English message when it cannot be read.
 
-    With the owner's own signed-in douyin.com cookies set up (`search.site_cookies`, the same pattern as Kuaishou in
-    accounts.py) this is Douyin's own search API; if that refuses (an expired cookie, say) the public search site is
-    tried instead. Without cookies it is the public search site, read in a headless Chrome (`chrome.py`) with no
-    account at all. A login or a browser check Douyin asks for is reported as an error, never worked around.
+    With the owner's own signed-in douyin.com cookies set up (`search.site_cookies`) this is Douyin's own search
+    API; if that refuses (an expired cookie, say) the public search site is tried instead. Without cookies it is the
+    public search site, read in a headless Chrome (`chrome.py`) with no account at all. A login or a browser check
+    Douyin asks for is reported as an error, never worked around.
     """
     word = " ".join(str(keyword or "").split())
     if not word:

@@ -91,13 +91,14 @@ def test_search_stops_at_take(api):
     assert len(api["calls"]) == 1
 
 
-def test_search_take_is_capped_at_100(api):
+def test_search_reads_as_many_answers_as_the_take_needs(api):
     api["pages"] = [_answer([_item(f"{7000000000000000000 + n * 20 + i:019d}") for i in range(20)],
-                            has_more=True, cursor=(n + 1) * 20, impr_id=f"IMPR-{n + 1}") for n in range(6)]
-    rows = douyin_feed._search_api("美食", take=500)
-    assert len(rows) == douyin_feed.TAKE_MAX == 100
-    assert [r["rank"] for r in rows] == list(range(1, 101))
-    assert len(api["calls"]) == 5  # 5 answers of 20 rows each
+                            has_more=True, cursor=(n + 1) * 20, impr_id=f"IMPR-{n + 1}") for n in range(12)]
+    rows = douyin_feed._search_api("美食", take=200)  # a scan's second batch of 100
+    assert len(rows) == 200
+    assert [r["rank"] for r in rows] == list(range(1, 201))
+    assert len(api["calls"]) == 10  # 10 answers of 20 rows each
+    assert douyin_feed.TAKE_MAX == 1000
     assert {c["count"] for c in api["calls"]} == {20}
 
 

@@ -1,18 +1,57 @@
 # Motio — desktop app plan
 
 Goal: one app that runs on **macOS (Apple Silicon)** and **Windows (x64)**. A Python **engine** does the
-work (existing code in `motio/`); a **Tauri 2 + React + TypeScript** shell is the UI. The engine can run
-next to the app, or headless 24/7 on the Windows box, with the Mac app pointing at it over Tailscale.
+work (`motio/`); a **Tauri 2 + React + TypeScript** shell is the UI. The engine can run next to the app, or headless
+24/7 on a server or the Windows box, with the app pointing at it.
 
 ```
 Motio app (Tauri + React)                    Motio engine (Python, FastAPI)
-  macOS .dmg / Windows .msi   ── HTTP ──▶     trends · sources · Whisper · Claude · ElevenLabs
-  Trending · Projects · …     127.0.0.1       FFmpeg render · scheduler · (later) Drive + Slack
+  macOS .dmg / Windows .msi   ── HTTP ──▶     follow · trending · scan · download
+  Feed · Scan · Settings      127.0.0.1       scheduler · Slack · connector (MCP) ──▶ Claude project "Content"
 ```
 
-Stack decisions: Tauri 2, React 19 + Vite + TypeScript, Tailwind + shadcn/ui, TanStack Query.
-Engine: FastAPI, SQLite, uv. Posting goes only through Postiz (see "Server + Postiz" and "GĐ1"), never the platforms'
-APIs directly.
+Stack decisions: Tauri 2, React 19 + Vite + TypeScript, Tailwind + shadcn/ui, TanStack Query. Engine: FastAPI, SQLite,
+uv.
+
+## Scope since 28/12/2026: an idea finder
+
+The owner's new direction (27/12/2026): "Motio sẽ dành cho follow, tìm trending video trên các nền tảng, tìm ý tưởng
+từ douyin, bilibili, youtube & tiktok, facebook việt để lấy ý tưởng rồi truyền cho project Content qua connector để làm
+video bằng tiếng pháp hoặc Đức". On 28/12 the owner chose to delete every video mode ("xoá hết cho nhẹ app"), French
+first, and no Claude scoring inside Motio (Content judges the ideas). The approved plan, with its decision table, is in
+the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
+
+- **Step 1, delete the video modes**: explainer, dub, AI video, Studio, clip, news, channels, templates, tools, logo
+  removal, Postiz posting from the engine, Google Drive, Stats, Whisper and Claude calls, and their libraries. The
+  database keeps its old tables; nothing in `data/` is deleted.
+- **Step 2, idea card**: a hotness number from the video's own figures (views per hour since posting, likes and
+  comments ratio), Feed filters (platform, topic, hotness, date), a note and a target language (fr) on each pick, a
+  Picked page (waiting for Content, taken by Content, done), connector tools `list_trending`, `get_idea` (the idea card
+  with the source's own subtitles), `pick_video(video_id, note, lang)`, `mark_done(video_id, url)`; a Slack message
+  when Content marks a video done.
+- **Step 3, TikTok and Facebook**: TikTok accounts (link or bare handle) through yt-dlp, followed and scanned; Facebook
+  keyword search through the public `facebook.com/watch/search` page in a headless Chrome (read at most every 3 hours
+  on schedule), each video read by yt-dlp on its public `watch/?v=` page. Facebook Pages and TikTok hashtags want a
+  session: added the same day on the owner's word ("làm cho tôi đi"): a Page is read with the owner's own Facebook
+  cookies, a TikTok hashtag through its tag page in a headless Chrome (no login needed after all). TikTok trending is
+  read by the Content project through vidIQ, not by Motio.
+- **Language filter** (owner, 2026-12-28: a country filter for Scan, "không nhiều quá sẽ bị loãng"; on the card the
+  owner picked "Lọc theo ngôn ngữ"): the Feed, Scan and `list_new_videos(language=)` keep videos whose title is in one
+  language, guessed by `motio/language.py`. A real country (YouTube Data API `regionCode`) was the other choice, left
+  out for now.
+- **Scan less thin** (owner, 2026-12-28: "Phần scan (all languages) vẫn bị quá loãng khó tìm video"): the Scan form
+  asks for the video's language and "posted within" (7, 30 or 90 days, 30 by default) before the scan, every row has a
+  hotness number, and results are sorted hottest first with a minimum-hotness filter. More than 100 videos (owner,
+  2026-12-28: "tôi cần nhiều hơn, nhưng có thể set offset để quét nhanh hơn, nghĩa là quét 100 video 1 lần"): a scan
+  reads 100 per line by default and "Scan next" adds the next 100, up to 1000 per line.
+- **Kuaishou and Weibo dropped** (owner, 2026-12-28: "Bỏ weibo và kuaishou đi, tập trung bilibi và douyin"): their
+  readers, trending lists, account follow and scans are deleted; a source followed on them earlier stays in the
+  database and says it is no longer read. This replaces the plan's choice of the same day to keep them.
+- Not in this scope: German (later), a Whisper transcript for videos without subtitles (Content listens itself), any
+  tool that posts, deletes, changes a setting or spends money.
+
+The sections below are the history of the video-making app. Their features were removed on 28/12/2026; the code is in
+git history before that change.
 
 ---
 
@@ -707,10 +746,10 @@ then "Server Hetzner mới").
 - **PR 2, deploy**: Postiz becomes an optional compose profile so a small server runs only Caddy + the engine; a cookie
   file location in `/data`.
 - **Server**: creating it, DNS, `.env`, secrets and the Deploy run are the owner's steps, one at a time.
-- Not in this phase: tools that post, delete, change settings or make videos; the old video modes stay until the owner
-  decides to hide them.
+- Not in this phase: tools that post, delete, change settings or make videos. On 28/12 the owner then deleted the old
+  video modes (see "Scope since 28/12/2026" at the top).
 
 ## Out of scope for now
 
-Motio calling TikTok / Reels / YouTube / X APIs directly (Postiz does it) · auto-sending videos that have no channel
-profile · AI clips mixed into news / topic / dub videos (AI pictures and AI clips are in, for AI videos: GĐ3).
+Motio making or posting videos (the Content project does it) · Motio calling a platform's posting API · Motio calling
+an AI model.

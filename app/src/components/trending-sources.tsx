@@ -17,14 +17,12 @@ const STARTER = [
   ...["tech", "ai", "ai_film", "lifestyle"].map((k) => ({ target: `bilibili:category:${k}`, site: "bilibili" as Site })),
 ];
 /** The sources the owner can switch on or off, and what switching one on follows when nothing of it is followed yet. */
-const SOURCES = ["bilibili", "kuaishou", "douyin", "weibo", "acfun", "pearvideo"] as const;
+const SOURCES = ["bilibili", "douyin", "acfun", "pearvideo"] as const; // Kuaishou, Weibo dropped (owner, 2026-12-28)
 /** Followed lists that are not a Bilibili category: target → key of the name in `t.trendVideos.categories`. */
-const FEED_KEYS: Record<string, string> = { "kuaishou:featured": "kuaishou_featured", "douyin:hot": "douyin_hot", "douyin:featured": "douyin_featured", "douyin:feed": "douyin_feed", "weibo:hot": "weibo_hot" };
+const FEED_KEYS: Record<string, string> = { "douyin:hot": "douyin_hot", "douyin:featured": "douyin_featured", "douyin:feed": "douyin_feed" };
 const STARTERS: Record<(typeof SOURCES)[number], { target: string; site: Site }[]> = {
   bilibili: STARTER,
-  kuaishou: [{ target: "kuaishou:featured", site: "kuaishou" }],
   douyin: [{ target: "douyin:hot", site: "douyin" }, { target: "douyin:featured", site: "douyin" }, { target: "douyin:feed", site: "douyin" }],
-  weibo: [{ target: "weibo:hot", site: "weibo" }],
   acfun: [{ target: "acfun:rank", site: "acfun" }],
   pearvideo: [{ target: "pearvideo:home", site: "pearvideo" }],
 };

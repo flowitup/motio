@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ExternalLink, EyeOff, FolderOpen, Video } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
 import { ExternalA } from "@/components/external-link";
+import { PickButton, PickNote, usePick } from "@/components/pick-for-content";
 import { HUE_BORDER, HUE_TEXT, SITE_HUE, toneText } from "@/components/studio";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,19 +12,26 @@ import { t } from "@/i18n";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-/** Make a video from a clip, or hide / show it again: the same two actions as the list rows. */
-function useClipActions(api: Api, clip: Clip) {
+/** Hide a clip or show it again: the second action of every layout. */
+function useHide(api: Api, clip: Clip) {
   const qc = useQueryClient();
-  const navigate = useNavigate();
-  const status = useMutation({
+  return useMutation({
     mutationFn: (s: "new" | "hidden") => api.setClipStatus(clip.id, s),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["clips"] });
       qc.invalidateQueries({ queryKey: ["watches"] });
     },
   });
-  const make = () => navigate(`/projects/new?clip=${encodeURIComponent(clip.id)}`);
-  return { status, make, open: () => clip.project_id && navigate(`/projects/${clip.project_id}`) };
+}
+
+/** How hot a clip is, on its picture: 0-100 from its own numbers. */
+function HotChip({ clip, className }: { clip: Clip; className?: string }) {
+  if (clip.hot == null) return null;
+  return (
+    <span title={t.clips.hotHint} className={cn("rounded-md bg-black/80 px-2 py-0.5 font-mono text-lg leading-6 font-semibold tabular-nums text-white", className)}>
+      <span className={toneText(clip.hot)} style={{ filter: "brightness(1.6)" }}>{clip.hot}</span>
+    </span>
+  );
 }
 
 function SiteBadge({ clip }: { clip: Clip }) {
@@ -36,11 +43,10 @@ function SiteBadge({ clip }: { clip: Clip }) {
   );
 }
 
-/** Grid layout: a poster wall. The picture leads, the score sits on it, the two actions are one row below. */
+/** Grid layout: a poster wall. The picture leads, the hot number sits on it, the two actions are one row below. */
 export function ClipTile({ api, clip }: { api: Api; clip: Clip }) {
-  const { status, make, open } = useClipActions(api, clip);
-  const title = clip.title_fr || clip.title || clip.url;
-  const used = clip.status === "used" && !!clip.project_id;
+  const status = useHide(api, clip);
+  const title = clip.title || clip.url;
   return (
     <li data-slot="card" className="group flex flex-col overflow-hidden rounded-xl border bg-panel">
       <ExternalA href={clip.url} className="relative block">
@@ -49,33 +55,20 @@ export function ClipTile({ api, clip }: { api: Api; clip: Clip }) {
         ) : (
           <div className="aspect-video w-full bg-muted" />
         )}
-        {clip.score != null && (
-          <span className={cn("absolute top-2 left-2 rounded-md bg-black/80 px-2 py-0.5 font-mono text-lg leading-6 font-semibold tabular-nums", "text-white")}>
-            <span className={toneText(clip.score)} style={{ filter: "brightness(1.6)" }}>{clip.score}</span>
-          </span>
-        )}
+        <HotChip clip={clip} className="absolute top-2 left-2" />
         {!!clip.duration && <span className="absolute right-2 bottom-2 rounded bg-black/75 px-1.5 text-xs text-white">{mmss(clip.duration)}</span>}
       </ExternalA>
       <div className="flex flex-1 flex-col gap-2 p-3">
         <div className="card-headline line-clamp-2 text-[13px] leading-[18px] font-semibold">{title}</div>
-        {clip.reason && <div className="line-clamp-2 text-xs leading-4 text-muted-foreground">{clip.reason}</div>}
+        <PickNote clip={clip} className="line-clamp-2 text-xs leading-4" />
         <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <SiteBadge clip={clip} />
           {clip.views != null && <span>{t.clips.views(clip.views)}</span>}
           <span>· {t.age(clip.first_seen)}</span>
         </div>
         <div className="flex items-center gap-1 pt-1">
-          {used ? (
-            <Button variant="outline" size="sm" className="flex-1" onClick={open}>
-              <FolderOpen />
-              {t.clips.openProject}
-            </Button>
-          ) : (
-            <>
-              <Button variant={(clip.score ?? 0) >= 75 ? "default" : "outline"} size="sm" className="flex-1" onClick={make}>
-                <Video />
-                {t.clips.produce}
-              </Button>
+          <>
+              <PickButton api={api} clip={clip} size="sm" className="flex-1" />
               <Button
                 variant="ghost"
                 size="icon"
@@ -86,20 +79,21 @@ export function ClipTile({ api, clip }: { api: Api; clip: Clip }) {
               >
                 <EyeOff />
               </Button>
-            </>
-          )}
+          </>
         </div>
       </div>
     </li>
   );
 }
 
-/** Focus layout: one video at a time, large, decided with the keyboard (Enter = make it, H = hide, ← → = browse). */
+/** Focus layout: one video at a time, large, decided with the keyboard (Enter = pick it, H = hide, ← → = browse). */
 export function ClipFocus({ api, list }: { api: Api; list: Clip[] }) {
   const [i, setI] = useState(0);
   const at = Math.min(i, Math.max(0, list.length - 1));
   const clip = list[at];
-  const { status, make } = useClipActions(api, clip ?? ({ id: "", status: "new" } as Clip));
+  const current = clip ?? ({ id: "", status: "new" } as Clip);
+  const status = useHide(api, current);
+  const { pick, unpick } = usePick(api, current);
   const step = (d: number) => setI((n) => Math.min(Math.max(0, Math.min(n, list.length - 1) + d), list.length - 1));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -108,16 +102,18 @@ export function ClipFocus({ api, list }: { api: Api; list: Clip[] }) {
       if (e.metaKey || e.ctrlKey || e.altKey || !clip) return;
       if (e.key === "ArrowRight") step(1);
       else if (e.key === "ArrowLeft") step(-1);
-      else if (e.key === "Enter" && clip.status !== "used") {
+      else if (e.key === "Enter" && !pick.isPending && !unpick.isPending) {
         e.preventDefault();
-        make();
-      } else if (e.key.toLowerCase() === "h" && clip.status !== "used" && !status.isPending) status.mutate(clip.status === "hidden" ? "new" : "hidden");
+        // Enter = chọn nhanh (không ghi chú, tiếng Pháp); bấm lại thì bỏ chọn
+        if (clip.picked_at) unpick.mutate();
+        else pick.mutate(undefined);
+      } else if (e.key.toLowerCase() === "h" && !status.isPending) status.mutate(clip.status === "hidden" ? "new" : "hidden");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
   if (!clip) return null;
-  const title = clip.title_fr || clip.title || clip.url;
+  const title = clip.title || clip.url;
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between text-sm text-muted-foreground">
@@ -134,33 +130,30 @@ export function ClipFocus({ api, list }: { api: Api; list: Clip[] }) {
           {!!clip.duration && <span className="absolute right-3 bottom-3 rounded bg-black/75 px-2 text-sm text-white">{mmss(clip.duration)}</span>}
         </ExternalA>
         <div className="flex flex-col gap-3 p-6">
-          {clip.score != null && (
-            <div className="flex items-baseline gap-2">
-              <span className={cn("font-mono text-5xl leading-none font-medium tabular-nums", toneText(clip.score))}>{clip.score}</span>
+          {clip.hot != null && (
+            <div className="flex items-baseline gap-2" title={t.clips.hotHint}>
+              <span className={cn("font-mono text-5xl leading-none font-medium tabular-nums", toneText(clip.hot))}>{clip.hot}</span>
               <span className="text-xs text-muted-foreground uppercase">/ 100</span>
             </div>
           )}
           <h2 className="card-headline font-heading text-xl leading-snug font-semibold">{title}</h2>
-          {clip.title_fr && clip.title && <p className="text-sm text-muted-foreground">{clip.title}</p>}
-          {clip.reason && <p className="text-sm">{clip.reason}</p>}
+          <PickNote clip={clip} className="text-sm" />
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <SiteBadge clip={clip} />
             {clip.uploader && <span>{clip.uploader}</span>}
             {clip.views != null && <span>· {t.clips.views(clip.views)}</span>}
             {clip.likes != null && <span>· {t.clips.likes(clip.likes)}</span>}
+            {clip.comments != null && <span>· {t.clips.comments(clip.comments)}</span>}
             <ExternalA href={clip.url} className="inline-flex items-center gap-1">
               <ExternalLink className="size-3" aria-label={t.clips.openOriginal} />
             </ExternalA>
           </div>
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-            <Button size="lg" onClick={make} disabled={clip.status === "used"}>
-              <Video />
-              {t.clips.produce}
-            </Button>
+            <PickButton api={api} clip={clip} size="lg" />
             <Button
               size="lg"
               variant="outline"
-              disabled={status.isPending || clip.status === "used"}
+              disabled={status.isPending}
               onClick={() => status.mutate(clip.status === "hidden" ? "new" : "hidden")}
             >
               <EyeOff />
@@ -175,7 +168,9 @@ export function ClipFocus({ api, list }: { api: Api; list: Clip[] }) {
               </Button>
             </div>
           </div>
-          {status.error && <p className="text-sm text-destructive">{status.error.message}</p>}
+          {(status.error ?? pick.error ?? unpick.error) && (
+            <p className="text-sm text-destructive">{(status.error ?? pick.error ?? unpick.error)?.message}</p>
+          )}
         </div>
       </div>
     </div>

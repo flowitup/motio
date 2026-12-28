@@ -14,7 +14,7 @@ engine ── http://newsnow:4444 (mạng nội bộ) ──▶ NewsNow tự hos
 
 Engine tự cập nhật tin mỗi `REFRESH_EVERY_MIN` phút (mặc định 30 trên server, 0 = tắt) từ NewsNow tự host
 (dịch vụ `newsnow`, ảnh `ghcr.io/ourongxing/newsnow`, không mở ra Internet), và cùng nhịp đó kiểm tra các nguồn
-theo dõi của trang "New videos". Kuaishou, không gian Bilibili và YouTube hay đòi cookie, mà server không có trình
+theo dõi của trang "New videos". Không gian Bilibili và YouTube hay đòi cookie, mà server không có trình
 duyệt: chép một file `cookies.txt` vào volume dữ liệu (mục 3b).
 
 | File | Vai trò |
@@ -67,7 +67,7 @@ nano .env                # điền MOTIO_DOMAIN, MOTIO_TOKEN, ANTHROPIC_API_KEY 
 
 Workflow deploy không ghi đè `.env` và `postiz.env`.
 
-## 3b. File cookie (Kuaishou, YouTube, không gian Bilibili)
+## 3b. File cookie (YouTube, không gian Bilibili)
 
 Xuất `cookies.txt` (định dạng Netscape) từ trình duyệt của bạn, rồi sau lần deploy đầu (engine đã chạy):
 

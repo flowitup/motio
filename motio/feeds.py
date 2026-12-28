@@ -84,7 +84,8 @@ def acfun_clip(v: dict, rank: int) -> dict | None:
     return {"id": f"acfun:{vid}", "site": "acfun", "url": f"https://www.acfun.cn/v/ac{vid}",
             "title": html.unescape(str(v.get("contentTitle") or v.get("title") or "")).strip(),
             "uploader": v.get("userName") or "", "duration": seconds, "views": v.get("viewCount"),
-            "likes": v.get("likeCount"), "pubdate": ms / 1000 if ms else None, "category": v.get("channelName"),
+            "likes": v.get("likeCount"),
+            "comments": v.get("commentCount"), "pubdate": ms / 1000 if ms else None, "category": v.get("channelName"),
             "thumbnail": trending._https(v.get("coverUrl") or v.get("videoCover")), "rank": rank}
 
 

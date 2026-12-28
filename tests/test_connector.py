@@ -169,7 +169,8 @@ def test_full_flow_tools_refresh_and_revoke(client):
     assert again.status_code == 400
     call = _mcp(client, t["access_token"])
     names = {x["name"] for x in call("tools/list")["tools"]}
-    assert names == {"list_new_videos", "list_sources", "check_sources", "pick_video", "get_video", "list_picked"}
+    assert names == {"list_new_videos", "list_trending", "list_sources", "check_sources", "pick_video", "get_idea",
+                     "get_video", "list_picked", "mark_done"}
     vids = _tool(call, "list_new_videos", hours=24)["videos"]
     assert [v["id"] for v in vids] == ["bilibili:BV1aa"]  # the "old" one is not new
     assert vids[0]["title"] == "为什么凌晨3点没有高铁" and vids[0]["picked"] is False
@@ -357,3 +358,90 @@ def test_settings_check_url_and_password():
     out = settings.update({"CONNECTOR_URL": "https://motio.example.com", "CONNECTOR_PASSWORD": "long enough pass"})
     assert out["CONNECTOR_PASSWORD"]["secret"] and out["CONNECTOR_PASSWORD"]["value"].startswith("••••")
     assert out["CONNECTOR_URL"]["value"] == "https://motio.example.com"
+
+
+# ---------- idea card, states and done ----------
+def test_idea_card_note_lang_taken_and_done(client, fake_download, monkeypatch):
+    sent = []
+    monkeypatch.setattr(connector.notify, "enabled", lambda: True)
+    monkeypatch.setattr(connector.notify, "send", sent.append)
+    call = _mcp(client, _sign_in(client)["access_token"])
+    assert "error" in _tool(call, "get_idea", video_id="bilibili:BV1aa")  # not picked yet
+    assert "error" in _tool(call, "pick_video", video_id="bilibili:BV1aa", lang="es")
+    picked = _tool(call, "pick_video", video_id="bilibili:BV1aa", note="giữ đoạn đầu", lang="fr")
+    assert picked["video"]["pick"] == {**picked["video"]["pick"], "state": "waiting", "note": "giữ đoạn đầu",
+                                       "lang": "fr"}
+    assert [v["id"] for v in _tool(call, "list_picked", state="waiting")["videos"]] == ["bilibili:BV1aa"]
+    _wait_ready(call, "bilibili:BV1aa")
+    idea = _tool(call, "get_idea", video_id="bilibili:BV1aa")
+    assert idea["subtitles"] == [{"lang": "ai-zh", "text": "你好"}]
+    assert idea["video"]["pick"]["state"] == "taken" and idea["video"]["hot"] is not None
+    out = _tool(call, "list_picked")
+    assert out["counts"] == {"waiting": 0, "taken": 1, "done": 0}
+    assert "error" in _tool(call, "mark_done", video_id="bilibili:BV1aa", url="javascript:alert(1)")
+    done = _tool(call, "mark_done", video_id="bilibili:BV1aa", url="https://www.tiktok.com/@me/video/1")
+    assert done["video"]["pick"]["state"] == "done"
+    assert done["video"]["pick"]["done_url"] == "https://www.tiktok.com/@me/video/1"
+    assert len(sent) == 1 and "https://www.tiktok.com/@me/video/1" in sent[0] and "为什么凌晨3点没有高铁" in sent[0]
+    head = {"authorization": f"Bearer {TOKEN}"}
+    assert client.get("/api/picked?state=done", headers=head).json()["videos"][0]["done_url"].startswith("https://")
+    assert client.get("/api/picked?state=bad", headers=head).status_code == 400
+    # unpicking forgets the pick
+    client.delete("/api/clips/bilibili:BV1aa/pick", headers=head)
+    c = db.get_clip("bilibili:BV1aa")
+    assert c["pick_note"] is None and c["done_at"] is None and c["pick_state"] is None
+
+
+def test_app_pick_with_note_and_language(client):
+    head = {"authorization": f"Bearer {TOKEN}"}
+    assert client.post("/api/clips/bilibili:BV1aa/pick", headers=head, json={"lang": "xx"}).status_code == 400
+    body = {"note": " góc nhìn Pháp ", "lang": "de"}
+    c = client.post("/api/clips/bilibili:BV1aa/pick", headers=head, json=body).json()
+    assert c["pick_note"] == "góc nhìn Pháp" and c["target_lang"] == "de" and c["pick_state"] == "waiting"
+    c = client.post("/api/clips/bilibili:BV1aa/pick", headers=head).json()  # again: the note stays
+    assert c["pick_note"] == "góc nhìn Pháp" and c["target_lang"] == "de"
+
+
+def test_trending_lists_are_listed_apart(client):
+    call = _mcp(client, _sign_in(client)["access_token"])
+    old = db.find_watch("bilibili", "bilibili:popular")  # an earlier test's starter set may follow it already
+    wid = old["id"] if old else db.add_watch("trending", "bilibili", "bilibili:popular", "Popular")
+    db.insert_clips([{"id": "bilibili:BV1hot", "watch_id": wid, "site": "bilibili", "url": "https://b/1",
+                      "title": "热门", "views": 500000, "likes": 40000, "pubdate": time.time() - 7200,
+                      "category": "生活", "rank": 1, "status": "old"}])
+    trend = _tool(call, "list_trending")["videos"]
+    assert [v["id"] for v in trend] == ["bilibili:BV1hot"] and trend[0]["topic"] == "生活" and trend[0]["rank"] == 1
+    assert "bilibili:BV1hot" not in [v["id"] for v in _tool(call, "list_new_videos")["videos"]]
+    assert _tool(call, "list_new_videos", min_hot=101)["videos"] == []
+    db.delete_watch(wid)  # other tests follow bilibili:popular themselves
+
+
+def test_new_videos_by_title_language(client):
+    call = _mcp(client, _sign_in(client)["access_token"])
+    wid = db.add_watch("channel", "youtube", "https://www.youtube.com/@langtest", "Lang test")
+    now = time.time()
+    db.insert_clips([{"id": "youtube:vi1", "watch_id": wid, "site": "youtube", "url": "https://y/vi1",
+                      "title": "Món ăn đường phố Sài Gòn", "views": 900, "pubdate": now - 3600, "status": "new"},
+                     {"id": "youtube:fr1", "watch_id": wid, "site": "youtube", "url": "https://y/fr1",
+                      "title": "Recette facile pour les enfants", "views": 900, "pubdate": now - 3600,
+                      "status": "new"}])
+    vi = _tool(call, "list_new_videos", source_id=wid, language="vi")["videos"]
+    assert [v["id"] for v in vi] == ["youtube:vi1"] and vi[0]["language"] == "vi"
+    both = _tool(call, "list_new_videos", source_id=wid)["videos"]
+    assert {v["language"] for v in both} == {"vi", "fr"}
+    db.delete_watch(wid)
+
+
+def test_transcript_of_srt_vtt_and_ass(tmp_path):
+    srt = tmp_path / "a.zh.srt"
+    srt.write_text("1\n00:00:00,000 --> 00:00:01,000\n<i>你好</i>\n\n2\n00:00:01,000 --> 00:00:02,000\n你好\n\n"
+                   "3\n00:00:02,000 --> 00:00:03,000\n世界\n", encoding="utf-8")
+    assert connector.transcript(srt) == "你好\n世界"
+    vtt = tmp_path / "b.vi_VN.vtt"
+    vtt.write_text("WEBVTT\nKind: captions\n\n00:00.000 --> 00:01.000\nxin chào\n", encoding="utf-8")
+    assert connector.transcript(vtt) == "xin chào"
+    ass = tmp_path / "c.ass"
+    ass.write_text("[Events]\nDialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{\\an8}dòng một\\Ndòng hai\n",
+                   encoding="utf-8")
+    assert connector.transcript(ass) == "dòng một dòng hai"
+    assert connector._sub_lang("subtitles.ai-zh.srt") == "ai-zh"

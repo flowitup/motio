@@ -1,26 +1,30 @@
-"""Nguồn theo dõi: kênh / playlist YouTube, không gian Bilibili, tìm kiếm đã lưu, xếp hạng Bilibili → trang "Video mới".
+"""Nguồn theo dõi: kênh / playlist YouTube, không gian Bilibili, tài khoản và hashtag TikTok, Page Facebook, tìm kiếm
+đã lưu (YouTube, Bilibili, Facebook), xếp hạng → trang "Video mới".
 
-yt-dlp chỉ liệt kê được kênh và tìm kiếm trên YouTube, Bilibili; Douyin, Facebook chỉ tải từng video (dán link
-vào Tạo video). Danh sách phẳng (extract_flat) không có ngày đăng, nên "mới" = chưa thấy bao giờ.
+yt-dlp liệt kê kênh và tìm kiếm trên YouTube, Bilibili và tài khoản TikTok (`tiktok.com/@tên`, không cần đăng nhập);
+từ khoá và Page Facebook, hashtag TikTok đọc trong Chrome không giao diện (facebook.py, tiktok.py; Page Facebook cần
+cookie của chính anh). Danh sách phẳng
+(extract_flat) của YouTube không có ngày đăng, nên "mới" = chưa thấy bao giờ.
 Bảng xếp hạng / thịnh hành / "mỗi tuần một xem" của Bilibili (kind "trending") đọc qua API công khai, xem trending.py.
 """
-import json
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from urllib.parse import parse_qs, quote_plus, urlparse
+from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 
 import httpx
 from yt_dlp import YoutubeDL
 
-from . import accounts, db, douyin_feed, feeds, kuaishou_feed, llm, search, topic, trending, weibo_feed
+from . import accounts, db, douyin_feed, facebook, feeds, search, tiktok, trending
 from .i18n import tr
 
 KINDS = ("channel", "playlist", "space", "search", "trending", "account")
-SITES = ("youtube", "bilibili")
+SITES = ("youtube", "bilibili", "tiktok", "facebook")
+SEARCH_SITES = ("youtube", "bilibili", "facebook")  # a keyword can be followed there
 # the other trending lists; Bilibili's is trending.py
-FEEDS = {"kuaishou": kuaishou_feed, "douyin": douyin_feed, "weibo": weibo_feed, "acfun": feeds, "pearvideo": feeds}
+FEEDS = {"douyin": douyin_feed, "acfun": feeds, "pearvideo": feeds}
+DROPPED = ("kuaishou", "weibo")  # no longer read (owner, 2026-12-28): a source followed before says so when checked
 FIRST_TAKE = 10  # nguồn mới thêm: hiện 10 video mới nhất mỗi danh sách, phần còn lại coi như đã thấy
 TRENDING_TAKE = 20  # bảng xếp hạng mới thêm: hiện 20 video đầu bảng
 PER_LIST = 15  # mỗi lần kiểm tra đọc tối đa 15 mục đầu của mỗi danh sách
@@ -29,16 +33,26 @@ MAX_WATCHES = 50
 YT_TABS = ("videos", "shorts")  # kênh YouTube: theo dõi cả video thường và Shorts
 # Tìm kiếm YouTube đã bỏ sắp xếp theo ngày: lọc "tải lên tháng này" + chỉ video (tuần này hay trả về rỗng)
 YT_THIS_MONTH = "EgQIBBAB"
-VIDEO_IE = {"youtube": "Youtube", "bilibili": "BiliBili"}
+VIDEO_IE = {"youtube": "Youtube", "bilibili": "BiliBili", "tiktok": "TikTok"}
 # A flat YouTube list has no upload time, but the channel's / playlist's RSS feed has it for its latest 15 videos
 YT_FEED = "https://www.youtube.com/feeds/videos.xml"
 _FEED_ENTRY = re.compile(r"<yt:videoId>([\w-]+)</yt:videoId>.*?<published>([^<]+)</published>", re.S)
 
 _YT_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com"}
 _YT_CHANNEL = re.compile(r"^/(@[^/]+|channel/UC[\w-]+|c/[^/]+|user/[^/]+)")
-NOT_A_LIST = "This is a link to a single video: paste a channel or playlist link, or use Projects → New video"
-UNSUPPORTED = ("Only YouTube channels and playlists, Bilibili spaces, Kuaishou / Douyin / Weibo accounts or search "
-               "keywords can be followed. Facebook and other sites: paste each video link in Projects → New video")
+_TT_HOSTS = {"tiktok.com", "www.tiktok.com", "m.tiktok.com"}
+_TT_USER = re.compile(r"^/@([\w.-]{2,30})/?(?:video/(\d+))?")
+_TT_TAG = re.compile(r"^/tag/([^/?#]{1,100})")
+_FB_HOSTS = {"facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com"}
+# the first part of a Facebook path that is not a Page or a person
+_FB_NOT_PAGE = {"watch", "reel", "reels", "search", "groups", "events", "login", "share", "story.php", "photo",
+                "photo.php", "video.php", "permalink.php", "hashtag", "marketplace", "gaming", "help", "pages", "l.php"}
+# sources read in a headless Chrome: the scheduled round reads each at most every 3 hours
+BROWSER_SOURCES = {("facebook", "search"), ("facebook", "channel"), ("tiktok", "search")}
+NOT_A_LIST = "This is a link to a single video: paste a channel or playlist link"
+UNSUPPORTED = ("Only YouTube channels and playlists, Bilibili spaces, Facebook Pages, TikTok / Douyin accounts, "
+               "TikTok hashtags or search keywords can be followed")
+DROPPED_SITE = "Motio no longer reads {site}: remove this source"
 BILI_BLOCKED = ("Bilibili blocks requests without a login: pick a browser or set a cookie file in "
                 "Settings → Browser cookies")
 _BLOCK = re.compile(r"\b(412|352|401)\b")
@@ -55,21 +69,22 @@ def classify(text: str, site: str = "youtube") -> dict:
     text = " ".join((text or "").split())
     if not text:
         raise ValueError(tr("Paste a channel / playlist link or enter search keywords"))
-    if got := accounts.identify(text):  # a Kuaishou / Douyin / Weibo account page
+    if got := accounts.identify(text):  # a Douyin account page
         return {"kind": "account", "site": got[0], "target": accounts.target(*got), "name": None}
     if text.startswith(trending.PREFIX):  # "bilibili:ranking:181", "bilibili:popular", "bilibili:weekly"
         return {"kind": "trending", "site": "bilibili", "target": text, "name": trending.name(text)}
-    if text.startswith(kuaishou_feed.PREFIX):  # "kuaishou:featured"
-        return {"kind": "trending", "site": "kuaishou", "target": text, "name": kuaishou_feed.name(text)}
     if text.startswith(douyin_feed.PREFIX):  # "douyin:feed"
         return {"kind": "trending", "site": "douyin", "target": text, "name": douyin_feed.name(text)}
     if feeds.is_target(text):  # "acfun:rank", "acfun:channel:63", "pearvideo:home"
         return {"kind": "trending", "site": feeds.site(text), "target": text, "name": feeds.name(text)}
-    if text.startswith(weibo_feed.PREFIX):  # "weibo:hot"
-        return {"kind": "trending", "site": "weibo", "target": text, "name": weibo_feed.name(text)}
+    if site == "tiktok" and text.startswith(("#", "＃")):  # a TikTok hashtag
+        tag = tiktok.clean_tag(text)
+        return {"kind": "search", "site": "tiktok", "target": tag, "name": f"#{tag}"}
+    if site == "tiktok" and (m := re.fullmatch(r"@?([\w.-]{2,30})", text)):  # a bare TikTok handle
+        return {"kind": "channel", "site": "tiktok", "target": f"https://www.tiktok.com/@{m[1]}", "name": f"@{m[1]}"}
     if not re.match(r"^https?://", text, re.I):
-        if site not in SITES:
-            raise ValueError(tr("Search works only on YouTube or Bilibili, not {site}", site=site))
+        if site not in SEARCH_SITES:
+            raise ValueError(tr("Search works only on YouTube, Bilibili or Facebook, not {site}", site=site))
         return {"kind": "search", "site": site, "target": text[:200], "name": text[:200]}
     u = urlparse(text)
     host = (u.hostname or "").lower()
@@ -95,6 +110,25 @@ def classify(text: str, site: str = "youtube") -> dict:
     elif host == "search.bilibili.com" and q.get("keyword"):
         query = " ".join(q["keyword"][0].split())[:200]
         return {"kind": "search", "site": "bilibili", "target": query, "name": query}
+    elif host in _TT_HOSTS and (m := _TT_TAG.match(u.path)):
+        tag = tiktok.clean_tag(unquote(m[1]))
+        return {"kind": "search", "site": "tiktok", "target": tag, "name": f"#{tag}"}
+    elif host in _TT_HOSTS and (m := _TT_USER.match(u.path)):
+        if m[2]:
+            raise ValueError(tr(NOT_A_LIST))
+        return {"kind": "channel", "site": "tiktok", "target": f"https://www.tiktok.com/@{m[1]}", "name": f"@{m[1]}"}
+    elif host in _FB_HOSTS:
+        if "/search" in u.path and q.get("q"):
+            query = " ".join(q["q"][0].split())[:200]
+            return {"kind": "search", "site": "facebook", "target": query, "name": query}
+        first = u.path.strip("/").split("/")[0]
+        if "/reel/" in u.path or "/videos/" in u.path or first in ("watch", "reel", "video.php"):
+            raise ValueError(tr(NOT_A_LIST))
+        if first == "profile.php" and re.fullmatch(r"\d{5,20}", (q.get("id") or [""])[0]):
+            return {"kind": "channel", "site": "facebook", "name": None,
+                    "target": f"https://www.facebook.com/profile.php?id={q['id'][0]}"}
+        if re.fullmatch(r"[\w.-]{2,80}", first) and first.lower() not in _FB_NOT_PAGE:
+            return {"kind": "channel", "site": "facebook", "target": f"https://www.facebook.com/{first}", "name": None}
     raise ValueError(tr(UNSUPPORTED))
 
 
@@ -127,7 +161,7 @@ def _opts(site: str, n: int | None = None) -> dict:
 
 
 def _urls(w: dict) -> list[str]:
-    if w["kind"] in ("trending", "account"):  # đọc bằng trending.fetch / accounts.fetch, không qua yt-dlp
+    if w["kind"] in ("trending", "account") or (w["site"], w["kind"]) in BROWSER_SOURCES:  # không qua yt-dlp
         return []
     if w["kind"] == "channel" and w["site"] == "youtube":
         return [f"{w['target']}/{tab}" for tab in YT_TABS]
@@ -152,7 +186,9 @@ def _https(url: str | None) -> str | None:
 
 
 def _thumb(e: dict) -> str | None:
-    return _https(e.get("thumbnail") or ((e.get("thumbnails") or [{}])[-1] or {}).get("url"))
+    thumbs = [t for t in e.get("thumbnails") or [] if isinstance(t, dict) and t.get("url")]
+    cover = next((t["url"] for t in thumbs if t.get("id") == "cover"), None)  # TikTok: the still cover, not the GIF
+    return _https(e.get("thumbnail") or cover or (thumbs[-1]["url"] if thumbs else None))
 
 
 def av_to_bv(aid: int) -> str:
@@ -175,6 +211,11 @@ def _clip(e: dict, w: dict, owner: str | None) -> dict | None:
         if not url.startswith("http"):
             url = f"https://www.youtube.com/watch?v={vid}"
         thumb = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+    elif w["site"] == "tiktok":
+        if not re.fullmatch(r"\d{6,25}", str(vid)):
+            return None
+        if "/video/" not in url:
+            url = f"{w['target']}/video/{vid}"
     else:
         m = re.search(r"bilibili\.com/video/(BV\w+|av(\d+))", url)
         if not m:
@@ -184,7 +225,7 @@ def _clip(e: dict, w: dict, owner: str | None) -> dict | None:
     return {"id": f"{w['site']}:{vid}", "watch_id": w["id"], "site": w["site"], "url": _https(url),
             "title": (e.get("title") or "").strip(), "uploader": e.get("channel") or e.get("uploader") or owner,
             "duration": e.get("duration") or None, "views": e.get("view_count"), "thumbnail": thumb,
-            "pubdate": _stamp(e)}
+            "likes": e.get("like_count"), "comments": e.get("comment_count"), "pubdate": _stamp(e)}
 
 
 def _stamp(e: dict) -> float | None:
@@ -226,7 +267,9 @@ def _details(c: dict) -> dict:
         return {**c, "status": "retry" if _BLOCK.search(str(e)) else "old"}
     return {**c, "title": (info.get("title") or "").strip(), "uploader": info.get("uploader") or c["uploader"],
             "duration": info.get("duration") or c["duration"], "views": info.get("view_count") or c["views"],
-            "thumbnail": _thumb(info) or c["thumbnail"], "pubdate": c.get("pubdate") or _stamp(info)}
+            "thumbnail": _thumb(info) or c["thumbnail"], "pubdate": c.get("pubdate") or _stamp(info),
+            "likes": info.get("like_count") or c.get("likes"),
+            "comments": info.get("comment_count") or c.get("comments")}
 
 
 def _short(e: Exception, site: str) -> str:
@@ -238,6 +281,10 @@ def _short(e: Exception, site: str) -> str:
 
 def check(w: dict) -> dict:
     """Đọc lại một nguồn, lưu video chưa thấy. Lần đầu: 10 video mới nhất mỗi danh sách, phần còn lại = đã thấy."""
+    if w["site"] in DROPPED:  # followed before Kuaishou and Weibo were dropped: say so, delete nothing
+        error = tr(DROPPED_SITE, site=w["site"].capitalize())
+        db.update_watch(w["id"], last_error=error)
+        return {"new": [], "error": error}
     first = not w["last_checked"]
     found: dict[str, dict] = {}
     owner, errors, ok = None, [], False
@@ -245,8 +292,7 @@ def check(w: dict) -> dict:
     if w["kind"] == "trending":
         try:
             batch = FEEDS.get(w["site"], trending).fetch(w["target"])
-        except (trending.TrendingError, kuaishou_feed.FeedError, douyin_feed.FeedError,
-                weibo_feed.FeedError, ValueError) as e:
+        except (trending.TrendingError, douyin_feed.FeedError, ValueError) as e:
             errors.append(str(e)[:300])
         else:
             ok = True
@@ -261,6 +307,17 @@ def check(w: dict) -> dict:
             ok = True
             for i, c in enumerate(batch):
                 found[c["id"]] = {**c, "watch_id": w["id"], "status": "old" if first and i >= FIRST_TAKE else "new"}
+    if (w["site"], w["kind"]) in BROWSER_SOURCES:
+        read = {("facebook", "search"): facebook.search_videos, ("facebook", "channel"): facebook.page_videos,
+                ("tiktok", "search"): tiktok.tag_videos}[(w["site"], w["kind"])]
+        try:
+            batch = read(w["target"], PER_LIST, w["id"])
+        except (facebook.FeedError, tiktok.FeedError, ValueError) as e:
+            errors.append(str(e)[:300])
+        else:
+            ok = True
+            for i, c in enumerate(batch):
+                found[c["id"]] = {**c, "status": "old" if first and i >= FIRST_TAKE else "new"}
     for url in _urls(w):
         try:
             with YoutubeDL(_opts(w["site"], PER_LIST)) as y:
@@ -273,6 +330,8 @@ def check(w: dict) -> dict:
             dates = _feed_dates(w, info)
         if w["kind"] != "search":
             owner = owner or info.get("channel") or info.get("uploader") or info.get("title")
+            if w["site"] == "tiktok" and owner and not owner.startswith("@"):
+                owner = f"@{owner}"  # a TikTok list has no uploader: its title is the handle
         batch = [c for c in (_clip(e, w, owner) for e in _entries(info)[:PER_LIST]) if c]
         for i, c in enumerate(batch):
             c["status"] = "old" if first and i >= FIRST_TAKE else "new"
@@ -292,7 +351,7 @@ def check(w: dict) -> dict:
         fresh = [done.get(c["id"], c) for c in fresh]
     fresh = [c for c in fresh if c["status"] != "retry"]
     db.insert_clips(fresh)
-    if w["kind"] == "space":  # không gian Bilibili không trả tên kênh: lấy từ trang video
+    if w["kind"] == "space" or w["site"] == "facebook":  # không trả tên kênh / Page: lấy từ trang video
         owner = owner or next((c["uploader"] for c in fresh if c["uploader"]), None)
     fields = {"last_error": " · ".join(errors) or None}
     if ok:
@@ -303,102 +362,24 @@ def check(w: dict) -> dict:
     return {"new": [c["id"] for c in fresh if c["status"] == "new"], "error": fields["last_error"]}
 
 
-# ---------- tiêu đề Pháp + điểm ----------
-SCORE_SYSTEM = """Tu es rédacteur en chef d'une chaîne francophone (TikTok, Reels, Shorts) de vidéos explicatives
-qui partent de vidéos trouvées en ligne (YouTube, Bilibili), sur tous les thèmes. Tu réponds uniquement en JSON."""
-
-SCORE_PROMPT = """Voici de nouvelles vidéos publiées par des chaînes et des recherches suivies. Pour CHAQUE vidéo :
-- title_fr : titre français court et accrocheur du sujet, factuel, sans inventer de détails (max 90 caractères)
-- score : 0–100, intérêt pour un public français ET potentiel comme source d'une vidéo explicative de 60–90 s
-  (images parlantes, sujet qu'on peut expliquer et remettre en contexte). Baisse le score pour les clips
-  musicaux, les podcasts face caméra, les directs, les compilations sans sujet et la publicité.
-- reason : 5–12 mots expliquant le score
-
-Une durée null est inconnue (fréquent pour les Shorts) : ne baisse pas le score pour autant.
-Pour une vidéo d'un classement Bilibili (catégorie, likes, âge en heures), le score mesure aussi le potentiel d'un
-doublage ou d'un commentaire en français : paroles claires et courtes, situation compréhensible sans connaître la
-Chine, peu de texte incrusté. Un classement dit ce qui buzze, pas ce qu'on a le droit de reprendre : ne le
-suppose pas.
-
-Réponds avec une liste JSON d'objets {{"id", "title_fr", "score", "reason"}}.
-
-Vidéos :
-{items}"""
+def _resting(w: dict, now: float) -> bool:
+    """A Facebook keyword or Page, a TikTok hashtag open a whole browser page: the scheduled round reads each at most
+    every 3 hours."""
+    return ((w["site"], w["kind"]) in BROWSER_SOURCES and bool(w["last_checked"])
+            and now - w["last_checked"] < facebook.SEARCH_REST)
 
 
-def _int(v) -> int | None:
-    try:
-        return max(0, min(100, int(v)))
-    except (TypeError, ValueError):
-        return None
-
-
-def _trend_fields(c: dict) -> dict:
-    """Catégorie, likes et âge d'une vidéo de classement (absents des autres sources)."""
-    out = {"catégorie": c.get("category"), "likes": c.get("likes"),
-           "âge_h": round((time.time() - c["pubdate"]) / 3600) if c.get("pubdate") else None}
-    return {k: v for k, v in out.items() if v is not None}
-
-
-def score(clips: list[dict]) -> int:
-    """Tiêu đề Pháp + điểm cho video mới: một lần gọi Claude (effort thấp) mỗi lô 20, 4 lô song song."""
-    def run(batch: list[dict]) -> int:
-        lines = "\n".join(json.dumps({"id": c["id"], "plateforme": c["site"], "chaîne": c["uploader"],
-                                      "format": "Short" if "/shorts/" in (c["url"] or "") else "vidéo",
-                                      "durée_s": int(c["duration"]) if c["duration"] else None,
-                                      "vues": c["views"], "titre": c["title"],
-                                      **_trend_fields(c)}, ensure_ascii=False) for c in batch)
-        result = llm.ask_json(SCORE_PROMPT.format(items=lines), SCORE_SYSTEM, effort="low", light=True)
-        by_id = {r.get("id"): r for r in result if isinstance(r, dict)} if isinstance(result, list) else {}
-        for c in batch:
-            r = by_id.get(c["id"], {})
-            db.score_clip(c["id"], str(r.get("title_fr") or "")[:120] or None, _int(r.get("score")),
-                          str(r.get("reason") or "")[:200] or None)
-        return len(batch)
-
-    batches = [clips[i:i + 20] for i in range(0, len(clips), 20)]
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        return sum(ex.map(run, batches))
-
-
-def check_all(ids: list[int] | None = None) -> dict:
-    """Kiểm tra mọi nguồn đang bật (hoặc các nguồn `ids`), rồi chấm điểm video mới. Trả số liệu."""
+def check_all(ids: list[int] | None = None, auto: bool = False) -> dict:
+    """Kiểm tra mọi nguồn đang bật (hoặc các nguồn `ids`). Trả số liệu; "fresh" = id các video mới.
+    `auto`: lượt theo lịch, bỏ qua nguồn đang nghỉ (nguồn đọc bằng Chrome: tối đa 3 giờ một lần)."""
+    now = time.time()
     watches = [w for w in db.list_watches() if (w["id"] in ids if ids is not None else w["enabled"])]
+    if auto:
+        watches = [w for w in watches if not _resting(w, now)]
     new, errors = [], {}
     for w in watches:
         r = check(w)
         new += r["new"]
         if r["error"]:
             errors[str(w["id"])] = r["error"]
-    out = {"checked": len(watches), "new": len(new), "errors": errors}
-    todo = [c for c in map(db.get_clip, new) if c and c["title"]]
-    if todo:
-        try:
-            out["scored"] = score(todo)
-        except llm.LLMError as e:
-            out["score_error"] = str(e)[:300]
-    return out
-
-
-# ---------- làm video ----------
-def produce(cid: str, duration: int = 80, links_only: bool | None = None, mute_voice: bool = True,
-            subject: str | None = None) -> int:
-    """Dự án chủ đề từ một video mới: link của video + tiêu đề làm chủ đề. LookupError / ValueError.
-
-    links_only: None (mặc định) hoặc False = tìm thêm video cho chủ đề; True = chỉ dùng video này. Không còn khai báo
-    quyền nguồn (chủ, 2026-10-18: video từ đâu cũng được).
-    mute_voice (mặc định): tiếng gốc của nguồn (giọng tiếng Trung) im hẳn dưới giọng đọc Pháp, `meta.mute_source`.
-    subject: chủ đề chủ đã sửa ở trang "Video mới"; None = tiêu đề của video, "" = chỉ dùng link.
-    """
-    c = db.get_clip(cid)
-    if not c:
-        raise LookupError(tr("Video not found"))
-    title_fr, title = c.get("title_fr") or "", c.get("title") or ""
-    if subject is None:
-        subject = f"{title_fr} ({title})" if title_fr and title and title_fr != title else title_fr or title
-    pid = topic.create(subject, [c["url"]], bool(links_only), duration)
-    db.set_clip_status(cid, "used", pid)
-    db.update_project(pid, log=tr("From Followed: {source} · {url}", source=c.get("watch_name") or c["site"],
-                                  url=c["url"]),
-                      meta={"clip": cid, "mute_source": bool(mute_voice)})
-    return pid
+    return {"checked": len(watches), "new": len(new), "errors": errors, "fresh": new}

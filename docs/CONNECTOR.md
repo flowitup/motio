@@ -8,20 +8,26 @@ Off by default (`CONNECTOR_ENABLED`). While it is off, every connector path answ
 
 ## What Claude can do
 
-Six tools, all read-only except picking and downloading. There is no tool that posts, deletes, changes a setting,
-makes a video or spends money.
+Nine tools, all read-only except picking, downloading and recording where a pick stands (taken, done). There is no
+tool that posts, deletes, changes a setting, makes a video or spends money.
 
 | Tool | What it does |
 |---|---|
-| `list_new_videos(hours, source_id, limit)` | New videos of the Feed (followed sources and Trending lists) seen in the last hours (default 48, at most 50 videos) |
+| `list_new_videos(hours, source_id, platform, min_hot, language, limit)` | New videos of followed channels, accounts and searches seen in the last hours (default 48), hottest first, with views, likes, comments, `hot` and the title's `language`; `language` (vi, fr, de, en, zh) keeps one |
+| `list_trending(source_id, platform, hours, limit)` | Videos on the followed trending lists (Douyin hot board, Bilibili rankings…), hottest first |
 | `list_sources()` | The followed sources: channels, accounts, keywords, trending lists |
 | `check_sources()` | Starts a check of the followed sources now, in the background (same as "Check now") |
-| `pick_video(video_id)` | Marks a video as picked and downloads it on the engine, once |
+| `pick_video(video_id, note, lang)` | Picks a video for a video in `lang` (`fr` or `de`, default `fr`) with a note, and downloads it on the engine, once |
+| `get_idea(video_id)` | The idea card of a picked video: numbers, the owner's note and language, the source's own subtitles as text (at most 2 languages, 20,000 characters each); marks the pick "taken" |
+| `mark_done(video_id, url)` | Content made a video from this idea; `url` is its https link (optional). The owner sees it under Picked → Done and gets a Slack message |
 | `get_video(video_id)` | Download state; once ready: title, length, size, the source's own subtitles when it has some, and download links that last one hour |
-| `list_picked()` | Picked videos not yet used |
+| `list_picked(state)` | Picked videos, with counts: `waiting` (Content has not read the idea), `taken`, `done` |
 
-The app shows the same "Picked for Claude" mark: a pick in the app (Feed, Trending, Scan) shows in `list_picked`, and a
-pick in the chat shows in the app.
+`hot` (0-100) comes from the video's own numbers (`motio/hot.py`): views per hour since it was posted, plus likes and
+comments per view. Motio makes no model call; Content judges the ideas.
+
+The app shows the same "Picked for Content" mark: a pick in the app (Feed, Scan) shows in `list_picked`, and a
+pick in the chat shows in the app. The app's Picked page lists the picks by where they stand.
 
 ## How it is reached
 
@@ -85,5 +91,9 @@ The address to paste in claude.ai is `CONNECTOR_URL` + `/mcp` (Settings shows it
   registration allow-list, full flow (sign-in, code, token, refresh rotation, revoke), wrong / expired tokens, lockout,
   tools, pick and download (faked), signed links (tampered, other key, expired, outside the folder).
 - A real MCP SDK client against a local engine: sign-in, six tools, a real Bilibili download and its signed link.
+- 2026-12-28, a real MCP SDK client (`mcp` 2.4, Streamable HTTP) against a local engine fed from the cloud with no
+  account: sign-in, all nine tools, `pick_video` with a note and `lang` fr, `get_idea` (state taken, the Facebook
+  video's own subtitles as text), `mark_done` with a link (state done), and four real downloads (Facebook, TikTok,
+  Bilibili, Douyin) served by their signed `/dl/` links.
 - Not checked: claude.ai itself (token exchange with custom connectors has had bugs reported in 2026), downloads from a
   datacenter IP other than Bilibili, the frozen engine.

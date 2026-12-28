@@ -7,13 +7,16 @@ site, so the limits are the sites' own:
 | YouTube  | channel, playlist (yt-dlp)                 | ytsearch / hashtag page (yt-dlp)          |
 | Bilibili | space (yt-dlp + video pages)               | tag search, most played of 7 days (trending.py, up to 20) |
 | Douyin   | accounts.py (f2 signs the request)         | its own search (login), else so.douyin.com in Chrome |
-| Kuaishou | accounts.py (the owner's own cookies)      | its search page, the owner's own cookies  |
-| Weibo    | accounts.py (guest session)                | its search, the same guest session        |
+
+A scan reads one batch of `limit` videos per line. "Scan next" (`more`) starts the next batch of the same lines, from
+`offset`, and keeps the rows read so far, so a long list is read 100 at a time (owner, 2026-12-28: "có thể set offset để
+quét nhanh hơn, nghĩa là quét 100 video 1 lần"). Facebook gives a visitor about 30 videos and no more.
 
 A scan runs in a background thread and is read by polling (`view`); the rows are `clip`-shaped dicts with views and
 likes when the site gives them. "Download selected" and "Follow" are done by the app through the Tools downloads and
 `/api/watches`, so a scan itself never downloads anything.
 """
+import re
 import threading
 import time
 import uuid
@@ -21,16 +24,19 @@ from urllib.parse import quote
 
 from yt_dlp import YoutubeDL
 
-from . import accounts, douyin_feed, trending, watch, weibo_feed
+from . import accounts, douyin_feed, facebook, hot, language, tiktok, trending, watch
 from .i18n import tr
 
-PLATFORMS = ("youtube", "bilibili", "douyin", "kuaishou", "weibo")
+PLATFORMS = ("youtube", "bilibili", "douyin", "tiktok", "facebook")  # Kuaishou, Weibo dropped (owner, 2026-12-28)
 MODES = {"youtube": ("account", "keyword", "hashtag"), "bilibili": ("account", "keyword", "hashtag"),
-         "douyin": ("account", "keyword", "hashtag"), "kuaishou": ("account", "keyword", "hashtag"),
-         "weibo": ("account", "keyword", "hashtag")}
+         "douyin": ("account", "keyword", "hashtag"),
+         "tiktok": ("account", "hashtag"),  # its tag page in a headless Chrome; its search shows a visitor nothing
+         "facebook": ("account", "keyword")}  # a Page needs the owner's own Facebook cookies; its search does not
 MAX_LINES = 10
+DAYS = (0, 7, 30, 90)  # "posted within" choices of the scan form, 0 = any time
 LIMITS = (20, 50, 100)
-DEFAULT_LIMIT = 50
+DEFAULT_LIMIT = 100  # owner, 2026-12-28: "quét 100 video 1 lần"
+MAX_OFFSET = 900  # a line is read up to its 1000th video, a batch at a time
 KEEP_JOBS = 8
 BILI_DETAILS = 40  # a Bilibili space lists links only: this many video pages are read for title, views, date
 
@@ -45,7 +51,8 @@ class Stopped(RuntimeError):
 
 def options() -> dict:
     return {"platforms": [{"site": s, "modes": list(MODES[s])} for s in PLATFORMS], "limits": list(LIMITS),
-            "default_limit": DEFAULT_LIMIT, "max_lines": MAX_LINES}
+            "default_limit": DEFAULT_LIMIT, "max_lines": MAX_LINES, "languages": list(language.LANGUAGES),
+            "days": list(DAYS)}
 
 
 def _lines(text: str) -> list[str]:
@@ -72,10 +79,12 @@ def check(site: str, mode: str, text: str, limit: int) -> tuple[list[str], int]:
 
 
 # ---------- one line ----------
-def _ytdlp(site: str, url: str, limit: int, w: dict) -> list[dict]:
-    with YoutubeDL(watch._opts(site, limit)) as y:
+def _ytdlp(site: str, url: str, limit: int, w: dict, offset: int = 0) -> list[dict]:
+    with YoutubeDL(watch._opts(site, offset + limit) | {"playliststart": offset + 1}) as y:
         info = y.extract_info(url, download=False) or {}
     owner = info.get("channel") or info.get("uploader")
+    if site == "tiktok" and not owner and info.get("title"):  # a TikTok list's title is the handle
+        owner = "@" + str(info["title"]).lstrip("@")
     batch = [c for c in (watch._clip(e, w, owner) for e in watch._entries(info)[:limit]) if c]
     if site == "bilibili" and batch:  # a space lists links only
         from concurrent.futures import ThreadPoolExecutor
@@ -86,41 +95,50 @@ def _ytdlp(site: str, url: str, limit: int, w: dict) -> list[dict]:
     return batch
 
 
-def _account(site: str, line: str, limit: int) -> list[dict]:
+def _account(site: str, line: str, limit: int, offset: int = 0) -> list[dict]:
     if site in accounts.SITES:
-        _name, rows = accounts.fetch(site, accounts.parse(site, line), limit)
-        return rows
+        _name, rows = accounts.fetch(site, accounts.parse(site, line), offset + limit)
+        return rows[offset:offset + limit]
+    if site == "facebook":  # a Page link or its bare name, with the owner's own Facebook cookies
+        page = line if re.match(r"^https?://", line, re.I) else f"https://www.facebook.com/{line.strip('@/ ')}"
+        w = watch.classify(page, site)
+        if w["site"] != "facebook" or w["kind"] != "channel":
+            raise ValueError(tr("This link is not a {site} channel, playlist or account", site=site))
+        return facebook.page_videos(w["target"], limit, offset=offset)
     w = watch.classify(line, site)
     if w["site"] != site or w["kind"] not in ("channel", "playlist", "space"):
         raise ValueError(tr("This link is not a {site} channel, playlist or account", site=site))
     rows: list[dict] = []
     for url in watch._urls({**w, "id": None}):
-        rows += _ytdlp(site, url, limit, {**w, "id": None})
+        rows += _ytdlp(site, url, limit, {**w, "id": None}, offset)
     return rows
 
 
-def _tag(site: str, mode: str, line: str, limit: int) -> list[dict]:
+def _tag(site: str, mode: str, line: str, limit: int, offset: int = 0) -> list[dict]:
     word = line.lstrip("#＃").strip()
     if not word:
         raise ValueError(tr("Enter a hashtag or keyword"))
-    if site == "kuaishou":  # its search page, with the owner's own cookies
-        return accounts.search_kuaishou(word, limit)
     if site == "douyin":  # its own general search, signed by f2; Douyin wants the owner's login for it
-        return douyin_feed.search(word, limit)
-    if site == "weibo":  # its own search, the same guest session the hot feed uses
-        return weibo_feed.search(word, limit)
+        return douyin_feed.search(word, offset + limit)[offset:]
+    if site == "facebook":  # its video search page in a headless Chrome, then each video's own page
+        return facebook.search_videos(word, limit, offset=offset)
+    if site == "tiktok":  # its tag page in a headless Chrome, then each video's own page
+        return tiktok.tag_videos(word, limit, offset=offset)
     if site == "bilibili":  # its search, the most played of the last 7 days
-        rows = trending.fetch(f"bilibili:tag:{word}", limit)
+        rows = trending.search_tag(word, offset, limit)
         return [{**c, "watch_id": None} for c in rows]
     w = {"id": None, "site": "youtube", "kind": "search", "target": word}
-    url = f"https://www.youtube.com/hashtag/{quote(word)}" if mode == "hashtag" else f"ytsearch{limit}:{word}"
-    return _ytdlp("youtube", url, limit, w)
+    url = f"https://www.youtube.com/hashtag/{quote(word)}" if mode == "hashtag" else f"ytsearch{offset + limit}:{word}"
+    return _ytdlp("youtube", url, limit, w, offset)
 
 
-def _read(site: str, mode: str, line: str, limit: int) -> list[dict]:
+def _read(site: str, mode: str, line: str, limit: int, offset: int = 0) -> list[dict]:
     try:
-        return _account(site, line, limit) if mode == "account" else _tag(site, mode, line, limit)
-    except (accounts.AccountError, trending.TrendingError, douyin_feed.FeedError, weibo_feed.FeedError) as e:
+        if mode == "account":
+            return _account(site, line, limit, offset)
+        return _tag(site, mode, line, limit, offset)
+    except (accounts.AccountError, trending.TrendingError, douyin_feed.FeedError, facebook.FeedError,
+            tiktok.FeedError) as e:
         raise RuntimeError(str(e)) from e
 
 
@@ -128,10 +146,12 @@ def _words(keyword: str) -> list[str]:
     return (keyword or "").lower().split()
 
 
-def _matches(c: dict, words: list[str]) -> bool:
-    """Every word of the optional keyword is in the title or the account's name."""
+def _matches(c: dict, words: list[str], lang: str = "", since: float = 0) -> bool:
+    """Every word of the optional keyword is in the title or the account's name, the title is in `lang` (when one is
+    chosen) and the video was posted after `since` (a video with no date is kept: some lists do not say)."""
     text = f"{c.get('title') or ''} {c.get('uploader') or ''}".lower()
-    return all(w in text for w in words)
+    return (all(w in text for w in words) and (not lang or language.detect(c.get("title")) == lang)
+            and (not since or not c.get("pubdate") or c["pubdate"] >= since))
 
 
 def _row(c: dict, line: str) -> dict:
@@ -139,15 +159,20 @@ def _row(c: dict, line: str) -> dict:
     vid = str(c["id"]).partition(":")[2] or str(c["id"])
     return {"id": c["id"], "video_id": vid, "site": c["site"], "url": c["url"], "title": c.get("title") or "",
             "uploader": c.get("uploader") or "", "duration": c.get("duration"), "views": c.get("views"),
-            "likes": c.get("likes"), "pubdate": c.get("pubdate"), "thumbnail": c.get("thumbnail"), "source": line}
+            "likes": c.get("likes"),
+            "comments": c.get("comments"), "pubdate": c.get("pubdate"), "thumbnail": c.get("thumbnail"), "source": line,
+            "language": language.detect(c.get("title")), "hot": hot.score(c, time.time())}
 
 
 # ---------- the job ----------
-def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keyword: str = "") -> None:
+def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keyword: str = "", lang: str = "",
+         days: int = 0, offset: int = 0, carry: list[dict] | None = None, carry_read: int = 0) -> None:
     stop = _stops[job_id]
-    rows: dict[str, dict] = {}
+    rows: dict[str, dict] = {r["id"]: r for r in carry or []}
     read: set[str] = set()
+    more = False
     words = _words(keyword)
+    since = time.time() - days * 86400 if days else 0
     errors: list[str] = []
     try:
         for i, line in enumerate(lines):
@@ -155,17 +180,20 @@ def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keywor
                 raise Stopped
             _set(job_id, message=tr("Reading {n} of {total}: {line}", n=i + 1, total=len(lines), line=line[:60]))
             try:
-                for c in _read(site, mode, line, limit):
+                batch = _read(site, mode, line, limit, offset)
+                more = more or bool(batch)
+                for c in batch:
                     read.add(c["id"])
-                    if _matches(c, words):
+                    if _matches(c, words, lang, since):
                         rows.setdefault(c["id"], _row(c, line))
             except Exception as e:  # one bad line does not stop the others
                 errors.append(f"{line[:60]}: {watch._short(e, site)[:240]}")
-            _set(job_id, rows=list(rows.values()), errors=list(errors), read=len(read))
+            _set(job_id, rows=list(rows.values()), errors=list(errors), read=carry_read + len(read))
         status = "done" if rows or read or not errors else "failed"
     except Stopped:
         status = "stopped"
-    _set(job_id, status=status, message=None, finished_at=time.time())
+    _set(job_id, status=status, message=None, finished_at=time.time(),
+         more=more and status == "done" and offset + limit <= MAX_OFFSET)
 
 
 def _set(job_id: str, **fields) -> None:
@@ -174,14 +202,24 @@ def _set(job_id: str, **fields) -> None:
             _jobs[job_id].update(fields)
 
 
-def start(site: str, mode: str, text: str, limit: int = DEFAULT_LIMIT, keyword: str = "") -> dict:
+def start(site: str, mode: str, text: str, limit: int = DEFAULT_LIMIT, keyword: str = "", lang: str = "",
+          days: int = 0, offset: int = 0, carry: list[dict] | None = None, carry_read: int = 0) -> dict:
     """Begin a scan in the background. ValueError when the request is not usable.
 
-    `keyword` is optional: only the videos read whose title (or account name) holds every one of its words are kept,
-    and `read` says how many were read before that, so an empty table can tell "nothing matched" from "nothing found".
+    Three optional filters keep a scan from drowning in unrelated videos (owner, 2026-12-28: "vẫn bị quá loãng khó tìm
+    video"): `keyword`, every one of its words in the title (or account name); `lang`, the title's language
+    (motio/language.py); `days`, posted in the last so many days. `read` says how many videos were read before the
+    filters, so an empty table can tell "nothing matched" from "nothing found". `offset` skips the first videos of each
+    line (the batches read before); `carry` are their rows, kept in front of the new ones.
     """
     lines, limit = check(site, mode, text, limit)
     keyword = " ".join((keyword or "").split())[:100]
+    if lang and lang not in language.LANGUAGES:
+        raise ValueError(tr("Language must be one of {choices}", choices=", ".join(language.LANGUAGES)))
+    if days not in DAYS:
+        raise ValueError(tr("Posted within must be one of {choices} days", choices=", ".join(map(str, DAYS))))
+    if not 0 <= offset <= MAX_OFFSET:
+        raise ValueError(tr("A scan reads at most {n} videos per line", n=MAX_OFFSET + limit))
     job_id = uuid.uuid4().hex[:12]
     with _lock:
         for old in sorted(_jobs.values(), key=lambda j: j["created_at"])[:-(KEEP_JOBS - 1)]:
@@ -189,13 +227,26 @@ def start(site: str, mode: str, text: str, limit: int = DEFAULT_LIMIT, keyword: 
                 _jobs.pop(old["id"], None)
                 _stops.pop(old["id"], None)
         _jobs[job_id] = {"id": job_id, "site": site, "mode": mode, "lines": lines, "limit": limit, "keyword": keyword,
-                         "read": 0, "status": "running",
-                         "message": tr("Starting…"), "rows": [], "errors": [], "created_at": time.time(),
+                         "lang": lang, "days": days, "offset": offset, "more": False,
+                         "read": carry_read, "status": "running",
+                         "message": tr("Starting…"), "rows": list(carry or []), "errors": [], "created_at": time.time(),
                          "finished_at": None}
         _stops[job_id] = threading.Event()
-    threading.Thread(target=_run, args=(job_id, site, mode, lines, limit, keyword), daemon=True,
-                     name="motio-scan").start()
+    args = (job_id, site, mode, lines, limit, keyword, lang, days, offset, carry, carry_read)
+    threading.Thread(target=_run, args=args, daemon=True, name="motio-scan").start()
     return view(job_id)
+
+
+def more(job_id: str) -> dict:
+    """The next batch of a finished scan: the same lines and filters from the next video on, its rows kept.
+    KeyError when the scan is gone, ValueError when it is still running or has no more to read."""
+    job = view(job_id)
+    if job["status"] == "running":
+        raise ValueError(tr("Wait for this scan to finish"))
+    if not job.get("more"):
+        raise ValueError(tr("These lines have no more videos to read"))
+    return start(job["site"], job["mode"], "\n".join(job["lines"]), job["limit"], job["keyword"], job["lang"],
+                 job["days"], job["offset"] + job["limit"], job["rows"], job["read"])
 
 
 def view(job_id: str) -> dict:

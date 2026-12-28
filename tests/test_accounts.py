@@ -1,22 +1,17 @@
-"""Accounts (motio/accounts.py): the videos of a Weibo / Douyin / Kuaishou account, followed or scanned."""
-import json
+"""Accounts (motio/accounts.py): the videos of a Douyin account, followed or scanned; and the Scan screen's job.
 
+Kuaishou and Weibo were read here too until the owner dropped both sites (2026-12-28)."""
 import httpx
 import pytest
 
-from motio import accounts, db, douyin, douyin_feed, kuaishou_feed, scan, search, watch, weibo_feed
+from motio import accounts, db, douyin, douyin_feed, scan, search, watch
 
 SEC = "MS4wLjABAAAAv7iSuuXDJGDvJkmH_vWkzzCpzTlOqeHq0uT2jXx4tT4"
-MP4 = "http://f.video.weibocdn.com/o0/a.mp4?label=mp4_hd&Expires=1792357547&ssig=x"
-KS_MP4 = "https://v23-3.kwaicdn.com/upic/2026/08/22/a.mp4?pkey=abc"
 
 
 @pytest.fixture(autouse=True)
 def clean(monkeypatch):
     monkeypatch.setattr(accounts, "_PAUSE", 0)
-    monkeypatch.setattr(weibo_feed, "_PAUSE", 0)
-    for store in (weibo_feed._store(), kuaishou_feed._store()):
-        store.unlink(missing_ok=True)
     with db.conn() as c:
         c.execute("DELETE FROM clip")
         c.execute("DELETE FROM watch")
@@ -28,14 +23,8 @@ def clean(monkeypatch):
 
 # ---------- which account a link means ----------
 @pytest.mark.parametrize("text,got", [
-    ("https://weibo.com/u/3266943013", ("weibo", "3266943013")),
-    ("https://weibo.com/3266943013", ("weibo", "3266943013")),
-    ("https://m.weibo.cn/u/3266943013", ("weibo", "3266943013")),
-    ("https://www.kuaishou.com/profile/3xnh5duxe4aafxk", ("kuaishou", "3xnh5duxe4aafxk")),
-    ("https://live.kuaishou.com/profile/3xnh5duxe4aafxk/", ("kuaishou", "3xnh5duxe4aafxk")),
     (f"https://www.douyin.com/user/{SEC}?from_tab_name=main", ("douyin", SEC)),
     (f"https://www.iesdouyin.com/share/user/{SEC}", ("douyin", SEC)),
-    ("weibo:user:3266943013", ("weibo", "3266943013")),
     (f"douyin:user:{SEC}", ("douyin", SEC)),
 ])
 def test_identify(text, got):
@@ -43,8 +32,8 @@ def test_identify(text, got):
     assert accounts.identify(text, expand=False) == got
 
 
-@pytest.mark.parametrize("text", ["", "panda", "https://weibo.com/3266943013/RnhjgpzL7",  # a post, not an account
-                                  "https://www.kuaishou.com/short-video/3xaaaaaaaaaaaaa",
+@pytest.mark.parametrize("text", ["", "panda", "https://weibo.com/u/3266943013", "weibo:user:3266943013",
+                                  "https://www.kuaishou.com/profile/3xnh5duxe4aafxk",
                                   "https://www.douyin.com/video/7512345678901234567", "https://evil.example/u/3266943013",
                                   "weibo:hot", "kuaishou:featured"])
 def test_identify_ignores_other_links(text):
@@ -72,121 +61,11 @@ def test_a_share_link_is_followed_only_inside_the_site(monkeypatch):
 
 
 def test_parse_takes_a_link_or_a_bare_id():
-    assert accounts.parse("weibo", "3266943013") == "3266943013"
-    assert accounts.parse("kuaishou", "https://www.kuaishou.com/profile/3xnh5duxe4aafxk") == "3xnh5duxe4aafxk"
     assert accounts.parse("douyin", SEC) == SEC
-    for site, text in (("weibo", "abc"), ("douyin", "123"), ("weibo", f"https://www.douyin.com/user/{SEC}"),
-                       ("youtube", "x")):
+    assert accounts.parse("douyin", f"https://www.douyin.com/user/{SEC}") == SEC
+    for site, text in (("douyin", "123"), ("weibo", "3266943013"), ("kuaishou", "3xnh5duxe4aafxk"), ("youtube", "x")):
         with pytest.raises(ValueError):
             accounts.parse(site, text)
-
-
-# ---------- Weibo ----------
-def _post(mid, **kw):
-    media = {"duration": 8, "mp4_hd_url": MP4, "online_users_number": 8781}
-    page = {"object_type": "video", "page_pic": f"https://wx4.sinaimg.cn/{mid}.jpg", "media_info": media}
-    post = {"mblogid": mid, "user": {"idstr": "3266943013", "screen_name": "央视网"}, "text_raw": f"视频 {mid}",
-            "attitudes_count": 22, "created_at": "Sun Oct 18 21:20:00 +0800 2026", "page_info": page}
-    return {**post, **kw}
-
-
-@pytest.fixture
-def weibo_site(monkeypatch):
-    state = {"pages": [[_post("RnhjgpzL7"), _post("Rnhb97TyA")], [_post("RngW6hWfg")]], "calls": [], "guest": True}
-
-    def handler(req: httpx.Request) -> httpx.Response:
-        state["calls"].append(str(req.url))
-        if req.url.host == "passport.weibo.com":
-            headers = {"set-cookie": "SUB=guest-sub; Domain=.weibo.com; Path=/"} if state["guest"] else {}
-            return httpx.Response(200, text="ok", headers=headers)
-        if "SUB=" not in req.headers.get("cookie", ""):
-            return httpx.Response(403, text="forbidden")
-        page = int(req.url.params.get("cursor") or 0) if req.url.params.get("cursor") != "0" else 0
-        data = {"list": state["pages"][page], "next_cursor": str(page + 1) if page + 1 < len(state["pages"]) else "0"}
-        return httpx.Response(200, json={"ok": 1, "data": data})
-
-    monkeypatch.setattr(accounts, "_transport", httpx.MockTransport(handler))
-    monkeypatch.setattr(weibo_feed, "_transport", httpx.MockTransport(handler))
-    return state
-
-
-def test_weibo_account_lists_every_video_with_views_and_keeps_short_ones(weibo_site):
-    name, rows = accounts.fetch("weibo", "3266943013")
-    assert name == "央视网"
-    assert sorted(r["id"] for r in rows) == ["weibo:RngW6hWfg", "weibo:Rnhb97TyA", "weibo:RnhjgpzL7"]
-    r = rows[0]
-    assert (r["views"], r["likes"], r["duration"], r["site"]) == (8781, 22, 8, "weibo")  # 8 s is kept
-    assert r["url"] == "https://weibo.com/3266943013/RnhjgpzL7" and r["rank"] == 1
-    assert weibo_feed.media_url("RnhjgpzL7") == MP4  # "Make video" can fetch the file
-
-
-def test_weibo_asks_for_the_guest_session_first_and_says_so_when_it_fails(weibo_site):
-    weibo_site["guest"] = False
-    with pytest.raises(accounts.AccountError, match="Weibo"):
-        accounts.fetch("weibo", "3266943013")
-
-
-# ---------- Kuaishou ----------
-def _ks(pid, **kw):
-    photo = {"id": pid, "duration": 12000, "caption": f"视频 {pid}", "viewCount": "1.6万", "likeCount": "2354",
-             "timestamp": 1_787_549_981_003, "coverUrl": f"https://p2.a.yximgs.com/{pid}.jpg", "photoUrl": KS_MP4}
-    return {"type": 1, "author": {"id": "u1", "name": "作者"}, "photo": {**photo, **kw}}
-
-
-@pytest.fixture
-def kuaishou_site(monkeypatch):
-    state = {"feeds": [_ks("3xaaaaaaaaaaaaa"), _ks("3xbbbbbbbbbbbbb")], "data": None, "calls": [],
-             "cookies": {"did": "web_1"}}
-
-    def handler(req: httpx.Request) -> httpx.Response:
-        state["calls"].append(req)
-        op = json.loads(req.content)["operationName"]
-        body = state["data"] or {op: {"result": 1, "pcursor": "no_more", "feeds": state["feeds"]}}
-        return httpx.Response(200, json={"data": body})
-
-    monkeypatch.setattr(accounts, "_transport", httpx.MockTransport(handler))
-    monkeypatch.setattr(search, "site_cookies", lambda domain: state["cookies"] if domain == "kuaishou.com" else {})
-    return state
-
-
-def test_kuaishou_account_uses_the_owners_cookies(kuaishou_site):
-    name, rows = accounts.fetch("kuaishou", "3xnh5duxe4aafxk")
-    assert name == "作者" and [r["id"] for r in rows] == ["kuaishou:3xaaaaaaaaaaaaa", "kuaishou:3xbbbbbbbbbbbbb"]
-    assert (rows[0]["views"], rows[0]["likes"], rows[0]["duration"]) == (16000, 2354, 12)
-    req = kuaishou_site["calls"][0]
-    assert "did=web_1" in req.headers["cookie"] and req.headers["referer"].endswith("/profile/3xnh5duxe4aafxk")
-    assert kuaishou_feed.media_url("3xaaaaaaaaaaaaa") == KS_MP4
-
-
-def test_kuaishou_without_a_login_does_not_even_ask(kuaishou_site):
-    kuaishou_site["cookies"] = {}
-    with pytest.raises(accounts.AccountError, match="your own login"):
-        accounts.fetch("kuaishou", "3xnh5duxe4aafxk")
-    assert kuaishou_site["calls"] == []
-
-
-def test_kuaishou_captcha_is_reported_not_worked_around(kuaishou_site):
-    kuaishou_site["data"] = {"result": 400002, "url": "https://captcha.zt.kuaishou.com/iframe/index.html?x=1"}
-    with pytest.raises(accounts.AccountError, match="slider captcha"):
-        accounts.fetch("kuaishou", "3xnh5duxe4aafxk")
-    assert len(kuaishou_site["calls"]) == 1  # no retry loop against the check
-
-
-def test_kuaishou_keyword_search_uses_the_same_cookies_and_search_page(kuaishou_site):
-    rows = accounts.search_kuaishou("美食")
-    assert [r["id"] for r in rows] == ["kuaishou:3xaaaaaaaaaaaaa", "kuaishou:3xbbbbbbbbbbbbb"]
-    req = kuaishou_site["calls"][0]
-    sent = json.loads(req.content)
-    assert sent["operationName"] == "visionSearchPhoto" and sent["variables"]["keyword"] == "美食"
-    assert sent["variables"]["page"] == "search" and "did=web_1" in req.headers["cookie"]
-    assert kuaishou_feed.media_url("3xaaaaaaaaaaaaa") == KS_MP4
-
-
-def test_kuaishou_keyword_search_without_a_login_does_not_even_ask(kuaishou_site):
-    kuaishou_site["cookies"] = {}
-    with pytest.raises(accounts.AccountError, match="your own login"):
-        accounts.search_kuaishou("美食")
-    assert kuaishou_site["calls"] == []
 
 
 # ---------- Douyin ----------
@@ -234,38 +113,59 @@ def test_douyin_empty_answer_says_why_it_may_be(monkeypatch):
 
 
 # ---------- followed accounts ----------
-def test_follow_an_account_and_check_it(weibo_site):
-    wid = watch.add("https://weibo.com/u/3266943013")
+def _fake_douyin(rows_by_call):
+    calls = iter(rows_by_call)
+
+    def read(ident, take):
+        return "某某", next(calls)
+    return read
+
+
+def _row(pid, t=1_787_549_981):
+    return {"id": f"douyin:{pid}", "site": "douyin", "url": f"https://www.douyin.com/video/{pid}",
+            "title": f"视频 {pid}", "uploader": "某某", "duration": 9, "views": 100, "likes": 3, "pubdate": t,
+            "thumbnail": None}
+
+
+def test_follow_an_account_and_check_it(monkeypatch):
+    first = [_row("7500000000000000001"), _row("7500000000000000002")]
+    then = [_row("7500000000000000003"), _row("7500000000000000001")]
+    monkeypatch.setitem(accounts.READERS, "douyin", _fake_douyin([first, then]))
+    wid = watch.add(f"https://www.douyin.com/user/{SEC}")
     w = db.get_watch(wid)
-    assert (w["kind"], w["site"], w["target"]) == ("account", "weibo", "weibo:user:3266943013")
+    assert (w["kind"], w["site"], w["target"]) == ("account", "douyin", f"douyin:user:{SEC}")
     with pytest.raises(ValueError, match="already"):
-        watch.add("https://weibo.com/3266943013")
+        watch.add(f"douyin:user:{SEC}")
     r = watch.check(w)
-    assert len(r["new"]) == 3 and r["error"] is None
-    assert db.get_watch(wid)["name"] == "央视网"
-    weibo_site["pages"] = [[_post("Rnew00001"), _post("RnhjgpzL7")], [_post("RngW6hWfg")]]
-    assert watch.check(db.get_watch(wid))["new"] == ["weibo:Rnew00001"]  # only what was not seen
+    assert len(r["new"]) == 2 and r["error"] is None
+    assert watch.check(db.get_watch(wid))["new"] == ["douyin:7500000000000000003"]  # only what was not seen
 
 
-def test_a_followed_account_that_fails_keeps_its_error(kuaishou_site):
-    kuaishou_site["cookies"] = {}
-    wid = watch.add("https://www.kuaishou.com/profile/3xnh5duxe4aafxk")
-    r = watch.check(db.get_watch(wid))
-    assert r["new"] == [] and "your own login" in r["error"]
-    assert db.get_watch(wid)["last_error"] and not db.get_watch(wid)["last_checked"]
+def test_a_kuaishou_or_weibo_source_followed_before_says_it_is_no_longer_read():
+    for site, target in (("kuaishou", "kuaishou:user:3xnh5duxe4aafxk"), ("weibo", "weibo:hot")):
+        wid = db.add_watch("account" if site == "kuaishou" else "trending", site, target, site)
+        r = watch.check(db.get_watch(wid))
+        assert r["new"] == [] and "no longer" in r["error"]
+        assert db.get_watch(wid)["last_error"] == r["error"]  # kept, not deleted: the owner removes it
+
+
+def test_kuaishou_and_weibo_links_cannot_be_followed():
+    for link in ("https://www.kuaishou.com/profile/3xnh5duxe4aafxk", "https://weibo.com/u/3266943013"):
+        with pytest.raises(ValueError):
+            watch.add(link)
 
 
 # ---------- the cookie reader ----------
 def test_site_cookies_reads_only_the_asked_site(tmp_path, monkeypatch):
     jar = tmp_path / "cookies.txt"
     jar.write_text("# Netscape HTTP Cookie File\n"
-                   ".kuaishou.com\tTRUE\t/\tTRUE\t2000000000\tdid\tweb_1\n"
+                   ".douyin.com\tTRUE\t/\tTRUE\t2000000000\tsessionid\tweb_1\n"
                    ".example.com\tTRUE\t/\tTRUE\t2000000000\tsecret\tno\n", encoding="utf-8")
     monkeypatch.setenv("YTDLP_COOKIES_FILE", str(jar))
-    assert search.site_cookies("kuaishou.com") == {"did": "web_1"}
+    assert search.site_cookies("douyin.com") == {"sessionid": "web_1"}
     monkeypatch.setenv("YTDLP_COOKIES_FILE", str(tmp_path / "missing.txt"))
     monkeypatch.delenv("YTDLP_COOKIES_FROM_BROWSER", raising=False)
-    assert search.site_cookies("kuaishou.com") == {}
+    assert search.site_cookies("douyin.com") == {}
 
 
 def test_douyin_f2_is_not_loaded_by_the_tests():
@@ -284,47 +184,70 @@ def _wait(job_id):
     raise AssertionError("scan did not finish")
 
 
+@pytest.fixture
+def douyin_account(monkeypatch):
+    rows = [_row("7500000000000000001"), _row("7500000000000000002"), _row("7500000000000000003")]
+    rows[1]["title"] = "街头美食 成都"
+
+    def read(ident, take):
+        if ident != SEC:
+            raise accounts.AccountError("Douyin gave no videos for this account (private, empty, or it wants a login)")
+        return "某某", [dict(r) for r in rows]
+    monkeypatch.setitem(accounts.READERS, "douyin", read)
+    return rows
+
+
 def test_scan_checks_its_input():
-    assert scan.check("weibo", "account", "3266943013\n\n3266943013", 50) == (["3266943013"], 50)
+    assert scan.check("douyin", "account", f"{SEC}\n\n{SEC}", 50) == ([SEC], 50)
     assert scan.check("youtube", "hashtag", "roblox", 7)[1] == scan.DEFAULT_LIMIT
-    for site, mode, text in (("tiktok", "account", "x"), ("kuaishou", "profile", "x"), ("weibo", "account", " \n "),
-                             ("weibo", "account", "\n".join(str(10000 + i) for i in range(11)))):
+    for site, mode, text in (("tiktok", "keyword", "x"), ("douyin", "profile", "x"), ("douyin", "account", " \n "),
+                             ("weibo", "account", "3266943013"), ("kuaishou", "keyword", "美食"),
+                             ("douyin", "account", "\n".join(f"{SEC}{i}" for i in range(11)))):
         with pytest.raises(ValueError):
             scan.check(site, mode, text, 50)
 
 
-def test_scan_reads_each_line_and_keeps_going_after_a_bad_one(weibo_site):
-    job = scan.start("weibo", "account", "3266943013\nnot-an-id", 50)
-    v = _wait(job["id"])
+def test_scan_reads_each_line_and_keeps_going_after_a_bad_one(douyin_account):
+    v = _wait(scan.start("douyin", "account", f"{SEC}\nnot-an-id", 50)["id"])
     assert v["status"] == "done" and len(v["rows"]) == 3
     assert len(v["errors"]) == 1 and v["errors"][0].startswith("not-an-id")
     r = v["rows"][0]
-    assert (r["video_id"], r["views"], r["likes"], r["source"]) == ("RnhjgpzL7", 8781, 22, "3266943013")
-    assert set(r) >= {"id", "url", "title", "uploader", "duration", "pubdate", "thumbnail"}
+    assert (r["video_id"], r["views"], r["likes"], r["source"]) == ("7500000000000000001", 100, 3, SEC)
+    assert set(r) >= {"id", "url", "title", "uploader", "duration", "pubdate", "thumbnail", "hot", "language"}
 
 
-def test_scan_optional_keyword_keeps_only_matching_videos(weibo_site):
-    v = _wait(scan.start("weibo", "account", "3266943013", 50, "  RNHB97  视频 ")["id"])
-    assert v["keyword"] == "RNHB97 视频" and v["read"] == 3
-    assert [r["video_id"] for r in v["rows"]] == ["Rnhb97TyA"]
-    # no keyword: nothing is dropped
-    assert len(_wait(scan.start("weibo", "account", "3266943013", 50)["id"])["rows"]) == 3
+def test_scan_optional_keyword_keeps_only_matching_videos(douyin_account):
+    v = _wait(scan.start("douyin", "account", SEC, 50, "  成都  美食 ")["id"])
+    assert v["keyword"] == "成都 美食" and v["read"] == 3
+    assert [r["video_id"] for r in v["rows"]] == ["7500000000000000002"]
+    assert len(_wait(scan.start("douyin", "account", SEC, 50)["id"])["rows"]) == 3  # no keyword: nothing dropped
 
 
-def test_scan_keyword_with_no_match_is_done_not_failed(weibo_site):
-    v = _wait(scan.start("weibo", "account", "3266943013", 50, "nothing like this")["id"])
+def test_scan_language_and_days_filters(douyin_account):
+    import time
+    douyin_account[0]["title"] = "How to make the best noodles"
+    douyin_account[2]["pubdate"] = time.time() - 60 * 86400
+    v = _wait(scan.start("douyin", "account", SEC, 50, lang="zh", days=30)["id"])
+    assert v["read"] == 3 and [r["video_id"] for r in v["rows"]] == []  # the fixture's dates are old
+    douyin_account[1]["pubdate"] = time.time() - 86400
+    v = _wait(scan.start("douyin", "account", SEC, 50, lang="zh", days=30)["id"])
+    assert (v["lang"], v["days"]) == ("zh", 30) and [r["video_id"] for r in v["rows"]] == ["7500000000000000002"]
+
+
+def test_scan_keyword_with_no_match_is_done_not_failed(douyin_account):
+    v = _wait(scan.start("douyin", "account", SEC, 50, "nothing like this")["id"])
     assert v["status"] == "done" and v["rows"] == [] and v["read"] == 3 and v["errors"] == []
 
 
-def test_scan_fails_when_every_line_fails():
-    v = _wait(scan.start("weibo", "account", "nope", 50)["id"])
+def test_scan_fails_when_every_line_fails(douyin_account):
+    v = _wait(scan.start("douyin", "account", "nope", 50)["id"])
     assert v["status"] == "failed" and v["rows"] == [] and v["errors"]
 
 
 def test_scan_hashtag_and_keyword_use_the_platform_search(monkeypatch):
     calls = []
 
-    def ytdlp(site, url, limit, w):
+    def ytdlp(site, url, limit, w, offset=0):
         calls.append((site, url, limit))
         return [{"id": "youtube:abc", "site": "youtube", "url": "https://www.youtube.com/watch?v=abc", "title": "t",
                  "uploader": "u", "duration": 60, "views": 5, "likes": None, "pubdate": None, "thumbnail": None}]
@@ -335,44 +258,24 @@ def test_scan_hashtag_and_keyword_use_the_platform_search(monkeypatch):
     assert [c[1] for c in calls] == ["https://www.youtube.com/hashtag/roblox", "ytsearch20:roblox"]
 
 
-def test_scan_kuaishou_keyword_and_hashtag_go_to_its_search(monkeypatch):
-    asked = []
-
-    def fake(word, take=50):
-        asked.append((word, take))
-        return [{"id": "kuaishou:3xaaaaaaaaaaaaa", "site": "kuaishou", "url": "https://www.kuaishou.com/short-video/3xaaaaaaaaaaaaa",
-                 "title": "t", "views": 9}]
-
-    monkeypatch.setattr(accounts, "search_kuaishou", fake)
-    assert _wait(scan.start("kuaishou", "keyword", "美食", 20)["id"])["rows"][0]["views"] == 9
-    assert _wait(scan.start("kuaishou", "hashtag", "#美食", 20)["id"])["status"] == "done"
-    assert asked == [("美食", 20), ("美食", 20)]
-
-
-def test_scan_douyin_and_weibo_keyword_go_to_their_search(monkeypatch):
+def test_scan_douyin_keyword_goes_to_its_search(monkeypatch):
     asked = []
 
     def douyin_search(word, take=50):
-        asked.append(("douyin", word, take))
+        asked.append((word, take))
         return [{"id": "douyin:7512345678901234567", "site": "douyin",
                  "url": "https://www.douyin.com/video/7512345678901234567", "title": "t", "views": 7}]
 
-    def weibo_search(word, take=50):
-        asked.append(("weibo", word, take))
-        return [{"id": "weibo:RnhjgpzL7", "site": "weibo", "url": "https://weibo.com/3266943013/RnhjgpzL7",
-                 "title": "t", "likes": 3}]
-
     monkeypatch.setattr(douyin_feed, "search", douyin_search)
-    monkeypatch.setattr(weibo_feed, "search", weibo_search)
     assert _wait(scan.start("douyin", "keyword", "美食", 20)["id"])["rows"][0]["views"] == 7
-    assert _wait(scan.start("weibo", "hashtag", "#猫", 20)["id"])["rows"][0]["likes"] == 3
-    assert asked == [("douyin", "美食", 20), ("weibo", "猫", 20)]
+    assert _wait(scan.start("douyin", "hashtag", "#猫", 20)["id"])["status"] == "done"
+    assert asked == [("美食", 20), ("猫", 20)]
 
 
 def test_scan_offers_accounts_and_search_on_every_platform():
     modes = {p["site"]: p["modes"] for p in scan.options()["platforms"]}
-    assert set(modes) == set(scan.PLATFORMS)
-    for site in scan.PLATFORMS:
+    assert set(modes) == set(scan.PLATFORMS) and not {"kuaishou", "weibo"} & set(modes)
+    for site in set(scan.PLATFORMS) - {"tiktok", "facebook"}:  # see test_tiktok_facebook.py
         assert {"account", "keyword", "hashtag"} <= set(modes[site])
 
 
@@ -390,12 +293,68 @@ def test_scan_can_be_stopped(monkeypatch):
     import threading
     gate = threading.Event()
 
-    def slow(site, mode, line, limit):
+    def slow(site, mode, line, limit, offset=0):
         gate.wait(5)
         return []
 
     monkeypatch.setattr(scan, "_read", slow)
-    job = scan.start("weibo", "account", "10000001\n10000002", 50)
+    job = scan.start("douyin", "account", f"{SEC}\n{SEC}2", 50)
     assert scan.stop(job["id"])["status"] == "running"
     gate.set()
     assert _wait(job["id"])["status"] == "stopped"
+
+
+def test_scan_next_batch_reads_from_the_offset_and_keeps_the_rows(monkeypatch):
+    asked = []
+
+    def read(site, mode, line, limit, offset=0):
+        asked.append((line, limit, offset))
+        if offset >= 4:
+            return []
+        return [{"id": f"douyin:75{offset + i:017d}", "site": "douyin", "url": f"https://www.douyin.com/video/{i}",
+                 "title": f"t{offset + i}", "views": offset + i} for i in range(limit)]
+
+    monkeypatch.setattr(scan, "_read", read)
+    first = _wait(scan.start("douyin", "keyword", "美食", 20)["id"])
+    assert len(first["rows"]) == 20 and first["more"] and first["offset"] == 0
+    with pytest.raises(ValueError, match="no more"):
+        scan.more(_wait(scan.start("douyin", "keyword", "猫", 20, offset=20)["id"])["id"])
+    second = _wait(scan.more(first["id"])["id"])
+    assert second["offset"] == 20 and second["read"] == 20
+    assert [r["title"] for r in second["rows"]] == [f"t{i}" for i in range(20)]  # nothing new past 4: kept rows only
+    assert not second["more"]
+    assert asked[0] == ("美食", 20, 0) and asked[-1] == ("美食", 20, 20)
+
+
+def test_scan_offset_reaches_each_reader(monkeypatch):
+    seen = {}
+
+    def fake(key):
+        def read(*args, **kw):
+            seen[key] = args[1:] + tuple(kw.values())
+            return []
+        return read
+
+    monkeypatch.setattr(scan.tiktok, "tag_videos", fake("tiktok"))
+    monkeypatch.setattr(scan.facebook, "search_videos", fake("fb"))
+    monkeypatch.setattr(scan.trending, "search_tag", fake("bili"))
+    monkeypatch.setattr(douyin_feed, "search", fake("douyin"))
+    for site in ("tiktok", "bilibili", "douyin"):
+        scan._read(site, "hashtag", "#x", 100, 200)
+    scan._read("facebook", "keyword", "x", 100, 200)
+    assert seen == {"tiktok": (100, 200), "fb": (100, 200), "bili": (200, 100), "douyin": (300,)}
+
+
+def test_tiktok_and_facebook_batches_read_only_their_window(monkeypatch):
+    wanted = []
+
+    def items(tag, want):
+        wanted.append(want)
+        return [("cook", str(7 * 10**18 + i)) for i in range(want)]
+
+    monkeypatch.setattr(scan.tiktok, "tag_items", items)
+    monkeypatch.setattr(scan.tiktok, "video", lambda user, vid, watch_id=None: {"id": vid})
+    assert [int(r["id"]) - 7 * 10**18 for r in scan.tiktok.tag_videos("x", 3, offset=5)] == [5, 6, 7]
+    assert wanted == [8]  # the page is scrolled for 8, only the last 3 are read
+    monkeypatch.setattr(scan.facebook, "video_ids", lambda w: pytest.fail("past what Facebook shows: not read"))
+    assert scan.facebook.search_videos("x", 10, offset=scan.facebook.MAX_IDS) == []

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from yt_dlp.utils import DownloadError
 
-from motio import bilibili_dl, config, douyin, haokan, kuaishou, platforms, search, settings
+from motio import bilibili_dl, config, douyin, haokan, platforms, search, settings
 
 JAR = ("# Netscape HTTP Cookie File\n"
        ".bilibili.com\tTRUE\t/\tTRUE\t2000000000\tSESSDATA\tsecret\n")
@@ -305,11 +305,6 @@ def test_source_short_falls_back_to_1080(monkeypatch):
 
 
 # ---------- Chinese sites besides Bilibili and Douyin (platforms.py, haokan.py) ----------
-def test_a_weibo_link_is_given_to_yt_dlp_in_the_shape_it_understands(tmp_path):
-    search.download("https://weibo.com/2/detail/5354603969514346", tmp_path, cookies=True)
-    assert FakeYDL.urls == ["https://m.weibo.cn/detail/5354603969514346"]
-
-
 def test_a_short_xiaohongshu_link_is_followed_first(monkeypatch, tmp_path):
     followed = []
     monkeypatch.setattr(platforms, "expand", lambda url: followed.append(url) or "https://www.xiaohongshu.com/explore/ab12")
@@ -327,13 +322,6 @@ def test_haokan_links_do_not_go_through_yt_dlp(monkeypatch, tmp_path):
     monkeypatch.setattr(haokan, "download", fake)
     info = search.download("https://haokan.baidu.com/v?vid=123", tmp_path, 480, cookies=True)
     assert info["platform"] == "Haokan" and seen == [("https://haokan.baidu.com/v?vid=123", 480)] and FakeYDL.opts == []
-
-
-def test_kuaishou_says_to_add_the_file_instead_of_trying(monkeypatch, tmp_path):
-    monkeypatch.setattr(kuaishou, "tool", lambda: None)  # videodl not installed
-    with pytest.raises(RuntimeError, match="Kuaishou.*add the file"):
-        search.download("https://v.kuaishou.com/AbCdEf", tmp_path, cookies=True)
-    assert FakeYDL.opts == []
 
 
 @pytest.mark.parametrize("url,site", [("https://www.xiaohongshu.com/explore/ab12", "Xiaohongshu"),
@@ -356,17 +344,17 @@ def test_a_xiaohongshu_link_without_its_token_says_to_paste_the_full_link(tmp_pa
 
 
 def test_a_picture_saved_instead_of_a_video_is_not_returned(monkeypatch, tmp_path):
-    class Pictures(FakeYDL):  # Weibo post with only pictures: yt-dlp leaves a .jpg under the post id
+    class Pictures(FakeYDL):  # a post with only pictures: yt-dlp leaves a .jpg under the post id
         def extract_info(self, url, download=False, process=True):
-            (self.out / "Weibo_1.jpg").write_bytes(b"jpeg")
-            return {"id": "1", "extractor_key": "Weibo"}
+            (self.out / "XiaoHongShu_1.jpg").write_bytes(b"jpeg")
+            return {"id": "1", "extractor_key": "XiaoHongShu"}
 
         def prepare_filename(self, info):
-            return str(self.out / "Weibo_1.jpg")
+            return str(self.out / "XiaoHongShu_1.jpg")
 
     monkeypatch.setattr(search, "YoutubeDL", Pictures)
     with pytest.raises(RuntimeError, match="only pictures"):
-        search.download("https://m.weibo.cn/detail/5354603969514346", tmp_path, cookies=True)
+        search.download("https://www.xiaohongshu.com/explore/ab12?xsec_token=T", tmp_path, cookies=True)
     assert list(tmp_path.iterdir()) == []
 
 
@@ -401,10 +389,7 @@ def test_xigua_cookies_set_by_the_user_are_used_before_douyin(monkeypatch, tmp_p
     assert FakeYDL.urls == ["https://www.ixigua.com/7359024563227656714/"]
 
 
-def test_no_video_formats_on_weibo_or_xiaohongshu_with_token_gets_a_hint(tmp_path):
-    FakeYDL.fail = DownloadError("[Weibo] 1: No video formats found!; please report this issue")
-    with pytest.raises(RuntimeError, match="Weibo gave no video.*only pictures.*cookies"):
-        search.download("https://m.weibo.cn/detail/5354603969514346", tmp_path, cookies=True)
+def test_no_video_formats_on_xiaohongshu_with_token_gets_a_hint(tmp_path):
     FakeYDL.fail = DownloadError("[XiaoHongShu] ab12: No video formats found!")
     with pytest.raises(RuntimeError, match="Xiaohongshu gave no video"):
         search.download("https://www.xiaohongshu.com/explore/ab12?xsec_token=T", tmp_path)

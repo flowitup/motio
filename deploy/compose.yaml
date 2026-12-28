@@ -63,7 +63,7 @@ services:
       # Postiz trong stack (COMPOSE_PROFILES=postiz) qua mạng nội bộ; Postiz nơi khác: đặt POSTIZ_INTERNAL_URL.
       POSTIZ_URL: ${POSTIZ_INTERNAL_URL:-http://postiz:5000/api}
       POSTIZ_API_KEY: ${POSTIZ_API_KEY:-}
-      # File cookie (Netscape cookies.txt) cho Kuaishou, YouTube, không gian Bilibili: chép vào volume dữ liệu,
+      # File cookie (Netscape cookies.txt) cho YouTube, không gian Bilibili: chép vào volume dữ liệu,
       # vd. /data/cookies/cookies.txt (docs/DEPLOY.md mục 3b). Trống = không dùng cookie.
       YTDLP_COOKIES_FILE: ${YTDLP_COOKIES_FILE:-}
       # Connector cho Claude (docs/CONNECTOR.md): mặc định tắt; địa chỉ mặc định là https://$MOTIO_DOMAIN.

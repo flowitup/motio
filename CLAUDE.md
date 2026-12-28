@@ -1,10 +1,10 @@
 # Motio
 
-A personal desktop app (macOS + Windows, one owner, not a SaaS) that makes French videos: from a topic or links, from
-videos on Chinese platforms (dub, explainer, clip), from AI pictures, or drawn in code (Studio). It finds sources
-(yt-dlp, f2), transcribes (Whisper), writes the script (Claude), voices it (ElevenLabs or Gemini), renders (Pillow +
-FFmpeg) and delivers (Google Drive, Slack, Postiz). `docs/APP_PLAN.md` decides scope and milestones: anything that is
-not in it is a new ask, so agree on it with the owner first.
+A personal desktop app (macOS + Windows, one owner, not a SaaS) that finds video ideas: it follows accounts and
+channels, reads trending lists and scans keywords on Douyin, Bilibili, YouTube, TikTok, Facebook and more (yt-dlp, f2),
+and hands the videos the owner picks to the Claude project "Content" through its connector (MCP). Content makes the
+French videos; Motio makes none (owner, 2026-12-27 and 2026-12-28). `docs/APP_PLAN.md` decides scope and milestones:
+anything that is not in it is a new ask, so agree on it with the owner first.
 
 ## Commands
 
@@ -14,53 +14,45 @@ cd app && pnpm install && pnpm build && cd ..                  # app: type check
 cd app/src-tauri && cargo clippy --locked --all-targets -- -D warnings
 cd app && pnpm tauri dev                                       # the whole app
 uv run python -m motio engine --port 0 --token t               # the engine alone (prints one JSON "ready" line)
-uv run python -m motio rerender <project>                      # voice + render again: do this after a render change
-head -8 motio/__main__.py                                      # every command: topic, ai, dub, clip, studio, watch, retry, ...
-IMAGE_PROVIDER=placeholder uv run python -m motio ai "<topic>" # an AI video without paying for pictures
+uv run python -m motio check                                   # check every followed source once
+head -8 motio/__main__.py                                      # every command: watch, check, clips, engine
 ```
 
 ## Rules
 
 **Proof and merging**
-- No proof, no merge. A pull request says what was run and what was seen: a frame for a render change, a screenshot for
-  a screen, in English and Vietnamese. Say plainly what was not checked.
+- No proof, no merge. A pull request says what was run and what was seen: a screenshot for a screen, in English and
+  Vietnamese. Say plainly what was not checked.
 - Open pull requests without asking (owner, 2026-12-25). An agent may merge docs, tests, wording and changes behind a
   switch that is off, once CI is green, as a merge commit. The owner merges everything else, and he alone does what
   publishes a video, spends money, deletes, deploys or releases.
 - At most 3 open pull requests. After 7 days, one is merged or closed with the reason.
 - The repo is public: everything pushed can be read by anyone. Read `docs/SECURITY.md` before you touch tokens, cookies,
-  downloads, the engine's API or the Studio pages. Never read, print or commit `.env`; never commit `data/`.
+  downloads, the engine's API or the connector. Never read, print or commit `.env`; never commit `data/`.
 
 **Code**
 - Code, identifiers and commits in English; short comments may be Vietnamese.
-- Every text in the app exists in English and Vietnamese: `app/src/i18n.ts` for the UI, `tr()` / `tr_n()` with
-  `i18n.VI` for the engine. The CLI stays English. Video content is French.
+- Every text in the app exists in English and Vietnamese: `app/src/i18n.ts` for the UI, `tr()` with `i18n.VI` for the
+  engine. The CLI stays English.
 - The engine runs on macOS, Windows and Linux: guard OS code with `platform.system()`, use `pathlib`, find programs with
   `config.which()`, never a hard-coded `/opt/homebrew` or `C:\`.
-- Every model call goes through `motio/llm.py` (Anthropic API; `light=True` for scoring and picking), so that `usage`
-  counts it in the monthly budget.
+- Motio makes no model call: the Content project judges the ideas (owner, 2026-12-28). How hot a video is comes from its
+  own numbers (views, likes, comments, age).
 - A new setting goes in `settings.KEYS`, and in `SECRETS` if it is one, and is read when it is used, never at import.
 - UI look: `docs/DESIGN.md`; check a change against `docs/UI_REVIEW.md`.
 
-**What a video may be** (owner's decisions; the reasons and dates are in `docs/MODULES.md`)
-- It lasts 62 to 90 s. Exceptions: a dub with "Whole video", an AI video whose length the owner picks, a clip (15 to
-  90 s). Anything longer than 90 s is never sent to Postiz on its own.
-- The post keeps "Voix off générée par IA." and the platforms' AI flags, plus "Images générées par IA." or "Images et
-  vidéos générées par IA." when it applies. A clip with the original voice has no voice label. Don't put a label back on
-  the video itself.
-- An AI video made with a provider that is not cleared for monetized channels stops at the video gate. No fal model is
-  cleared yet. Never make a picture of a real, recognizable person.
-- Pictures are paid for only after the script gate. AI clips are off by default and stop at the monthly budget.
-- Sources are never credited on the video or in the post; `sources.txt` is always written in the project folder. There
-  is no source-rights step: don't add one back unless the owner asks.
-- An explainer mutes its source; a dub removes only the voice and keeps the music.
-- News topics are off by default (`NEWS_TOPICS`).
-- Nothing is posted on its own except through a channel profile that lists Postiz channels, with its gates off or
-  approved. Post through Postiz only, never a platform's own API.
+**What Motio may do** (owner's decisions; the reasons and dates are in `docs/MODULES.md`)
+- Read what a visitor with no account sees, or what the owner's own exported cookies.txt or browser session shows.
+- The connector lists, picks, downloads and records where a pick stands (taken, done); it never posts, deletes, changes
+  a setting or spends money.
+- Sources are never credited by Motio; the Content project decides what a video says.
+- The video rules (lengths, AI labels, what a video may be) belong to the Content project: a copy is in the project
+  files as `motio/content/luat-video.md`.
 
 **Never build**
-- Anything that evades duplicate or Content ID detection. Logo removal, masks, mirror and colour filters are applied
-  only where a person set them, on one source: never automatic, per channel or in batch.
+- Anything that evades duplicate or Content ID detection. Motio has no logo removal, masks, mirror or colour filters any
+  more; if one comes back, it is applied only where a person set it, on one source: never automatic, per channel or in
+  batch.
 - A captcha solver, a fake session, or a copy of f2's signing code (f2 is a pinned dependency and does the signing).
 
 **Browsers**
@@ -71,12 +63,12 @@ IMAGE_PROVIDER=placeholder uv run python -m motio ai "<topic>" # an AI video wit
 
 | | |
 |---|---|
-| `motio/` | The Python engine. **Read the module's entry in `docs/MODULES.md` before you change it** (`grep -n -A14 '`dub.py`' docs/MODULES.md`), and update it in the same pull request |
-| `motio/pipeline.py`, `render.py`, `api.py` | The steps of a project, the picture, the JSON API |
+| `motio/` | The Python engine. **Read the module's entry in `docs/MODULES.md` before you change it** (`grep -n -A14 '`watch.py`' docs/MODULES.md`), and update it in the same pull request |
+| `motio/watch.py`, `scan.py`, `connector.py`, `api.py` | Followed sources, the Scan screen, the connector for Claude, the JSON API |
 | `app/` | The desktop app: Tauri 2, React, TypeScript. Screens in `app/src/pages/`, API client in `app/src/lib/api.ts` |
 | `docs/` | Plan, design, security, one page per platform or service |
 | `deploy/`, `Dockerfile` | The Hetzner server: `docs/DEPLOY.md`. The home PC as a server: `docs/WINDOWS_SERVER.md` |
 | `.claude/skills/motio-dev/` | How to work here step by step: workflow, recipes, gates, releases |
-| `data/` | Runtime data: database, sources, rendered projects |
+| `data/` | Runtime data: database, cache, the connector's downloads |
 
 A release starts when a version bump is merged to `master` (`docs/RELEASING.md`).

@@ -6,7 +6,7 @@ import time
 import httpx
 import pytest
 
-from motio import db, llm, trending, watch
+from motio import db, trending, watch
 
 PUB = int(time.time()) - 86400  # posted yesterday: a ranking whose newest video is months old counts as dead
 
@@ -167,21 +167,12 @@ def test_a_refused_check_is_kept_on_the_watch_and_retried(bili):
     assert db.get_watch(wid)["last_error"] is None
 
 
-def test_scoring_sees_category_likes_and_age(bili, monkeypatch):
+def test_a_ranking_video_keeps_its_category_likes_and_date(bili):
     wid = watch.add("bilibili:ranking:181")
     bili.answers["/x/web-interface/ranking/v2"] = {"code": 0, "data": {"list": [_video("BV1a")]}}
-    prompts = []
-
-    def fake_ask(prompt, system, effort=None, **kw):
-        prompts.append(prompt)
-        return [{"id": "bilibili:BV1a", "title_fr": "Le panda", "score": 77, "reason": "dialogue court"}]
-
-    monkeypatch.setattr(llm, "ask_json", fake_ask)
-    assert watch.check_all([wid])["scored"] == 1
-    line = next(ln for ln in prompts[0].splitlines() if '"bilibili:BV1a"' in ln)
-    assert '"catégorie": "影视杂谈"' in line and '"likes": 5000' in line and '"âge_h":' in line
-    assert "classement Bilibili" in prompts[0] and "droit de reprendre" in prompts[0]
-    assert db.get_clip("bilibili:BV1a")["score"] == 77
+    assert watch.check_all([wid])["new"] == 1
+    c = db.get_clip("bilibili:BV1a")
+    assert (c["category"], c["likes"]) == ("影视杂谈", 5000) and c["pubdate"] and c["score"] is None
 
 
 def test_old_databases_get_the_new_clip_columns():

@@ -1,0 +1,202 @@
+"""TikTok accounts and Facebook search keywords as followed sources, with yt-dlp and the browser faked."""
+import time
+
+import pytest
+
+from motio import chrome, db, facebook, scan, search, tiktok, watch
+
+TT = "https://www.tiktok.com/@cook.daily"
+
+
+class FakeYDL:
+    pages: dict = {}
+
+    def __init__(self, opts):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def extract_info(self, url, download=False, process=True):
+        r = FakeYDL.pages[url]
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+
+def _tt(ids):
+    return [{"id": i, "ie_key": "TikTok", "url": f"{TT}/video/{i}", "title": f"Clip {i}", "view_count": 5000,
+             "like_count": 300, "comment_count": 12, "timestamp": 1_790_000_000, "duration": 31,
+             "thumbnails": [{"id": "cover", "url": f"https://p16.example/{i}.jpg"},
+                            {"id": "dynamicCover", "url": f"https://p16.example/{i}.gif"}]} for i in ids]
+
+
+@pytest.fixture(autouse=True)
+def clean(monkeypatch):
+    with db.conn() as c:
+        c.execute("DELETE FROM clip")
+        c.execute("DELETE FROM watch")
+    FakeYDL.pages = {}
+    monkeypatch.setattr(watch, "YoutubeDL", FakeYDL)
+    monkeypatch.setattr(facebook, "YoutubeDL", FakeYDL)
+    monkeypatch.setattr(tiktok, "YoutubeDL", FakeYDL)
+    monkeypatch.setattr(search, "site_cookies", lambda domain: {})
+    monkeypatch.setattr(watch, "_feed_dates", lambda w, info: {})
+
+
+@pytest.mark.parametrize("text,site,kind,target", [
+    ("https://www.tiktok.com/@cook.daily?lang=fr", "youtube", "channel", TT),
+    ("@cook.daily", "tiktok", "channel", TT),
+    ("cook.daily", "tiktok", "channel", TT),
+    ("https://www.facebook.com/watch/search/?q=n%E1%BA%A5u%20%C4%83n", "youtube", "search", "nấu ăn"),
+    ("  mẹo   nấu ăn ", "facebook", "search", "mẹo nấu ăn"),
+    ("https://www.facebook.com/BepNha/videos?ref=x", "youtube", "channel", "https://www.facebook.com/BepNha"),
+    ("https://m.facebook.com/profile.php?id=100012345678", "youtube", "channel",
+     "https://www.facebook.com/profile.php?id=100012345678"),
+    ("https://www.tiktok.com/tag/nauan?lang=vi", "youtube", "search", "nauan"),
+    ("#nauan", "tiktok", "search", "nauan"),
+])
+def test_classify(text, site, kind, target):
+    w = watch.classify(text, site)
+    assert (w["kind"], w["target"]) == (kind, target)
+    assert w["site"] in ("tiktok", "facebook")
+
+
+@pytest.mark.parametrize("text,site,says", [
+    ("https://www.tiktok.com/@cook.daily/video/7300000000000000001", "youtube", "single video"),
+    ("https://www.facebook.com/reel/2140518443517872", "youtube", "single video"),
+    ("https://www.facebook.com/groups/bep", "youtube", "can be followed"),
+    ("#nấu ăn", "tiktok", "one word"),
+    ("street food", "tiktok", "Search works only"),
+])
+def test_classify_rejects(text, site, says):
+    with pytest.raises(ValueError, match=says):
+        watch.classify(text, site)
+
+
+def test_a_tiktok_account_lists_its_videos_with_numbers_and_cover():
+    wid = watch.add(TT)
+    FakeYDL.pages[TT] = {"title": "cook.daily", "uploader": None, "channel": None,
+                         "entries": _tt([f"73{n:017d}" for n in range(12)])}
+    r = watch.check(db.get_watch(wid))
+    assert r["error"] is None and len(r["new"]) == watch.FIRST_TAKE
+    clip = db.get_clip(r["new"][0])
+    assert clip["site"] == "tiktok" and clip["url"] == f"{TT}/video/{clip['id'].partition(':')[2]}"
+    assert clip["views"] == 5000 and clip["likes"] == 300 and clip["comments"] == 12
+    assert clip["thumbnail"].endswith(".jpg") and clip["uploader"] == "@cook.daily"
+    assert db.get_watch(wid)["name"] == "@cook.daily"
+
+
+def test_facebook_titles_lose_their_counts_head_and_author_tail():
+    title, likes = facebook.clean_title("2.8M views · 31K reactions | #comngon #amthuc | Duy Nấu Ăn", "Duy Nấu Ăn")
+    assert (title, likes) == ("#comngon #amthuc", 31000)
+    assert facebook.clean_title("Plain title", None) == ("Plain title", None)
+    assert facebook.clean_title("17K reactions · 1.1K shares | Thịt kho tiêu #nauan | Út Thân", "Út Thân") == (
+        "Thịt kho tiêu #nauan", 17000)
+    assert facebook.clean_title("3 món ngon | Bếp", "Bếp") == ("3 món ngon", None)
+
+
+def _fb_video(vid, views=1000):
+    return {"id": vid, "title": f"{views} views · 1.2K reactions | Món {vid} | Bếp Nhà", "uploader": "Bếp Nhà",
+            "view_count": views, "timestamp": 1_790_000_000, "duration": 40.5, "thumbnail": "https://scontent/x.jpg"}
+
+
+def test_facebook_search_reads_ids_from_the_page_then_each_video(monkeypatch):
+    asked = []
+    monkeypatch.setattr(chrome, "evaluate", lambda url, script, **k: asked.append(url) or {
+        "ids": ["111111111", "222222222", "nope", "333333333"]})
+    FakeYDL.pages = {facebook.WATCH + "111111111": _fb_video("111111111", 9000),
+                     facebook.WATCH + "222222222": RuntimeError("removed"),
+                     facebook.WATCH + "333333333": _fb_video("333333333")}
+    rows = facebook.search_videos("nấu ăn", 10, watch_id=7)
+    assert asked == [facebook.SEARCH_PAGE + "n%E1%BA%A5u%20%C4%83n"]
+    assert [r["id"] for r in rows] == ["facebook:111111111", "facebook:333333333"]
+    assert rows[0] == {**rows[0], "site": "facebook", "watch_id": 7, "title": "Món 111111111",
+                            "uploader": "Bếp Nhà", "views": 9000, "likes": 1200,
+                            "url": "https://www.facebook.com/watch/?v=111111111"}
+
+
+def test_facebook_search_errors_are_clear(monkeypatch):
+    monkeypatch.setattr(chrome, "evaluate", lambda *a, **k: {"ids": [], "title": "Log in"})
+    with pytest.raises(facebook.FeedError, match="no video"):
+        facebook.video_ids("x")
+
+    def missing(*a, **k):
+        raise chrome.Missing("no chrome")
+    monkeypatch.setattr(chrome, "evaluate", missing)
+    with pytest.raises(facebook.FeedError, match="Chrome"):
+        facebook.video_ids("x")
+
+
+def test_a_facebook_keyword_is_followed_and_rests_three_hours_on_scheduled_rounds(monkeypatch):
+    reads = []
+    monkeypatch.setattr(facebook, "search_videos", lambda word, limit, watch_id: reads.append(word) or [
+        {"id": "facebook:444444444", "watch_id": watch_id, "site": "facebook", "url": facebook.WATCH + "444444444",
+         "title": "Món ngon", "uploader": "Bếp", "duration": 30, "views": 100, "likes": 5, "comments": None,
+         "thumbnail": None, "pubdate": time.time()}])
+    wid = watch.add("nấu ăn", "facebook")
+    first = watch.check_all(auto=True)
+    assert first["new"] == 1 and reads == ["nấu ăn"]
+    assert watch.check_all(auto=True)["checked"] == 0  # read less than 3 h ago: skipped by the schedule
+    assert watch.check_all()["checked"] == 1  # "Check now" reads it at once
+    db.update_watch(wid, last_checked=time.time() - facebook.SEARCH_REST - 1)
+    assert watch.check_all(auto=True)["checked"] == 1 and len(reads) == 3
+
+
+def test_scan_offers_tiktok_accounts_and_hashtags_facebook_pages_and_keywords():
+    modes = {p["site"]: p["modes"] for p in scan.options()["platforms"]}
+    assert modes["tiktok"] == ["account", "hashtag"] and modes["facebook"] == ["account", "keyword"]
+
+
+def test_a_facebook_page_needs_the_owners_own_login(monkeypatch):
+    monkeypatch.setattr(chrome, "evaluate", lambda *a, **k: pytest.fail("no browser without cookies"))
+    with pytest.raises(facebook.FeedError, match="your own Facebook login"):
+        facebook.page_videos("https://www.facebook.com/BepNha")
+    monkeypatch.setattr(search, "site_cookies", lambda domain: {"c_user": "1", "xs": "s"} if domain == "facebook.com"
+                        else {})
+    asked = []
+
+    def page(url, script, timeout=60, cookies=None, cookie_domain=""):
+        asked.append((url, cookies, cookie_domain))
+        return {"ids": ["555555555"] if url.endswith("/reels") else []}
+    monkeypatch.setattr(chrome, "evaluate", page)
+    FakeYDL.pages = {facebook.WATCH + "555555555": _fb_video("555555555", 4000)}
+    rows = facebook.page_videos("https://www.facebook.com/BepNha", watch_id=3)
+    assert [r["id"] for r in rows] == ["facebook:555555555"] and rows[0]["uploader"] == "Bếp Nhà"
+    assert asked == [("https://www.facebook.com/BepNha/videos", {"c_user": "1", "xs": "s"}, "facebook.com"),
+                     ("https://www.facebook.com/BepNha/reels", {"c_user": "1", "xs": "s"}, "facebook.com")]
+
+
+def test_cookies_go_to_their_own_site_only():
+    jar = chrome._cookie_params({"c_user": "1"}, "facebook.com")
+    assert jar == [{"name": "c_user", "value": "1", "domain": ".facebook.com", "path": "/", "secure": True}]
+
+
+def test_a_tiktok_hashtag_reads_the_tag_page_then_each_video(monkeypatch):
+    asked = []
+    monkeypatch.setattr(chrome, "evaluate", lambda url, script, **k: asked.append((url, k.get("cookies"))) or {
+        "items": [["bep.nha", "7300000000000000001"], ["x", "7300000000000000002"], ["bad user!", "1"],
+                  ["bep.nha", "7300000000000000003"]]})
+    FakeYDL.pages = {f"https://www.tiktok.com/@bep.nha/video/{i}": {
+        "id": i, "title": f"Món {i}", "uploader": "bep.nha", "channel": "Bếp Nhà", "view_count": 900, "like_count": 50,
+        "comment_count": 4, "timestamp": 1_790_000_000, "duration": 30,
+        "thumbnails": [{"id": "cover", "url": "https://p16.example/c.jpg"}]}
+        for i in ("7300000000000000001", "7300000000000000003")}
+    rows = tiktok.tag_videos("#nauan", 10, watch_id=5)
+    assert asked == [(tiktok.TAG_PAGE + "nauan", None)]
+    assert [r["id"] for r in rows] == ["tiktok:7300000000000000001", "tiktok:7300000000000000003"]
+    assert rows[0] == {**rows[0], "site": "tiktok", "watch_id": 5, "uploader": "Bếp Nhà", "views": 900,
+                       "thumbnail": "https://p16.example/c.jpg", "url": "https://www.tiktok.com/@bep.nha/video/7300000000000000001"}
+
+
+def test_a_tiktok_hashtag_is_followed_and_rests_like_facebook(monkeypatch):
+    monkeypatch.setattr(tiktok, "tag_videos", lambda tag, limit, watch_id: [
+        {"id": "tiktok:7300000000000000009", "watch_id": watch_id, "site": "tiktok", "url": "https://t/9",
+         "title": "Món", "uploader": "Bếp", "duration": 30, "views": 100, "likes": 5, "comments": 1,
+         "thumbnail": None, "pubdate": time.time()}])
+    watch.add("#nauan", "tiktok")
+    assert watch.check_all(auto=True)["new"] == 1
+    assert watch.check_all(auto=True)["checked"] == 0
