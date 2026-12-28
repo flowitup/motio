@@ -105,57 +105,76 @@ def tag_videos(tag: str, limit: int = 15, watch_id: int | None = None, offset: i
     return [r for r in rows if r]
 
 
-# ---------- trending in one country: TikTok Creative Center ----------
-# Creative Center's "Trending videos" page shows a visitor with no account the videos trending in a country over the
-# last 7 days. Its data API wants request signatures, so Motio does not call it: the page is opened in a headless
-# Chrome (chrome.py) like the tag page, and the TikTok video ids it shows (its links, embeds and its own page data) are
-# read in page order. Each video is then read by yt-dlp on its own page. From a cloud machine the page answers 403
-# (2026-12-28); from a home connection it is the page a visitor sees.
-TRENDING_PAGE = "https://ads.tiktok.com/business/creativecenter/inspiration/popular/pc/en?countryCode={country}&period=7"
+# ---------- trending in one country: TikTok Creative Center's hashtags ----------
+# Creative Center (now "TikTok One Creative Suite") no longer shows a visitor the videos trending in a country: its
+# video tab falls back to the United States and asks for a login (checked 2026-12-28 from a home connection in France).
+# Its hashtag tab still shows a visitor the top 3 hashtags of the country over 7 days, by name in its page data
+# (`"hashtagName":"…"`). So the Market reads those hashtags (the page in a headless Chrome, its signed API is not
+# called), then the videos TikTok's tag page shows for each (`tag_items`), each read by yt-dlp on its own page.
+# The tag page itself is not per country; the hashtags are. From a cloud machine Creative Center answers 403.
+TRENDING_PAGE = "https://ads.tiktok.com/creative/creativeCenter/trends/hashtag?countryCode={country}&region={country}&period=7"
 TRENDING_SCRIPT = r"""
 (async () => {
-  const seen = [];
-  const grab = () => {
-    const html = document.documentElement.outerHTML;
-    for (const re of [/tiktok\.com\/@[\w.-]*\/video\/(\d{15,25})/g, /embed\/v2\/(\d{15,25})/g,
-                      /"(?:item_id|itemId|video_id|vid)"\s*:\s*"?(\d{15,25})/g])
-      for (const m of html.matchAll(re)) if (!seen.includes(m[1])) seen.push(m[1]);
+  const names = () => {
+    const out = [];
+    for (const m of document.documentElement.outerHTML.matchAll(/"hashtagName"\s*:\s*"([^"\\]{1,100})"/g))
+      if (!out.includes(m[1])) out.push(m[1]);
+    return out;
   };
-  grab();
-  for (let i = 0; i < 4 && seen.length < WANT; i++) {
-    window.scrollTo(0, document.body.scrollHeight);
-    await new Promise((r) => setTimeout(r, 1500));
-    grab();
-  }
-  return {ids: seen.slice(0, WANT), title: document.title, status: document.body ? document.body.innerText.length : 0};
+  for (let i = 0; i < 20 && !names().length; i++) await new Promise((r) => setTimeout(r, 500));
+  return {tags: names(), href: location.href};
 })()
 """
-TRENDING_MAX = 50
+TRENDING_PER_TAG = 10
 
 
-def trending_ids(country: str, want: int = TRENDING_MAX) -> list[str]:
-    """The ids of the videos Creative Center shows as trending in `country` (ISO code), in its order."""
-    script = TRENDING_SCRIPT.replace("WANT", str(max(1, min(want, TRENDING_MAX))))
+def trending_tags(country: str) -> list[str]:
+    """The hashtags Creative Center shows a visitor as trending in `country` (ISO code) over 7 days, in its order."""
+    country = country.upper()
     try:
-        answer = chrome.evaluate(TRENDING_PAGE.format(country=country.upper()), script, timeout=90)
+        answer = chrome.evaluate(TRENDING_PAGE.format(country=country), TRENDING_SCRIPT, timeout=90)
     except chrome.Missing as e:
         raise FeedError(tr("TikTok trending needs Google Chrome, Chromium or Edge installed")) from e
     except chrome.ChromeError as e:
         raise FeedError(tr("TikTok Creative Center failed: {error}", error=str(e)[:200])) from e
-    ids = [i for i in (answer or {}).get("ids") or [] if isinstance(i, str) and i.isdigit()]
-    if not ids:
-        raise FeedError(tr("TikTok Creative Center showed no video for {country} (it may block this connection or "
-                           "have changed its page)", country=country.upper()))
-    return ids
+    answer = answer if isinstance(answer, dict) else {}
+    if f"region={country}" not in str(answer.get("href") or ""):  # it fell back to another country's list
+        raise FeedError(tr("TikTok Creative Center showed no hashtag for {country} (it may block this connection or "
+                           "have changed its page)", country=country))
+    tags = []
+    for name in answer.get("tags") or []:
+        try:
+            tag = clean_tag(str(name))
+        except ValueError:
+            continue
+        if tag not in tags:
+            tags.append(tag)
+    if not tags:
+        raise FeedError(tr("TikTok Creative Center showed no hashtag for {country} (it may block this connection or "
+                           "have changed its page)", country=country))
+    return tags
 
 
 def trending_videos(country: str, take: int = 30) -> list[dict]:
-    """The videos trending on TikTok in `country`, ranked, each read from its own page (4 at a time)."""
-    ids = trending_ids(country, take)[:take]
+    """The videos of the hashtags trending on TikTok in `country`, ranked hashtag by hashtag (its videos in the tag
+    page's order), each with `category` = "#tag". A hashtag whose page shows nothing is skipped."""
+    tags = trending_tags(country)
+    per = max(TRENDING_PER_TAG, -(-take // len(tags)))
+    picked: list[tuple[str, str, str]] = []
+    for tag in tags:
+        try:
+            items = tag_items(tag, per)
+        except FeedError:
+            continue
+        seen = {i for _, i, _ in picked}
+        picked += [(u, i, tag) for u, i in items if i not in seen][:per]
+    picked = picked[:take]
+    if not picked:
+        raise FeedError(tr("TikTok showed no video for this hashtag (it may have changed its page)"))
     with ThreadPoolExecutor(max_workers=4) as ex:
-        rows = list(ex.map(lambda v: video("", v), ids))
+        rows = list(ex.map(lambda x: video(x[0], x[1]), picked))
     out = []
-    for rank, r in enumerate(rows, 1):
+    for (_, _, tag), r in zip(picked, rows, strict=True):
         if r:
-            out.append({**r, "rank": rank})
+            out.append({**r, "category": f"#{tag}", "rank": len(out) + 1})
     return out

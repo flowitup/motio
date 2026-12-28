@@ -5,7 +5,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from motio import api, db, market, scan, settings, youtube_api
+from motio import api, chrome, db, market, scan, settings, tiktok, youtube_api
 
 TOKEN = "t"
 H = {"Authorization": f"Bearer {TOKEN}"}
@@ -162,3 +162,32 @@ def test_scan_youtube_keyword_in_a_country(youtube):
     assert [r["id"] for r in job["rows"]] == ["youtube:s1", "youtube:s2"]
     assert any(r.url.path.endswith("/search") for r in youtube)
     assert json.dumps(job)  # the app reads it as JSON
+
+
+def test_tiktok_trending_reads_the_country_hashtags_then_their_videos(monkeypatch):
+    pages: list[str] = []
+
+    def page(url, script, **kw):
+        pages.append(url)
+        return {"href": url, "tags": ["doumbe", "jakepaul", "bad tag", "doumbe"]}
+
+    monkeypatch.setattr(chrome, "evaluate", page)
+    first = {"doumbe": "2", "jakepaul": "3"}
+    monkeypatch.setattr(tiktok, "tag_items", lambda tag, want: [("u", "1" * 18)] + [
+        ("u", f"{first[tag]}{n:017d}") for n in range(want - 1)])
+    monkeypatch.setattr(tiktok, "video", lambda user, vid, watch_id=None: {"id": f"tiktok:{vid}", "site": "tiktok"})
+    rows = tiktok.trending_videos("fr", take=12)
+    assert "countryCode=FR&region=FR" in pages[0]
+    assert [r["rank"] for r in rows] == list(range(1, len(rows) + 1))
+    assert rows[0]["category"] == "#doumbe" and {r["category"] for r in rows} == {"#doumbe", "#jakepaul"}
+    assert len({r["id"] for r in rows}) == len(rows)  # a video under two hashtags shows once
+
+
+def test_tiktok_trending_refuses_another_countrys_list(monkeypatch):
+    monkeypatch.setattr(chrome, "evaluate", lambda url, script, **kw: {
+        "href": url.replace("region=DE", "region=US"), "tags": ["christmaseve"]})
+    with pytest.raises(tiktok.FeedError, match="no hashtag for DE"):
+        tiktok.trending_tags("DE")
+    monkeypatch.setattr(chrome, "evaluate", lambda url, script, **kw: {"href": url, "tags": []})
+    with pytest.raises(tiktok.FeedError, match="no hashtag for DE"):
+        tiktok.trending_tags("DE")

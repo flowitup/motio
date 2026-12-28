@@ -178,14 +178,14 @@ const en = {
     openSettings: "Open Settings",
     lists: {
       youtube: "YouTube trending",
-      tiktok: "TikTok Creative Center, last 7 days",
+      tiktok: "TikTok: the country's top hashtags, 7 days",
       facebook: "Facebook Reels",
       bilibili: "Bilibili popular",
       douyin: "Douyin hot board",
     } as Record<string, string>,
     notes: {
       facebook: "What Facebook shows the account of your cookies, not a country chart.",
-      tiktok: "Read like a visitor in Chrome; TikTok may refuse some connections.",
+      tiktok: "Creative Center shows a visitor 3 hashtags per country; their videos come from TikTok's tag pages.",
     } as Record<string, string>,
     rankNew: "New on the list since the last read",
     rankUp: (n: number) => `Up ${n} since the last read`,
@@ -603,14 +603,14 @@ const vi: Messages = {
     openSettings: "Mở Cài đặt",
     lists: {
       youtube: "YouTube thịnh hành",
-      tiktok: "TikTok Creative Center, 7 ngày",
+      tiktok: "TikTok: hashtag hot nhất của nước, 7 ngày",
       facebook: "Facebook Reels",
       bilibili: "Bilibili phổ biến",
       douyin: "Bảng hot Douyin",
     } as Record<string, string>,
     notes: {
       facebook: "Những gì Facebook gợi ý cho tài khoản của cookie, không phải bảng theo nước.",
-      tiktok: "Đọc như khách trong Chrome; TikTok có thể chặn một số kết nối.",
+      tiktok: "Creative Center chỉ cho khách xem 3 hashtag mỗi nước; video lấy từ trang hashtag của TikTok.",
     } as Record<string, string>,
     rankNew: "Mới vào danh sách từ lần đọc trước",
     rankUp: (n: number) => `Lên ${n} hạng từ lần đọc trước`,

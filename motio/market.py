@@ -4,7 +4,8 @@ quốc gia nữa nhá").
 A list is a key `<site>:<country>[:<category>]`:
 - `youtube:FR:0`: YouTube's most popular videos in France (YouTube Data API, the owner's key: youtube_api.py), for one
   YouTube category ("0" = all);
-- `tiktok:FR`: TikTok Creative Center's trending videos in France over 7 days, read in a headless Chrome (tiktok.py);
+- `tiktok:FR`: the videos of the hashtags TikTok Creative Center shows as trending in France over 7 days (3 for a
+  visitor), read in a headless Chrome (tiktok.py);
 - `facebook:reels`: the Reels Facebook's Reels tab suggests to the owner's account (their cookies.txt): Facebook's pick
   for that account, not a country's chart, shown with every country but China;
 - `bilibili:CN` and `douyin:CN`: Bilibili's popular list and Douyin's hot board, China's market.

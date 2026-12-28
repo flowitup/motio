@@ -52,7 +52,8 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   khó dùng, và lướt tìm video rất mệt"; plan approved the same day with every default): the Feed becomes **Market**, one
   country at a time (FR by default, DE, VN, US, CN, the last choice remembered): YouTube's most popular videos in that
   country through the YouTube Data API and the owner's own key (YouTube removed its Trending page in 07/2025), TikTok
-  Creative Center's trending videos read as a visitor in a headless Chrome, the Reels Facebook shows the owner's second
+  Creative Center's top hashtags of the country read as a visitor in a headless Chrome, with each hashtag's videos (its
+  video tab asks for a login since 12/2026), the Reels Facebook shows the owner's second
   account (cookies.txt, not per country), Bilibili and Douyin for China; each video shows its rank and how it moved, a
   list is read again after 3 hours. Followed sources move to a **Following** tab. Scan becomes one box (words, `#tag` or
   a link) with country and platform chips, last 30 days and hottest first by default, advanced filters folded, "Scan
