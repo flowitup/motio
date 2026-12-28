@@ -24,7 +24,7 @@ SITES = ("youtube", "bilibili", "tiktok", "facebook")
 SEARCH_SITES = ("youtube", "bilibili", "facebook")  # a keyword can be followed there
 # the other trending lists; Bilibili's is trending.py
 FEEDS = {"douyin": douyin_feed, "acfun": feeds, "pearvideo": feeds}
-DROPPED = ("kuaishou", "weibo")  # no longer read (owner, 2026-12-28): a source followed before says so when checked
+DROPPED = db.DROPPED_SITES  # no longer read (owner, 2026-12-28); db deletes such sources at start
 FIRST_TAKE = 10  # nguồn mới thêm: hiện 10 video mới nhất mỗi danh sách, phần còn lại coi như đã thấy
 TRENDING_TAKE = 20  # bảng xếp hạng mới thêm: hiện 20 video đầu bảng
 PER_LIST = 15  # mỗi lần kiểm tra đọc tối đa 15 mục đầu của mỗi danh sách
@@ -281,7 +281,7 @@ def _short(e: Exception, site: str) -> str:
 
 def check(w: dict) -> dict:
     """Đọc lại một nguồn, lưu video chưa thấy. Lần đầu: 10 video mới nhất mỗi danh sách, phần còn lại = đã thấy."""
-    if w["site"] in DROPPED:  # followed before Kuaishou and Weibo were dropped: say so, delete nothing
+    if w["site"] in DROPPED:  # one added while the engine runs (db deletes them at start): say so
         error = tr(DROPPED_SITE, site=w["site"].capitalize())
         db.update_watch(w["id"], last_error=error)
         return {"new": [], "error": error}

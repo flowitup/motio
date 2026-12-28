@@ -146,7 +146,22 @@ def test_a_kuaishou_or_weibo_source_followed_before_says_it_is_no_longer_read():
         wid = db.add_watch("account" if site == "kuaishou" else "trending", site, target, site)
         r = watch.check(db.get_watch(wid))
         assert r["new"] == [] and "no longer" in r["error"]
-        assert db.get_watch(wid)["last_error"] == r["error"]  # kept, not deleted: the owner removes it
+        assert db.get_watch(wid)["last_error"] == r["error"]  # one added while the engine runs: marked
+
+
+def test_kuaishou_and_weibo_sources_are_removed_at_start_but_a_picked_video_stays():
+    wid = db.add_watch("trending", "kuaishou", "kuaishou:featured", "Kuaishou")
+    keep = db.add_watch("trending", "douyin", "douyin:hot", "Douyin")
+    db.insert_clips([{"id": f"kuaishou:{n}", "watch_id": wid, "site": "kuaishou", "url": f"https://k/{n}",
+                      "title": "t"} for n in (1, 2)] + [{"id": "douyin:1", "watch_id": keep, "site": "douyin",
+                                                         "url": "https://d/1", "title": "t"}])
+    with db.conn() as c:
+        c.execute("UPDATE clip SET picked_at=1 WHERE id='kuaishou:2'")
+        db._drop_sites(c)
+    assert db.get_watch(wid) is None and db.get_watch(keep)
+    with db.conn() as c:
+        left = {r[0] for r in c.execute("SELECT id FROM clip WHERE id IN ('kuaishou:1','kuaishou:2','douyin:1')")}
+    assert left == {"kuaishou:2", "douyin:1"}  # the picked one stays for Content
 
 
 def test_kuaishou_and_weibo_links_cannot_be_followed():
