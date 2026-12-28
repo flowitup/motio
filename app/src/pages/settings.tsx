@@ -226,13 +226,14 @@ function HealthCard({ api }: { api: Api }) {
 }
 
 /** The tabs of the page, in order. Each one holds what a person looks for together; the technical options sit last. */
-const TABS = ["general", "connector", "app", "advanced"] as const;
+const TABS = ["general", "connector", "dub", "app", "advanced"] as const;
 type TabId = (typeof TABS)[number];
 
 /** Which tab a setting lives on (to mark a tab that holds unsaved changes). */
 function tabOf(key: string): TabId {
   if (/^(REFRESH_EVERY_MIN|SOURCE_QUALITY|YOUTUBE_API_KEY|DRIVE_CLIENT_ID|DRIVE_CLIENT_SECRET)$/.test(key)) return "general";
   if (/^(SLACK_|CONNECTOR_)/.test(key)) return "connector";
+  if (/^(ANTHROPIC_|LLM_MODEL|ELEVENLABS_|WHISPER_)/.test(key)) return "dub";
   return "advanced";
 }
 
@@ -537,6 +538,40 @@ function AppTab({ api }: { api: Api }) {
 }
 
 /** Technical options: the defaults work for most setups, so they have a tab of their own, last. */
+/** The French dub's services: Claude translates, ElevenLabs reads, Whisper listens (motio/dub.py). */
+function DubTab({ api, kit }: { api: Api; kit: Kit }) {
+  const { secret, src, saved, text } = kit;
+  const { data: h } = useQuery({ queryKey: ["health"], queryFn: () => api.health(), refetchInterval: 30_000 });
+  return (
+    <>
+      <Section id="dub-claude" title={t.settings.dubClaude} aside={<KeyStatus on={saved("ANTHROPIC_API_KEY")} />} bodyClassName={GRID}>
+        <Field label={t.settings.dubClaudeKey} hint={src("ANTHROPIC_API_KEY") ?? t.settings.dubClaudeKeyHint}>
+          {secret("ANTHROPIC_API_KEY")}
+        </Field>
+        <Field label={t.settings.dubModel} hint={src("LLM_MODEL") ?? t.settings.dubModelHint}>
+          {text("LLM_MODEL", "claude-opus-5-6")}
+        </Field>
+      </Section>
+      <Section id="dub-voice" title={t.settings.dubVoice} aside={<KeyStatus on={saved("ELEVENLABS_API_KEY")} />} bodyClassName={GRID}>
+        <Field label={t.settings.dubVoiceKey} hint={src("ELEVENLABS_API_KEY") ?? t.settings.dubVoiceKeyHint}>
+          {secret("ELEVENLABS_API_KEY")}
+        </Field>
+        <Field label={t.settings.dubVoiceId} hint={src("ELEVENLABS_VOICE_ID") ?? t.settings.dubVoiceIdHint}>
+          {text("ELEVENLABS_VOICE_ID")}
+        </Field>
+        <Field label={t.settings.dubVoiceModel} hint={src("ELEVENLABS_MODEL") ?? t.settings.dubVoiceModelHint}>
+          {text("ELEVENLABS_MODEL", "eleven_multilingual_v2")}
+        </Field>
+      </Section>
+      <Section id="dub-whisper" title={t.settings.dubWhisper} bodyClassName={GRID}>
+        <Field label={t.settings.dubWhisperModel} hint={src("WHISPER_MODEL") ?? t.settings.dubWhisperHint(h?.dub?.whisper ?? "")}>
+          {text("WHISPER_MODEL")}
+        </Field>
+      </Section>
+    </>
+  );
+}
+
 function AdvancedTab({ kit }: { kit: Kit }) {
   const { val, set, text } = kit;
   return (
@@ -673,6 +708,7 @@ export default function SettingsPage() {
               <div role="tabpanel" className={cn("space-y-5", "xl:block xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid")}>
                 {tab === "general" && <GeneralTab api={api} kit={kit} unsaved={changed.length} dirty={dirty} />}
                 {tab === "connector" && <ConnectorTab api={api} s={s} kit={kit} dirty={dirty} />}
+                {tab === "dub" && <DubTab api={api} kit={kit} />}
                 {tab === "app" && <AppTab api={api} />}
                 {tab === "advanced" && <AdvancedTab kit={kit} />}
               </div>

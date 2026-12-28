@@ -1,8 +1,12 @@
 """Engine API (JSON) cho app desktop. Chạy: uv run python -m motio engine --port 0 --token <t>
 
-Xác thực: `Authorization: Bearer <token>`. Motio chỉ tìm và theo dõi video; project Claude "Content" lấy video đã chọn
-qua connector (motio/connector.py).
+Xác thực: `Authorization: Bearer <token>`; /media nhận địa chỉ ký HMAC theo từng tệp (thẻ <video> không gửi header,
+và token không bao giờ nằm trong địa chỉ). Motio tìm và
+theo dõi video, project Claude "Content" lấy video đã chọn qua connector (motio/connector.py); Motio còn lồng tiếng Pháp
+cả một bộ phim rồi cắt nó thành các đoạn (motio/dub.py).
 """
+import hashlib
+import hmac
 import platform
 import re
 import secrets
@@ -10,10 +14,11 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
 from . import (
@@ -23,7 +28,9 @@ from . import (
     db,
     douyin_feed,
     drive,
+    dub,
     feeds,
+    llm,
     market,
     notify,
     scan,
@@ -72,6 +79,40 @@ class ClipPatch(BaseModel):
     status: str  # new | hidden
 
 
+class DubIn(BaseModel):
+    link: str = ""  # a link to the film
+    clip_id: str = ""  # or a video Motio found (Market, Following, Scan, Picked)
+    review: bool = True  # stop after the translation, before ElevenLabs reads anything
+
+
+class DubRun(BaseModel):
+    step: str | None = None  # from this step (dub.STEPS); default where it stopped
+
+
+class PartsIn(BaseModel):
+    parts: list[dict]
+
+
+class SplitIn(BaseModel):
+    every: float = 75  # s
+    format: str = "tall"
+
+
+class SuggestIn(BaseModel):
+    n: int = 6
+    lo: int = 62
+    hi: int = 90
+    format: str = "tall"
+
+
+class RenderPartsIn(BaseModel):
+    ids: list[str] | None = None
+
+
+MEDIA_HOURS = 6 * 3600
+MEDIA_DIRS = ("dubs",)  # /media serves only the dubbed films, their parts and the downloaded sources under data/dubs
+
+
 def create_app(token: str, headless: bool = False) -> FastAPI:
     if not token:
         raise ValueError("token is required")
@@ -97,6 +138,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app):
+        dub.recover()
         threading.Thread(target=scheduler, name="watch-scheduler", daemon=True).start()
         async with mcp.running():
             yield
@@ -122,6 +164,20 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         value = h[7:] if h.lower().startswith("bearer ") else None
         if not value or not secrets.compare_digest(value.encode(), token.encode()):
             raise HTTPException(401, tr("Missing or invalid token"))
+
+    media_key = hashlib.sha256(b"motio-media\n" + token.encode()).digest()
+
+    def media_sig(rel: str, exp: int) -> str:
+        return hmac.new(media_key, f"{rel}\n{exp}".encode(), hashlib.sha256).hexdigest()[:40]
+
+    def media_url(rel: str | None) -> str | None:
+        """A link to one file under data/dubs for the app's <video>, which cannot send a header. It holds no token
+        and lasts 6 to 12 hours; it stays the same for 6 hours, so a page that reloads its data does not restart
+        the video."""
+        if not rel:
+            return None
+        exp = (int(time.time()) // MEDIA_HOURS + 2) * MEDIA_HOURS
+        return f"/media/{quote(rel)}?exp={exp}&sig={media_sig(rel, exp)}"
 
     def _check_watches(ids: list[int] | None = None, alert: bool = False) -> None:
         """Kiểm tra nguồn theo dõi (tất cả, hoặc `ids` vừa thêm). Lượt sau chờ lượt trước xong.
@@ -180,7 +236,13 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             "js_runtime": next(iter(config.js_runtimes().values()), {}).get("path"),
             "data_dir": str(config.DATA),
             "disk": config.disk(),
+            "dub": {"anthropic": bool(config.env("ANTHROPIC_API_KEY")),
+                    "elevenlabs": bool(config.env("ELEVENLABS_API_KEY")), "whisper": _whisper_name()},
         }
+
+    def _whisper_name() -> str:
+        from . import asr
+        return f"{asr.engine_name()} · {asr.model_name()}"
 
     @app.get("/api/state", dependencies=[Depends(auth)])
     def get_state():
@@ -403,6 +465,123 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         _clip(cid)
         db.set_clip_picked(cid, False)
         return _clip(cid)
+
+    # ---------- dubbing a film (motio/dub.py) ----------
+    def _dub(did: int) -> dict:
+        d = dub.get(did)
+        if not d:
+            raise HTTPException(404, tr("Dub not found"))
+        return d
+
+    def _call(fn, *args, **kw):
+        try:
+            return fn(*args, **kw)
+        except LookupError as e:
+            raise HTTPException(404, str(e).strip("'")) from e
+        except RuntimeError as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    def dv(d: dict, lines: bool = False) -> dict:
+        """dub.view with a signed link for each file."""
+        v = dub.view(d, lines)
+        v["urls"] = {k: media_url(v.get(k)) for k in ("film", "srt", "source_file")}
+        v["parts"] = [{**p, "url": media_url(p.get("file")), "srt_url": media_url(p.get("srt"))} for p in v["parts"]]
+        return v
+
+    @app.get("/api/dubs", dependencies=[Depends(auth)])
+    def dubs():
+        return [dv(d) for d in dub.list_all()]
+
+    @app.post("/api/dubs", status_code=201, dependencies=[Depends(auth)])
+    def create_dub(body: DubIn):
+        did = _call(dub.create, body.link, body.clip_id, body.review)
+        return dv(_call(dub.start, did))
+
+    @app.get("/api/dubs/{did}", dependencies=[Depends(auth)])
+    def get_dub(did: int):
+        return dv(_dub(did), lines=True)
+
+    @app.patch("/api/dubs/{did}", dependencies=[Depends(auth)])
+    def edit_dub(did: int, changes: dict):
+        _dub(did)
+        return dv(_call(dub.edit, did, changes), lines=True)
+
+    @app.post("/api/dubs/{did}/run", status_code=202, dependencies=[Depends(auth)])
+    def run_dub(did: int, body: DubRun | None = None):
+        _dub(did)
+        return dv(_call(dub.start, did, (body.step if body else None) or None))
+
+    @app.post("/api/dubs/{did}/stop", dependencies=[Depends(auth)])
+    def stop_dub(did: int):
+        _dub(did)
+        return dv(_call(dub.stop, did))
+
+    @app.delete("/api/dubs/{did}", dependencies=[Depends(auth)])
+    def delete_dub(did: int):
+        _dub(did)
+        _call(dub.delete, did)
+        return {"deleted": did}
+
+    @app.put("/api/dubs/{did}/parts", dependencies=[Depends(auth)])
+    def save_parts(did: int, body: PartsIn):
+        _dub(did)
+        return dv(_call(dub.set_parts, did, body.parts), lines=True)
+
+    @app.post("/api/dubs/{did}/parts/split", dependencies=[Depends(auth)])
+    def split_parts(did: int, body: SplitIn):
+        """Parts of about `every` s, cut where a French line ends (not saved: the app shows them first)."""
+        d = _dub(did)
+        if not 10 <= body.every <= dub.PART_MAX:
+            raise HTTPException(400, tr("Each part lasts 10 s to {n} min", n=int(dub.PART_MAX // 60)))
+        spans = _call(dub.line_ends, did)
+        length = float(d["meta"].get("length") or 0)
+        return {"parts": [{**p, "format": body.format, "title": ""}
+                          for p in dub.split_every(spans, length, body.every)][:dub.MAX_PARTS]}
+
+    @app.post("/api/dubs/{did}/parts/suggest", dependencies=[Depends(auth)])
+    def suggest_parts(did: int, body: SuggestIn):
+        """Claude's picks of the best moments (not saved: the app shows them first)."""
+        _dub(did)
+        n = max(1, min(body.n, 20))
+        lo, hi = max(10, body.lo), min(max(body.hi, body.lo + 5), int(dub.PART_MAX))
+        try:
+            parts = _call(dub.suggest_parts, did, n, lo, hi)
+        except llm.LLMError as e:
+            raise HTTPException(502, str(e)) from e
+        return {"parts": [{**p, "format": body.format} for p in parts]}
+
+    @app.post("/api/dubs/{did}/parts/render", status_code=202, dependencies=[Depends(auth)])
+    def render_parts(did: int, body: RenderPartsIn | None = None):
+        _dub(did)
+        return dv(_call(dub.queue_parts, did, body.ids if body else None), lines=True)
+
+    @app.get("/api/voices", dependencies=[Depends(auth)])
+    def voices():
+        """The ElevenLabs account's voices, for the voice of each speaker."""
+        from . import tts
+        try:
+            vs = tts.list_voices()
+        except tts.TTSUnavailable as e:
+            raise HTTPException(400, str(e)) from e
+        except Exception as e:  # noqa: BLE001 — network, ElevenLabs down
+            raise HTTPException(502, tr("Could not reach ElevenLabs: {error}", error=str(e)[:200])) from e
+        return [{"voice_id": v.get("voice_id"), "name": v.get("name"), "labels": v.get("labels") or {},
+                 "preview_url": v.get("preview_url")} for v in vs if v.get("voice_id")]
+
+    @app.get("/media/{path:path}")
+    def media(path: str, exp: int = 0, sig: str = ""):
+        if not sig or exp < time.time() or not hmac.compare_digest(sig, media_sig(path, exp)):
+            raise HTTPException(404, tr("File not found"))
+        root = config.DATA.resolve()
+        f = (root / path).resolve()
+        if not f.is_relative_to(root) or f == root or f.relative_to(root).parts[0] not in MEDIA_DIRS \
+                or f.suffix.lower() not in (".mp4", ".srt", ".png", ".jpg", ".m4a", ".wav", ".webm", ".mkv", ".mov") \
+                or not f.is_file():
+            raise HTTPException(404, tr("File not found"))
+        return FileResponse(f, headers={"Cache-Control": "private, no-store"})
+
 
     # ---------- connector for Claude ----------
     @app.get("/api/connector", dependencies=[Depends(auth)])

@@ -3,7 +3,8 @@
 A personal desktop app (macOS + Windows, one owner, not a SaaS) that finds video ideas: it follows accounts and
 channels, reads trending lists and scans keywords on Douyin, Bilibili, YouTube, TikTok, Facebook and more (yt-dlp, f2),
 and hands the videos the owner picks to the Claude project "Content" through its connector (MCP). Content makes the
-French videos; Motio makes none (owner, 2026-12-27 and 2026-12-28). `docs/APP_PLAN.md` decides scope and milestones:
+French videos and AI 3D films; Motio makes none, except one: it dubs a whole film into French, then cuts the dubbed film
+into parts (owner, 2026-12-27, 2026-12-28 and 2026-12-29). `docs/APP_PLAN.md` decides scope and milestones:
 anything that is not in it is a new ask, so agree on it with the owner first.
 
 ## Commands
@@ -36,8 +37,10 @@ head -8 motio/__main__.py                                      # every command: 
   engine. The CLI stays English.
 - The engine runs on macOS, Windows and Linux: guard OS code with `platform.system()`, use `pathlib`, find programs with
   `config.which()`, never a hard-coded `/opt/homebrew` or `C:\`.
-- Motio makes no model call: the Content project judges the ideas (owner, 2026-12-28). How hot a video is comes from its
-  own numbers (views, likes, comments, age).
+- Motio makes no model call to judge ideas: the Content project judges them (owner, 2026-12-28). How hot a video is
+  comes from its own numbers (views, likes, comments, age). The one exception is the French dub (`motio/dub.py`,
+  owner 2026-12-29): Whisper listens, Claude translates and suggests parts, ElevenLabs reads, and only when the owner
+  starts a dub in the app.
 - A new setting goes in `settings.KEYS`, and in `SECRETS` if it is one, and is read when it is used, never at import.
 - UI look: `docs/DESIGN.md`; check a change against `docs/UI_REVIEW.md`.
 
@@ -65,6 +68,7 @@ head -8 motio/__main__.py                                      # every command: 
 |---|---|
 | `motio/` | The Python engine. **Read the module's entry in `docs/MODULES.md` before you change it** (`grep -n -A14 '`watch.py`' docs/MODULES.md`), and update it in the same pull request |
 | `motio/watch.py`, `scan.py`, `connector.py`, `api.py` | Followed sources, the Scan screen, the connector for Claude, the JSON API |
+| `motio/dub.py` + `asr.py`, `separate.py`, `llm.py`, `tts.py`, `captions.py`, `subtitles.py` | The French dub of a whole film and the parts cut from it |
 | `app/` | The desktop app: Tauri 2, React, TypeScript. Screens in `app/src/pages/`, API client in `app/src/lib/api.ts` |
 | `docs/` | Plan, design, security, one page per platform or service |
 | `deploy/`, `Dockerfile` | The Hetzner server: `docs/DEPLOY.md`. The home PC as a server: `docs/WINDOWS_SERVER.md` |

@@ -15,6 +15,11 @@ through the connector. The video rules that used to live here (lengths, AI label
 that work: a copy is in the project files as `motio/content/luat-video.md`, and the code is in git history before this
 change.
 
+One exception came back (owner, 2026-12-29: "Revert lại cho mình phần lồng tiếng phim và xử lý phim lồng tiếng, Content
+Project sẽ phụ trách phần phim AI 3D", then "lồng tiếng nguyên phim rồi cắt phim ra sau"): the French dub of a whole
+film, and the parts cut from the dubbed film. It is its own small feature (`dub.py`, the Dub screen), not the old
+projects and pipeline; the other video modes, AI films and the masking, mirror and colour filters stay deleted.
+
 ## Files
 
 - `motio/` — Python 3.12 engine (uv, `package = false`).
@@ -145,13 +150,34 @@ change.
     the YouTube keyword search in one country (`search.list regionCode= relevanceLanguage=`, 100 units), which Scan uses
     when a key is set. The key goes in the query string to googleapis.com only; an error carries Google's reason, never
     the URL
+  - `dub.py` the French dub (owner, 2026-12-29): one row per film in the `dub` table, files in `data/dubs/<id>/`, one
+    worker thread. Steps `download` (yt-dlp, or the connector's copy of a picked video) → `transcribe` (`asr.py`) →
+    `translate` (Claude through `llm.ask_json`: French lines sized to each slot, speakers, title, tu/vous) → stop for
+    review when the owner asked for it (`status` "review": the app edits lines, speakers, voices before any voice is
+    paid for) → `voice` (`tts.py`, one ElevenLabs voice per speaker) → `background` (`separate.py`, the film without its
+    voices) → `mix` (numpy, in windows; a line too long is read up to 1.25× faster, the background ducked under it) →
+    `render` (libx264, French captions burned in through `captions.py` or not, `.srt` always, `subtitles.py`). `edit()`
+    marks the first step a change makes stale, and Make again starts there. The box over the film's own subtitles is
+    applied only where the owner set it on that one film (a blurred, darkened band; never automatic). Parts are cut
+    from the dubbed film afterwards ("lồng tiếng nguyên phim rồi cắt phim ra sau"): split every N s, or Claude suggests
+    62-90 s moments, or the owner adds them; each part ends on a French line end, 5 s to 15 min, `wide` (the film's
+    own frame) or `tall` (1080×1920, the film centred on a blurred copy, an optional title). API under `/api/dubs`;
+    files reach the app through `/media/` links signed per file (`api.media_url`), never the token in the address
+  - `asr.py` Whisper: mlx-whisper on a Mac, faster-whisper elsewhere (`WHISPER_MODEL`, small by default). faster-whisper
+    gets the 16 kHz samples as an array (`samples()`), because PyAV 19 fails on `open(metadata_errors=)` with a path
+  - `separate.py` MDX-Net ONNX (UVR-MDX-NET-Inst_HQ_3, sha256 in the code) for the background without voices,
+    downloaded once to `data/models/` · `llm.py` Claude through the `anthropic` SDK (`ANTHROPIC_API_KEY`, `LLM_MODEL`),
+    used only by `dub.py` · `tts.py` ElevenLabs (`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`) ·
+    `captions.py` caption strips drawn with Pillow · `subtitles.py` `.srt` with French typography
   - `connector.py` + `connector_auth.py` the connector for Claude (owner, 2026-12-25: videos are made in a Claude project,
     Motio only finds and hands them over; on a Hetzner server): an MCP server (official `mcp` SDK, Streamable HTTP) inside
     the engine at `/mcp`, off by default (`CONNECTOR_ENABLED`, every connector path 404 while off). `Dispatch` sends only
-    `PREFIXES` to it, so `/api` keeps the engine token. Nine tools: `list_new_videos`, `list_trending`, `list_sources`,
+    `PREFIXES` to it, so `/api` keeps the engine token. Eleven tools: `list_new_videos`, `list_trending`, `list_sources`,
     `check_sources`, `pick_video` (note, `lang` fr/de), `get_idea` (idea card with the source's subtitles as text; marks
-    the pick taken), `mark_done` (https link, Slack message), `get_video`, `list_picked`; none posts, deletes, changes a
-    setting, makes a video or spends money. A pick sets `clip.picked_at` (the app's "Pick for Content" button does the same) and downloads once into
+    the pick taken), `mark_done` (https link, Slack message), `get_video`, `list_dubs`, `get_dub`, `list_picked`; none
+    posts, deletes, changes a setting, makes a video or spends money (a dub starts only from the app). `get_dub` links
+    the dubbed film, its `.srt` and each part: the file is hard-linked (or copied) into `data/connector/dub-<id>/` first,
+    so `/dl/` stays confined to `data/connector/`. A pick sets `clip.picked_at` (the app's "Pick for Content" button does the same) and downloads once into
     `data/connector/<sha1(id)[:16]>/` with the source's subtitles when it has some; `get_video` gives `/dl/` links signed
     with an HMAC of the engine token, one hour, confined to that folder. Sign-in: Motio is a one-person OAuth server
     (`connector_auth.Provider`): claude.ai / claude.com redirect addresses only, a password page (`CONNECTOR_PASSWORD`,
@@ -177,12 +203,15 @@ change.
     a message has no Vietnamese or a Vietnamese entry is no longer used
   - `api.py` the JSON API the app calls (token in the `Authorization` header): health, state, settings, followed sources,
     clips (pick with note and language / unpick / hide / seen, `sort=hot|new`), picked videos by state (`/api/picked`),
-    the Market (`/api/market`), Scan jobs, connector status; the scheduled check of followed sources. One page needs
-    no token: `/embed/youtube/<id>`, YouTube's player in an http page, because the player answers "Error 153" with no
-    Referer and the macOS app's page (tauri://localhost) sends none (checked 2026-12-28 in Chromium)
+    the Market (`/api/market`), Scan jobs, connector status, dubs (`/api/dubs`, `/api/voices`) and the signed `/media/`
+    links to their files (HMAC of the engine token per file, 6-12 h, only inside `data/dubs/`); the scheduled check of
+    followed sources. One page needs no token: `/embed/youtube/<id>`, YouTube's player in an http page, because the
+    player answers "Error 153" with no Referer and the macOS app's page (tauri://localhost) sends none (checked
+    2026-12-28 in Chromium)
   - `__main__.py` CLI: `watch`, `check`, `clips`, `engine` (the default)
-- `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Market by country, Following, Scan), Picked, a
-  followed account's page, Settings, the in-app updater. Market, Following and Scan share one video browser
+- `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Market by country, Following, Scan), Picked, Dub (a
+  list and one page per film: player with the original or dubbed sound, lines, voices, captions and band, parts, log),
+  a followed account's page, Settings, the in-app updater. Market, Following and Scan share one video browser
   (`components/video-browser.tsx`: a grid or one large video at a time, an embedded player, keys Space / J / K / P / X,
   seen and skipped videos remembered in `localStorage` and hidden).
 - `deploy/` + `Dockerfile` — Hetzner server stack (engine + optional Postiz + Caddy), runbook `docs/DEPLOY.md`.

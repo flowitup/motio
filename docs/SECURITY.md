@@ -41,6 +41,11 @@ Titles, descriptions, subtitles, comments, file names and pages.
 - Every `/api` route needs the token in the `Authorization` header (`dependencies=[Depends(auth)]`); no route takes it
   in the address. The one page outside `/api`, `/embed/youtube/<id>`, needs none: it holds only an 11-character video
   id and a YouTube player frame, with a CSP that lets nothing else load and no script of its own.
+- `/media/` (the dub's films for the app's player) takes no token either: each link is signed for one file with an HMAC
+  of the engine token (`api.media_sig`, `exp` + `sig`, 6-12 hours) and serves only inside `data/dubs/`
+  (`MEDIA_DIRS`). Never add a folder with cookies, settings or the database to it.
+- The dub's keys (`ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY`) are secrets in `settings.SECRETS`: never printed, never in
+  a log line or an error. A dub spends money, so only the owner starts one, from the app.
 - It listens on this computer only. Any other `--host` needs a token. The home PC is reached through Tailscale only, the
   server through Caddy with https. Never open the engine's port to the internet.
 
@@ -54,7 +59,8 @@ Titles, descriptions, subtitles, comments, file names and pages.
 - Its tools only read, pick and download. Don't add one that posts, deletes, changes a setting or spends money without
   the owner's word.
 - `/dl/` serves a file only with a valid HMAC signature that has not expired (one hour) and only inside
-  `data/connector/`. Never widen it to other folders (settings, database, cookies).
+  `data/connector/`. Never widen it to other folders (settings, database, cookies). A dubbed film is handed over by
+  hard-linking (or copying) it into `data/connector/dub-<id>/` first, not by widening `/dl/`.
 
 ## Accounts
 

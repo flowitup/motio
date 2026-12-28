@@ -1,7 +1,7 @@
 [project]
 name = "motio"
 version = "0.1.0"
-description = "Motio — follow sources and find trending videos and ideas for a Claude project"
+description = "Motio — follow sources, find trending videos and ideas for a Claude project, dub films in French"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",
@@ -11,6 +11,13 @@ dependencies = [
   "yt-dlp[default]>=2026.8.19",
   "f2 @ git+https://github.com/Johnserf-Seed/f2@f6be8c0ffba9a127075bbeafe4838716650b6325",
   "mcp>=2.4,<3",
+  # dubbing a film (motio/dub.py): Whisper, the voice/background separation model, Claude, caption pictures
+  "numpy>=2.0",
+  "onnxruntime>=1.20",
+  "anthropic>=1.8",
+  "pillow>=13.0",
+  "mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "faster-whisper>=1.0; sys_platform != 'darwin'",
 ]
 
 [tool.uv]

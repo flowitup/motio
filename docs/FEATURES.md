@@ -51,6 +51,20 @@ makes no video and calls no AI model.
   link, and marks the idea done.
   The connector never posts, deletes, changes a setting or spends money. Runbook: [CONNECTOR.md](CONNECTOR.md).
 
+## French dub
+
+- **Dub** (menu, or the *Dub* button on a picked video): paste a link, Motio downloads the film, Whisper writes what is
+  said, Claude writes French lines sized to each moment, and (by default) Motio stops so you can read them before any
+  voice is paid for. Change a line, who says it, each speaker's ElevenLabs voice, then *Read the voice*. The French
+  voices are laid over the film's own music and sounds (MDX-Net removes the old voices).
+- **Captions & band**: French captions burned in or not (an `.srt` is always made), three sizes, and a blurred band
+  over the film's own subtitles, placed by hand on that one film.
+- **Parts**: the dubbed film is cut afterwards: every N seconds, Claude's suggested 62-90 s moments, or parts you add
+  at the playhead. Each ends on a French line end; tall (1080×1920, the film on a blurred copy, an optional title) or
+  the film's own frame.
+- Keys in Settings → *Dub*. Content gets the dubbed film and its parts through the connector (`list_dubs`,
+  `get_dub`).
+
 ## Alerts
 
 - **Slack alerts**: one message when a scheduled check finds new videos in followed sources (the 5 hottest named), and

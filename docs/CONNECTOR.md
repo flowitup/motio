@@ -8,8 +8,8 @@ Off by default (`CONNECTOR_ENABLED`). While it is off, every connector path answ
 
 ## What Claude can do
 
-Nine tools, all read-only except picking, downloading and recording where a pick stands (taken, done). There is no
-tool that posts, deletes, changes a setting, makes a video or spends money.
+Eleven tools, all read-only except picking, downloading and recording where a pick stands (taken, done). There is no
+tool that posts, deletes, changes a setting, makes a video or spends money; a dub is started only in the app.
 
 | Tool | What it does |
 |---|---|
@@ -21,10 +21,12 @@ tool that posts, deletes, changes a setting, makes a video or spends money.
 | `get_idea(video_id)` | The idea card of a picked video: numbers, the owner's note and language, the source's own subtitles as text (at most 2 languages, 20,000 characters each); marks the pick "taken" |
 | `mark_done(video_id, url)` | Content made a video from this idea; `url` is its https link (optional). The owner sees it under Picked → Done and gets a Slack message |
 | `get_video(video_id)` | Download state; once ready: title, length, size, the source's own subtitles when it has some, and download links that last one hour; `google_drive` (`folder`: its path under My Drive, `link`) once the video is uploaded to the owner's Google Drive |
+| `list_dubs()` | Films the owner dubbed into French in Motio, newest first, with their status (`review` while the owner checks the lines, `done` when the French film is ready) and parts |
+| `get_dub(dub_id)` | One dubbed film: links to the French film, its `.srt`, and each made part (`tall` 1080×1920 or `wide`) with its subtitles; links last one hour |
 | `list_picked(state)` | Picked videos, with counts: `waiting` (Content has not read the idea), `taken`, `done` |
 
 `hot` (0-100) comes from the video's own numbers (`motio/hot.py`): views per hour since it was posted, plus likes and
-comments per view. Motio makes no model call; Content judges the ideas.
+comments per view. Motio makes no model call to judge ideas; Content judges them.
 
 The app shows the same "Picked for Content" mark: a pick in the app (Feed, Scan) shows in `list_picked`, and a
 pick in the chat shows in the app. The app's Picked page lists the picks by where they stand.
