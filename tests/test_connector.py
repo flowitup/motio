@@ -452,7 +452,8 @@ def test_dubbed_films_and_parts_are_handed_over_by_link(client):
     did = dub.create("https://www.bilibili.com/video/BV1dub")
     (dub.folder(did) / "parts").mkdir(parents=True, exist_ok=True)
     (dub.folder(did) / "film.mp4").write_bytes(b"film" * 512)
-    (dub.folder(did) / "film.fr.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nSalut\n", encoding="utf-8")
+    (dub.folder(did) / "film.fr.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nSalut\n", encoding="utf-8",
+                                                newline="")  # the same bytes on Windows
     (dub.folder(did) / "parts" / "part-a1.mp4").write_bytes(b"part" * 256)
     dub.update(did, status="done", title="Le repas", meta={
         "film": f"dubs/{did}/film.mp4", "srt": f"dubs/{did}/film.fr.srt", "length": 300.0, "lines": 80,

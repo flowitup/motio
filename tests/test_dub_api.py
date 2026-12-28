@@ -21,7 +21,8 @@ def client(monkeypatch):
 def _finished(did: int) -> None:
     f = dub.folder(did) / "film.mp4"
     f.write_bytes(b"\x00\x00\x00\x18ftypmp42 fake film")
-    (dub.folder(did) / "film.fr.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nSalut\n", encoding="utf-8")
+    (dub.folder(did) / "film.fr.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nSalut\n", encoding="utf-8",
+                                                newline="")  # the same bytes on Windows
     dub.update(did, status="done", meta={"film": f"dubs/{did}/film.mp4", "srt": f"dubs/{did}/film.fr.srt",
                                          "length": 120.0})
 
