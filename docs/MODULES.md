@@ -54,7 +54,8 @@ change.
     finds Chrome / Chromium / Edge on macOS, Windows and Linux (`MOTIO_CHROME` overrides), starts one with a throwaway
     profile under the data cache, sends the installed browser's own reduced user agent (`Chrome/<major>.0.0.0`; the full
     build number makes Douyin hold the request), waits for the page, and runs one async script in the page over the
-    DevTools protocol (`websockets`, which f2 already needs). The page's own search request is made from its context, so
+    DevTools protocol (`websockets`, which f2 already needs); `before=` adds a script the page runs before its own
+    (TikTok: copies of the page's own answers). The page's own search request is made from its context, so
     nothing is signed and no login or captcha is solved; a browser check is reported. One Chrome per call, closed at the
     end; tests fake `evaluate`, no test starts a browser. The engine does not bundle a browser.
   - `feeds.py` AcFun's daily ranking (`acfun:rank`, `acfun:channel:<id>` for 8 sections) and Pear Video's home page
@@ -106,7 +107,11 @@ change.
     on the source as an error, since Facebook changes its pages often. `reels_videos` reads the Reels tab of the owner's own session (cookies.txt) for the Market
   - `tiktok.py` TikTok hashtags (owner, 2026-12-28): yt-dlp's tag and search extractors are empty without a session, but
     TikTok's `tiktok.com/tag/<name>` page in a headless Chrome links its first videos as `/@user/video/<id>` (live
-    2026-12-28, no account: "#nauan" gave 30); each is then read by yt-dlp on its own page. The owner's tiktok.com
+    2026-12-28, no account: "#nauan" gave 30). Each video's numbers (title, author, views, likes, comments, length, date,
+    cover) come from the answers the page's own `/api/challenge/item_list/` requests get: `HOOK`, passed as
+    `chrome.evaluate(before=…)`, keeps a copy in the page, Motio sends no request of its own. Only a video without those
+    numbers is read by yt-dlp on its own page, because from the owner's Windows PC (home, France, 2026-12-28) TikTok
+    answered every yt-dlp video page with "Unexpected response" while the tag page gave 30 videos with numbers. The owner's tiktok.com
     cookies are set if they exist, never needed. Followed as kind `search`, site `tiktok` (`#tag` or the tag link); the Market's `trending_videos(country)` reads the 3 hashtags TikTok
     Creative Center's hashtag tab shows a visitor for a country (its video tab falls back to the US and asks for a login
     since 12/2026, checked from a home connection), then each hashtag's tag page the same way, the hashtags taking turns in the list

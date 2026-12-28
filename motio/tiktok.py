@@ -4,8 +4,14 @@ yt-dlp reads a TikTok account's list with no login (watch.py follows those), but
 come back empty without a session. TikTok's own tag page (`tiktok.com/tag/<name>`) opened in a headless Chrome does
 carry its first videos as `/@<user>/video/<id>` links in the page (checked 2026-12-28 from a cloud machine with no
 account: "#nauan" gave 30). `chrome.py` opens the page, nothing is clicked, no login or captcha is solved; when the
-owner set their own cookies (Settings → Browser cookies) they are set for tiktok.com only. Each video is then read
-by yt-dlp on its own page (title, author, views, likes, comments, length, date), which needs no account either.
+owner set their own cookies (Settings → Browser cookies) they are set for tiktok.com only.
+
+Each video's numbers (title, author, views, likes, comments, length, date, cover) come from the answers the page's own
+`/api/challenge/item_list/` requests get while it loads and scrolls: a small script (`HOOK`) keeps a copy of them in
+the page, nothing is asked or signed by Motio. A video the page linked to without those numbers is read by yt-dlp on
+its own page. yt-dlp alone is not enough: from the owner's Windows PC (home connection, France, 2026-12-28) TikTok
+answered every video page yt-dlp asked for with "Unexpected response", while the tag page in Chrome gave all 30
+videos with their numbers in 9 s.
 """
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -22,8 +28,39 @@ MAX_IDS = 30  # what the tag page shows before it is scrolled (a followed hashta
 MAX_SCROLL_IDS = 1000  # a scan scrolls the page for more, up to this many
 _TAG = re.compile(r"^[^\s#/?&]{1,100}$")
 
-# Runs in the page: [user, id] of each video the tag page links to, in page order, without duplicates. Past the first
-# screen the page is scrolled (as a visitor would) until WANT videos show or nothing new comes three times in a row.
+# Runs in the page before its own scripts: keeps, per video id, the numbers the page's own item_list answers carry.
+HOOK = r"""
+(() => {
+  const cards = (window.__motioCards = {});
+  const keep = (url, text) => {
+    if (!/\/api\/challenge\/item_list\//.test(String(url || ""))) return;
+    try {
+      for (const it of JSON.parse(text).itemList || []) {
+        const st = it.stats || {}, v2 = it.statsV2 || {}, vid = it.video || {}, au = it.author || {};
+        const n = (a, b) => (a != null ? a : b != null ? Number(b) : null);
+        cards[String(it.id)] = {user: au.uniqueId, name: au.nickname, desc: it.desc, t: it.createTime,
+          dur: vid.duration, cover: vid.cover || vid.originCover, plays: n(st.playCount, v2.playCount),
+          likes: n(st.diggCount, v2.diggCount), comments: n(st.commentCount, v2.commentCount)};
+      }
+    } catch (e) {}
+  };
+  const f = window.fetch;
+  window.fetch = async function (...a) {
+    const r = await f.apply(this, a);
+    try { const u = (a[0] && a[0].url) || a[0]; r.clone().text().then((t) => keep(u, t), () => {}); } catch (e) {}
+    return r;
+  };
+  const open = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (m, u, ...rest) {
+    this.addEventListener("load", () => { try { keep(u, this.responseText); } catch (e) {} });
+    return open.call(this, m, u, ...rest);
+  };
+})();
+"""
+
+# Runs in the page: [user, id, card] of each video the tag page links to, in page order, without duplicates (card:
+# the numbers HOOK kept, or null). Past the first screen the page is scrolled (as a visitor would) until WANT videos
+# show or nothing new comes three times in a row.
 SCRIPT = r"""
 (async () => {
   const want = WANT;
@@ -40,7 +77,9 @@ SCRIPT = r"""
     grab();
     still = seen.size === before ? still + 1 : 0;
   }
-  return {items: [...seen].map(([id, user]) => [user, id]).slice(0, want), title: document.title};
+  await new Promise((r) => setTimeout(r, 1000));  // the last answer's copy
+  const cards = window.__motioCards || {};
+  return {items: [...seen].map(([id, user]) => [user, id, cards[id] || null]).slice(0, want), title: document.title};
 })()
 """
 
@@ -57,20 +96,22 @@ def clean_tag(text: str) -> str:
     return tag
 
 
-def tag_items(tag: str, want: int = MAX_IDS) -> list[tuple[str, str]]:
-    """(user, video id) of the videos TikTok's tag page shows for `tag`, scrolled until `want` show (or no more)."""
+def tag_items(tag: str, want: int = MAX_IDS) -> list[tuple[str, str, dict | None]]:
+    """(user, video id, card) of the videos TikTok's tag page shows for `tag`, scrolled until `want` show (or no
+    more). card: that video's numbers from the page's own answers (HOOK), None when the page gave only the link."""
     want = max(1, min(int(want), MAX_SCROLL_IDS))
     script = SCRIPT.replace("WANT", str(want)).replace("SCROLLS", str(want // 8 + 3))
     cookies = search.site_cookies("tiktok.com")
     try:
         answer = chrome.evaluate(TAG_PAGE + quote(tag, safe=""), script, timeout=90 + want // 4,
-                                 cookies=cookies or None, cookie_domain="tiktok.com")
+                                 cookies=cookies or None, cookie_domain="tiktok.com", before=HOOK)
     except chrome.Missing as e:
         raise FeedError(tr("TikTok hashtags need Google Chrome, Chromium or Edge installed")) from e
     except chrome.ChromeError as e:
         raise FeedError(tr("TikTok hashtag failed: {error}", error=str(e)[:200])) from e
-    items = [(u, i) for u, i in ((x[0], x[1]) for x in (answer or {}).get("items") or []
-                                 if isinstance(x, list) and len(x) == 2)
+    items = [(u, i, c if isinstance(c, dict) else None)
+             for u, i, c in ((x[0], x[1], x[2] if len(x) > 2 else None) for x in (answer or {}).get("items") or []
+                             if isinstance(x, list) and len(x) >= 2)
              if re.fullmatch(r"[\w.-]{2,30}", str(u)) and re.fullmatch(r"\d{15,25}", str(i))]
     if not items:
         raise FeedError(tr("TikTok showed no video for this hashtag (it may have changed its page)"))
@@ -95,15 +136,54 @@ def video(user: str, vid: str, watch_id: int | None = None) -> dict | None:
             "pubdate": info.get("timestamp")}
 
 
+def _num(v) -> int | None:
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return None
+    return n if n >= 0 else None
+
+
+def card_row(user: str, vid: str, card: dict, watch_id: int | None = None) -> dict | None:
+    """One video's row from the numbers the tag page's own answers carried; None without a view count."""
+    views = _num(card.get("plays"))
+    if views is None:
+        return None
+    user = str(card.get("user") or user)
+    cover = card.get("cover")
+    return {"id": f"tiktok:{vid}", "watch_id": watch_id, "site": "tiktok",
+            "url": f"https://www.tiktok.com/@{user}/video/{vid}",
+            "title": " ".join(str(card.get("desc") or "").split())[:300],
+            "uploader": str(card.get("name") or "").strip() or f"@{user}",
+            "duration": _num(card.get("dur")) or None, "views": views, "likes": _num(card.get("likes")),
+            "comments": _num(card.get("comments")),
+            "thumbnail": cover if isinstance(cover, str) and cover.startswith("https://") else None,
+            "pubdate": _num(card.get("t")) or None}
+
+
+def read(items, watch_id: int | None = None) -> list[dict | None]:
+    """Each (user, id[, card]) as a row, in order: from its card when the page gave one, else by yt-dlp on the video's
+    own page (4 at a time); None for a video that cannot be read."""
+    rows: list[dict | None] = []
+    todo: list[int] = []
+    for n, x in enumerate(items):
+        card = x[2] if len(x) > 2 and isinstance(x[2], dict) else None
+        row = card_row(x[0], x[1], card, watch_id) if card else None
+        rows.append(row)
+        if row is None:
+            todo.append(n)
+    if todo:
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            for n, row in zip(todo, ex.map(lambda n: video(items[n][0], items[n][1], watch_id), todo), strict=True):
+                rows[n] = row
+    return rows
+
+
 def tag_videos(tag: str, limit: int = 15, watch_id: int | None = None, offset: int = 0) -> list[dict]:
-    """The videos TikTok shows for a hashtag, each read from its own page (4 at a time). `offset` skips the first
-    ones (a scan's next batch): the page is scrolled for them, but only the batch is read."""
+    """The videos TikTok shows for a hashtag (`read`). `offset` skips the first ones (a scan's next batch): the page
+    is scrolled for them, but only the batch is kept."""
     items = tag_items(clean_tag(tag), offset + limit)[offset:offset + limit]
-    if not items:
-        return []
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        rows = list(ex.map(lambda x: video(x[0], x[1], watch_id), items))
-    return [r for r in rows if r]
+    return [r for r in read(items, watch_id) if r]
 
 
 # ---------- trending in one country: TikTok Creative Center's hashtags ----------
@@ -111,7 +191,7 @@ def tag_videos(tag: str, limit: int = 15, watch_id: int | None = None, offset: i
 # video tab falls back to the United States and asks for a login (checked 2026-12-28 from a home connection in France).
 # Its hashtag tab still shows a visitor the top 3 hashtags of the country over 7 days, by name in its page data
 # (`"hashtagName":"…"`). So the Market reads those hashtags (the page in a headless Chrome, its signed API is not
-# called), then the videos TikTok's tag page shows for each (`tag_items`), each read by yt-dlp on its own page.
+# called), then the videos TikTok's tag page shows for each (`tag_items`, with their numbers: `read`).
 # The tag page itself is not per country; the hashtags are. From a cloud machine Creative Center answers 403.
 TRENDING_PAGE = "https://ads.tiktok.com/creative/creativeCenter/trends/hashtag?countryCode={country}&region={country}&period=7"
 TRENDING_SCRIPT = r"""
@@ -161,14 +241,14 @@ def trending_videos(country: str, take: int = 30) -> list[dict]:
     order), each with `category` = "#tag". A hashtag whose page shows nothing is skipped."""
     tags = trending_tags(country)
     per = max(TRENDING_PER_TAG, -(-take // len(tags)))
-    lists: list[list[tuple[str, str, str]]] = []
+    lists: list[list[tuple]] = []
     for tag in tags:
         try:
-            lists.append([(u, i, tag) for u, i in tag_items(tag, per)])
+            lists.append([(*x[:2], x[2] if len(x) > 2 else None, tag) for x in tag_items(tag, per)])
         except FeedError:
             continue
     # one of each hashtag in turn, so the first rows show every hashtag; a video under two hashtags shows once
-    picked: list[tuple[str, str, str]] = []
+    picked: list[tuple] = []
     seen: set[str] = set()
     for row in (x for group in zip_longest(*lists) for x in group if x):
         if row[1] not in seen:
@@ -177,10 +257,9 @@ def trending_videos(country: str, take: int = 30) -> list[dict]:
     picked = picked[:take]
     if not picked:
         raise FeedError(tr("TikTok showed no video for this hashtag (it may have changed its page)"))
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        rows = list(ex.map(lambda x: video(x[0], x[1]), picked))
+    rows = read([x[:3] for x in picked])
     out = []
-    for (_, _, tag), r in zip(picked, rows, strict=True):
+    for (*_, tag), r in zip(picked, rows, strict=True):
         if r:
             out.append({**r, "category": f"#{tag}", "rank": len(out) + 1})
     return out
