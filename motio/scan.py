@@ -22,7 +22,7 @@ from urllib.parse import quote
 
 from yt_dlp import YoutubeDL
 
-from . import accounts, douyin_feed, facebook, tiktok, trending, watch, weibo_feed
+from . import accounts, douyin_feed, facebook, language, tiktok, trending, watch, weibo_feed
 from .i18n import tr
 
 PLATFORMS = ("youtube", "bilibili", "douyin", "tiktok", "facebook", "kuaishou", "weibo")
@@ -156,7 +156,8 @@ def _row(c: dict, line: str) -> dict:
     return {"id": c["id"], "video_id": vid, "site": c["site"], "url": c["url"], "title": c.get("title") or "",
             "uploader": c.get("uploader") or "", "duration": c.get("duration"), "views": c.get("views"),
             "likes": c.get("likes"),
-            "comments": c.get("comments"), "pubdate": c.get("pubdate"), "thumbnail": c.get("thumbnail"), "source": line}
+            "comments": c.get("comments"), "pubdate": c.get("pubdate"), "thumbnail": c.get("thumbnail"), "source": line,
+            "language": language.detect(c.get("title"))}
 
 
 # ---------- the job ----------

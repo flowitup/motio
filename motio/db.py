@@ -7,7 +7,7 @@ import sqlite3
 import threading
 import time
 
-from . import hot
+from . import hot, language
 from .config import DATA
 
 _DB = DATA / "motio.sqlite3"
@@ -145,12 +145,13 @@ _SELECT = ("SELECT clip.*, watch.name AS watch_name, watch.kind AS watch_kind, w
 
 
 def _rows(c: sqlite3.Connection, sql: str, args) -> list[dict]:
-    """Rows with their `hot` (0-100, from the video's own numbers: motio/hot.py) and pick state."""
+    """Rows with their `hot` (0-100, from the video's own numbers: motio/hot.py), title language and pick state."""
     now = time.time()
     out = []
     for r in c.execute(sql, args).fetchall():
         d = dict(r)
         d["hot"] = hot.score(d, now)
+        d["language"] = language.detect(d.get("title"))
         d["pick_state"] = pick_state(d)
         out.append(d)
     return out
@@ -254,7 +255,7 @@ def picked_counts() -> dict:
 
 
 def list_recent_clips(since: float, watch_id: int | None = None, limit: int = 50, *, site: str | None = None,
-                      kind: str | None = None, min_hot: int = 0) -> list[dict]:
+                      kind: str | None = None, min_hot: int = 0, lang: str | None = None) -> list[dict]:
     """Videos first seen after `since`, hottest first (the connector's list_new_videos and list_trending).
 
     Followed sources: only "new" ones. Trending lists (`kind="trending"`): every video still on the list but hidden
@@ -271,7 +272,7 @@ def list_recent_clips(since: float, watch_id: int | None = None, limit: int = 50
         args.append(site)
     sql += " ORDER BY clip.first_seen DESC LIMIT 2000"
     with conn() as c:
-        rows = [d for d in _rows(c, sql, args) if (d["hot"] or 0) >= min_hot]
+        rows = [d for d in _rows(c, sql, args) if (d["hot"] or 0) >= min_hot and (not lang or d["language"] == lang)]
     return _by_hot(rows)[:limit]
 
 

@@ -22,9 +22,12 @@ change.
     `SOURCE_QUALITY` · `settings.py` the settings the app can change (`KEYS`, `SECRETS`), read at call time ·
     `db.py` SQLite: `watch`, `clip` (with the pick: `picked_at`, `pick_note`, `target_lang`, `taken_at`, `done_at`,
     `done_url`), `connector_client`, `connector_token` (an older database keeps the tables of the deleted video modes;
-    nothing reads them, nothing drops them); every clip row it returns carries `hot` and `pick_state` ·
+    nothing reads them, nothing drops them); every clip row it returns carries `hot`, `language` and `pick_state` ·
     `hot.py` how hot a video is, 0-100, from its own numbers only (views per hour since posted, likes and comments per
-    view; owner 2026-12-28: no model call)
+    view; owner 2026-12-28: no model call) · `language.py` the language of a title (vi, fr, de, en, zh, or "" when
+    unsure) from its letters and common words, no model, no download: the Feed, Scan and `list_new_videos` filter on
+    it, because no site lets a visitor choose a country (owner, 2026-12-28, picked "filter by language" over a
+    YouTube API key for a real country); a scan row carries it too
   - `search.py` yt-dlp download of one source video (cookies: `YTDLP_COOKIES_FILE` per-thread copy, else browser;
     Douyin through `douyin.py` first, Bilibili through `bilibili_dl.py` when yt-dlp fails, Kuaishou / Weibo / Haokan
     through their own readers) · `qa.py` only `probe` (ffprobe of a downloaded file)

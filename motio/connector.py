@@ -41,7 +41,8 @@ SUB_LANGS = ["zh.*", "ai-zh", "en.*", "vi.*"]
 MAX_TRANSCRIPT = 20000  # characters of subtitle text in get_idea
 
 INSTRUCTIONS = """Motio follows video sources (Douyin, Bilibili, YouTube, TikTok, Facebook, Kuaishou…) for its owner and
-finds trending videos to take ideas from. Each video has "hot" (0-100, from its views per hour, likes and comments).
+finds trending videos to take ideas from. Each video has "hot" (0-100, from its views per hour, likes and comments)
+and "language", the language of its title (vi, fr, de, en, zh, or none when unsure).
 - list_new_videos: new videos from followed channels, accounts and searches, hottest first; list_trending: what is
   on the trending lists Motio follows.
 - pick_video picks one (with the owner's note and the target language, French by default) and downloads it;
@@ -206,7 +207,7 @@ def _video(c: dict) -> dict:
     out = {"id": c["id"], "platform": c.get("site"), "url": c.get("url"), "title": c.get("title"),
            "channel": c.get("uploader"), "duration_s": c.get("duration"), "views": c.get("views"),
            "likes": c.get("likes"), "comments": c.get("comments"), "hot": c.get("hot"), "topic": c.get("category"),
-           "rank": c.get("rank"), "cover": c.get("thumbnail"),
+           "language": c.get("language") or None, "rank": c.get("rank"), "cover": c.get("thumbnail"),
            "source": {"id": c["watch_id"], "name": c.get("watch_name"), "kind": c.get("watch_kind")}
            if c.get("watch_id") else None,
            "picked": bool(c.get("picked_at")), "published": _iso(c.get("pubdate")), "found": _iso(c.get("first_seen"))}
@@ -334,13 +335,15 @@ class Connector:
 
         @mcp.tool(annotations=read)
         def list_new_videos(hours: int = 48, source_id: int | None = None, platform: str | None = None,
-                            min_hot: int = 0, limit: int = 20) -> dict:
+                            min_hot: int = 0, language: str | None = None, limit: int = 20) -> dict:
             """New videos Motio found in the last `hours` on the channels, accounts and searches it follows, hottest
             first. `source_id` (from list_sources) keeps one source, `platform` one site (douyin, bilibili, youtube,
-            tiktok, facebook…), `min_hot` (0-100) drops the cold ones."""
+            tiktok, facebook…), `min_hot` (0-100) drops the cold ones, `language` (vi, fr, de, en, zh) keeps the
+            videos whose title is in it (guessed from the title's letters and words; unsure titles are left out)."""
             hours = max(1, min(int(hours), 24 * 30))
             rows = db.list_recent_clips(time.time() - hours * 3600, source_id, max(1, min(int(limit), MAX_LIST)),
-                                        site=platform or None, min_hot=max(0, min(int(min_hot), 100)))
+                                        site=platform or None, min_hot=max(0, min(int(min_hot), 100)),
+                                        lang=language or None)
             return {"videos": [_video(c) for c in rows], "hours": hours}
 
         @mcp.tool(annotations=read)

@@ -28,7 +28,10 @@ makes no video and calls no AI model.
 ## Handing over to Content
 
 - The Feed shows how **hot** each video is (0-100, from its views per hour, likes and comments; no AI) and filters by
-  platform, topic, minimum hot and posting date, hottest or newest first.
+  platform, topic, language, minimum hot and posting date, hottest or newest first.
+- **Language filter** in the Feed and on Scan results: Vietnamese, French, German, English or Chinese, guessed from
+  the title (no AI). Titles it is unsure of are hidden while a language is chosen. No site lets a visitor pick a
+  country: YouTube, TikTok and Facebook answer for the country of the machine Motio runs on.
 - **Pick for Content** on a Feed video or on Scan rows, with an optional note and the video's language (French or
   German); in the focus view Enter picks at once in French. Click again to take it back.
 - **Picked** lists the picks by where they stand: waiting for Content, taken by Content, made into a video (with the

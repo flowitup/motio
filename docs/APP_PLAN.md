@@ -33,8 +33,12 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   keyword search through the public `facebook.com/watch/search` page in a headless Chrome (read at most every 3 hours
   on schedule), each video read by yt-dlp on its public `watch/?v=` page. Facebook Pages and TikTok hashtags want a
   session: added the same day on the owner's word ("làm cho tôi đi"): a Page is read with the owner's own Facebook
-  cookies, a TikTok hashtag through its tag page in a headless Chrome (no login needed after all). TikTok trending is read by the Content project through vidIQ, not by
-  Motio.
+  cookies, a TikTok hashtag through its tag page in a headless Chrome (no login needed after all). TikTok trending is
+  read by the Content project through vidIQ, not by Motio.
+- **Language filter** (owner, 2026-12-28: a country filter for Scan, "không nhiều quá sẽ bị loãng"; on the card he
+  picked "Lọc theo ngôn ngữ"): the Feed, Scan and `list_new_videos(language=)` keep videos whose title is in one
+  language, guessed by `motio/language.py`. A real country (YouTube Data API `regionCode`) was the other choice, left
+  out for now.
 - Not in this scope: German (later), a Whisper transcript for videos without subtitles (Content listens itself), any
   tool that posts, deletes, changes a setting or spends money.
 

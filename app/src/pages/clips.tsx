@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useApi, type Api, type Clip, type ClipStatus, type Site, type Watch } from "@/lib/api";
+import { languageOptions } from "@/lib/language";
 import { listName } from "@/lib/watch-name";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -27,15 +28,16 @@ const BELOW = [20, 30, 40, 50, 60]; // "Hide below hot" choices
 const MIN_HOT = [0, 30, 50, 70];
 const WITHIN = [0, 24, 72, 168]; // hours, 0 = any time
 type Sort = "hot" | "new";
-export type Filters = { site: string; topic: string; minHot: number; within: number; sort: Sort };
-const NO_FILTERS: Filters = { site: ALL, topic: ALL, minHot: 0, within: 0, sort: "hot" };
+export type Filters = { site: string; topic: string; language: string; minHot: number; within: number; sort: Sort };
+const NO_FILTERS: Filters = { site: ALL, topic: ALL, language: ALL, minHot: 0, within: 0, sort: "hot" };
 
-/** Keep the clips that match the Feed filters (platform, topic, how hot, how recent). */
+/** Keep the clips that match the Feed filters (platform, topic, title language, how hot, how recent). */
 export function applyFilters(list: Clip[], f: Filters, now = Date.now() / 1000): Clip[] {
   return list.filter(
     (c) =>
       (f.site === ALL || c.site === f.site) &&
       (f.topic === ALL || c.category === f.topic) &&
+      (f.language === ALL || c.language === f.language) &&
       (!f.minHot || (c.hot ?? 0) >= f.minHot) &&
       (!f.within || now - (c.pubdate ?? c.first_seen) <= f.within * 3600),
   );
@@ -59,10 +61,11 @@ function FilterSelect({ label, value, onChange, options }: { label: string; valu
   );
 }
 
-/** Feed filters: platform, topic, minimum hot, posted within, sort. Platforms and topics come from the clips loaded. */
+/** Feed filters: platform, topic, language, minimum hot, posted within, sort. The choices come from the clips loaded. */
 function FilterBar({ list, value, onChange }: { list: Clip[]; value: Filters; onChange: (f: Filters) => void }) {
   const sites = [...new Set(list.map((c) => c.site))].sort();
   const topics = [...new Set(list.map((c) => c.category).filter((x): x is string => !!x))].sort();
+  const languages = languageOptions(list, t.feed.allLanguages, ALL);
   const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch });
   const changed = JSON.stringify(value) !== JSON.stringify(NO_FILTERS);
   return (
@@ -80,6 +83,11 @@ function FilterBar({ list, value, onChange }: { list: Clip[]; value: Filters; on
           onChange={(v) => set({ topic: v })}
           options={[[ALL, t.feed.allTopics], ...topics.map((x): [string, string] => [x, x])]}
         />
+      )}
+      {languages.length > 1 && (
+        <span title={t.feed.languageHint}>
+          <FilterSelect label={t.feed.language} value={value.language} onChange={(v) => set({ language: v })} options={languages} />
+        </span>
       )}
       <FilterSelect
         label={t.feed.minHot}

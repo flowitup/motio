@@ -13,7 +13,7 @@ tool that posts, deletes, changes a setting, makes a video or spends money.
 
 | Tool | What it does |
 |---|---|
-| `list_new_videos(hours, source_id, platform, min_hot, limit)` | New videos of followed channels, accounts and searches seen in the last hours (default 48), hottest first, with views, likes, comments and `hot` |
+| `list_new_videos(hours, source_id, platform, min_hot, language, limit)` | New videos of followed channels, accounts and searches seen in the last hours (default 48), hottest first, with views, likes, comments, `hot` and the title's `language`; `language` (vi, fr, de, en, zh) keeps one |
 | `list_trending(source_id, platform, hours, limit)` | Videos on the followed trending lists (Douyin hot board, Bilibili rankings…), hottest first |
 | `list_sources()` | The followed sources: channels, accounts, keywords, trending lists |
 | `check_sources()` | Starts a check of the followed sources now, in the background (same as "Check now") |

@@ -58,6 +58,7 @@ export type ScanRow = {
   pubdate: number | null; // Unix seconds
   thumbnail: string | null;
   source: string; // the input line it came from
+  language: string; // the title's language (motio/language.py): vi, fr, de, en, zh, or "" when unsure
 };
 export type ScanJob = {
   id: string;
@@ -101,6 +102,8 @@ export type Clip = {
   comments?: number | null;
   /** How hot the video is, 0-100, from its views per hour, likes and comments (motio/hot.py); null without numbers. */
   hot: number | null;
+  /** The title's language (motio/language.py): vi, fr, de, en, zh, or "" when unsure. */
+  language?: string;
   first_seen: number;
   status: ClipStatus | "old"; // old = có sẵn lúc thêm nguồn (chỉ hiện trong trang tài khoản)
   picked_at?: number | null; // picked for Content: the connector lists it (list_picked)

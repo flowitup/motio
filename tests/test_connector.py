@@ -416,6 +416,22 @@ def test_trending_lists_are_listed_apart(client):
     db.delete_watch(wid)  # other tests follow bilibili:popular themselves
 
 
+def test_new_videos_by_title_language(client):
+    call = _mcp(client, _sign_in(client)["access_token"])
+    wid = db.add_watch("channel", "youtube", "https://www.youtube.com/@langtest", "Lang test")
+    now = time.time()
+    db.insert_clips([{"id": "youtube:vi1", "watch_id": wid, "site": "youtube", "url": "https://y/vi1",
+                      "title": "Món ăn đường phố Sài Gòn", "views": 900, "pubdate": now - 3600, "status": "new"},
+                     {"id": "youtube:fr1", "watch_id": wid, "site": "youtube", "url": "https://y/fr1",
+                      "title": "Recette facile pour les enfants", "views": 900, "pubdate": now - 3600,
+                      "status": "new"}])
+    vi = _tool(call, "list_new_videos", source_id=wid, language="vi")["videos"]
+    assert [v["id"] for v in vi] == ["youtube:vi1"] and vi[0]["language"] == "vi"
+    both = _tool(call, "list_new_videos", source_id=wid)["videos"]
+    assert {v["language"] for v in both} == {"vi", "fr"}
+    db.delete_watch(wid)
+
+
 def test_transcript_of_srt_vtt_and_ass(tmp_path):
     srt = tmp_path / "a.zh.srt"
     srt.write_text("1\n00:00:00,000 --> 00:00:01,000\n<i>你好</i>\n\n2\n00:00:01,000 --> 00:00:02,000\n你好\n\n"

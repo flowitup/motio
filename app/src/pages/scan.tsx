@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { languageOptions } from "@/lib/language";
 import { useApi, type ScanJob, type ScanMode, type ScanRow, type Site } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
 const SITE_NAMES: Record<string, string> = { youtube: "YouTube", bilibili: "Bilibili", douyin: "Douyin", tiktok: "TikTok", facebook: "Facebook", kuaishou: "Kuaishou", weibo: "Weibo" };
+const ALL_LANGUAGES = "__all__";
 const SORTS = ["order", "views", "likes", "date", "duration"] as const;
 type Sort = (typeof SORTS)[number];
 const ACCOUNT_SITES: Site[] = ["kuaishou", "douyin", "weibo"]; // a bare id means an account only there
@@ -59,6 +61,7 @@ export default function ScanPage() {
   const [jobId, setJobId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState("");
+  const [language, setLanguage] = useState(ALL_LANGUAGES);
   const [minViews, setMinViews] = useState("");
   const [sort, setSort] = useState<Sort>("order");
   const [range, setRange] = useState({ from: "1", to: "100" });
@@ -97,6 +100,7 @@ export default function ScanPage() {
       setJobId(j.id);
       setSelected(new Set());
       setNotice(null);
+      setLanguage(ALL_LANGUAGES);
       qc.setQueryData(["scan", "job", j.id], j);
     },
   });
@@ -108,7 +112,12 @@ export default function ScanPage() {
     const min = Number(minViews) || 0;
     const keep = rows
       .map((r, i) => ({ r, i }))
-      .filter(({ r }) => (!q || `${r.title} ${r.uploader} ${r.video_id}`.toLowerCase().includes(q)) && (r.views ?? 0) >= min);
+      .filter(
+        ({ r }) =>
+          (!q || `${r.title} ${r.uploader} ${r.video_id}`.toLowerCase().includes(q)) &&
+          (r.views ?? 0) >= min &&
+          (language === ALL_LANGUAGES || r.language === language),
+      );
     const key: Record<Sort, (r: ScanRow) => number> = {
       order: () => 0,
       views: (r) => r.views ?? -1,
@@ -117,7 +126,8 @@ export default function ScanPage() {
       duration: (r) => r.duration ?? -1,
     };
     return (sort === "order" ? keep : keep.sort((a, b) => key[sort](b.r) - key[sort](a.r) || a.i - b.i)).map(({ r }) => r);
-  }, [rows, filter, minViews, sort]);
+  }, [rows, filter, minViews, sort, language]);
+  const languages = languageOptions(rows, t.feed.allLanguages, ALL_LANGUAGES);
   const chosen = shown.filter((r) => selected.has(r.id));
   const totalViews = rows.reduce((n, r) => n + (r.views ?? 0), 0);
 
@@ -286,6 +296,13 @@ export default function ScanPage() {
                 <Field label={t.scan.search}>
                   <Input value={filter} onChange={(e) => setFilter(e.target.value)} className="w-56" />
                 </Field>
+                {languages.length > 1 && (
+                  <span title={t.feed.languageHint}>
+                    <Field label={t.feed.language}>
+                      <Choice value={language} onChange={setLanguage} options={languages} className="w-44" />
+                    </Field>
+                  </span>
+                )}
                 <Field label={t.scan.minViews}>
                   <Input inputMode="numeric" value={minViews} onChange={(e) => setMinViews(e.target.value.replace(/\D/g, ""))} placeholder="0" className="w-28" />
                 </Field>
