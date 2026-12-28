@@ -105,10 +105,8 @@ def test_categories_are_listed_as_followable_targets(client, monkeypatch):
     monkeypatch.setattr(watch, "check_all", lambda ids=None, auto=False: {"checked": 0, "new": 0})  # no Bilibili
     rows = client.get("/api/categories", headers=H).json()
     assert {"key": "ai", "target": "bilibili:category:ai", "name": "AI & tools", "site": "bilibili"} in rows
-    assert {"key": "kuaishou_featured", "target": "kuaishou:featured", "name": "Kuaishou featured",
-            "site": "kuaishou"} in rows
     assert {"key": "douyin_feed", "target": "douyin:feed", "name": "Douyin feed", "site": "douyin"} in rows
-    assert {"key": "weibo_hot", "target": "weibo:hot", "name": "Weibo hot videos", "site": "weibo"} in rows
+    assert not [r for r in rows if r["site"] in ("kuaishou", "weibo")]
     assert {"key": "pearvideo_home", "target": "pearvideo:home", "name": "Pear Video · today",
             "site": "pearvideo"} in rows  # and AcFun's sections
     assert {"key": "acfun_rank", "target": "acfun:rank", "name": "AcFun ranking · all sections",

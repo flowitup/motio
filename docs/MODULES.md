@@ -29,8 +29,7 @@ change.
     it, because no site lets a visitor choose a country (owner, 2026-12-28, picked "filter by language" over a
     YouTube API key for a real country); a scan row carries it too
   - `search.py` yt-dlp download of one source video (cookies: `YTDLP_COOKIES_FILE` per-thread copy, else browser;
-    Douyin through `douyin.py` first, Bilibili through `bilibili_dl.py` when yt-dlp fails, Kuaishou / Weibo / Haokan
-    through their own readers) · `qa.py` only `probe` (ffprobe of a downloaded file)
+    Douyin through `douyin.py` first, Bilibili through `bilibili_dl.py` when yt-dlp fails, Haokan through `haokan.py`) · `qa.py` only `probe` (ffprobe of a downloaded file)
   - `douyin.py` public Douyin videos without a login through the `f2` package (it does Douyin's request signing; Motio only
     calls it): `search.download` tries it first for Douyin links and falls back to yt-dlp when f2 cannot
   - `trending.py` Bilibili's own ranking (16 categories or all), popular and weekly lists as followed sources in `watch.py`
@@ -41,11 +40,6 @@ change.
     Bilibili redrew its categories in 2025 and froze the old ranking ids, so a ranking is asked with today's id
     (`CURRENT_RID`; the target keeps the old one) and a ranking whose newest video is over `STALE_DAYS` old is reported
     as no longer updated (Life and Chinese animation have none, checked 2026-11-13)
-  - `kuaishou_feed.py` Kuaishou's public "Featured" list (`kuaishou:featured`, Trending screen, no login or cookie; a fresh draw
-    of ~50 videos each check, not a ranking): `watch.py` follows it like a Bilibili list (site `kuaishou`); each row's signed mp4
-    address is kept in `data/cache/kuaishou_media.json` so `kuaishou.download` can fetch it without videodl (videodl only for
-    a pasted link); Kuaishou's detail query wants a browser `did` cookie, so it is not read; its search is read for the Scan
-    screen with the owner's own cookies (`accounts.search_kuaishou`)
   - `douyin_feed.py` Douyin's home recommendation feed (`douyin:feed`, Trending screen), its Featured tab (`douyin:featured`, 精选, anonymous POST signed by f2), its hot board (`douyin:hot`, owner 2026-11-21: topics from 热点榜 through f2, then the recent videos of the hottest topics read in one headless Chrome on so.douyin.com, `category` = the topic; `docs/DOUYIN_F2.md`) and keyword search (`search`, Scan
     screen): f2 signs the feed (the anonymous `tab/feed`) and Douyin's own search
     (`aweme/v1/web/general/search/single/`, whose endpoint and `PostSearch` model f2 ships without a crawler method, so
@@ -63,37 +57,31 @@ change.
     DevTools protocol (`websockets`, which f2 already needs). The page's own search request is made from its context, so
     nothing is signed and no login or captcha is solved; a browser check is reported. One Chrome per call, closed at the
     end; tests fake `evaluate`, no test starts a browser. The engine does not bundle a browser.
-  - `weibo_feed.py` Weibo's hot timeline (`weibo:hot`, Trending screen) and keyword search (`search`, Scan screen): the visitor
-    cookie comes from Weibo's own guest endpoint (`genvisitor2`, nothing signed), ~10 posts per answer of which about half are
-    videos, a fresh draw, no categories; the search (`/ajax/statuses/search`) answers that same guest session with no login
-    (checked live 2026-10-19), a time-ordered stream of mostly text/photos, so up to 10 answers are read for the wanted videos;
-    each row's mp4 address (http on `*.weibocdn.com`, only that host and only public addresses are fetched) is kept in
-    `data/cache/weibo_media.json` so `search.download` gets the file without yt-dlp (`weibo_feed.download`)
   - `feeds.py` AcFun's daily ranking (`acfun:rank`, `acfun:channel:<id>` for 8 sections) and Pear Video's home page
     (`pearvideo:home`) as Trending sources, plus both as pasted links (yt-dlp has an extractor for each, no login; they
     were removed on 2026-10-17 and put back on the owner's word of 2026-10-18: "Thêm AcFun và PearVideo"); Pear Video's
     list has no length, so a row can be a few seconds long
-  - `platforms.py` + `haokan.py` more Chinese sites for pasted links (owner, 2026-10-17: Xiaohongshu, Weibo, Xigua, Kuaishou, Haokan):
-    `platforms.py` knows the hosts (Xiaohongshu, Weibo, Xigua, Kuaishou, Haokan, Zhihu), fixes link shapes
-    yt-dlp does not understand (`normalize`: `weibo.com/2/detail/<id>`, Xigua ids), follows an `xhslink.com` short link
-    once (`expand`) and words the hint when a site wants cookies or cannot be downloaded (Kuaishou: add the file);
-    `haokan.py` downloads Haokan videos from the address in the phone page (yt-dlp has no extractor); Xigua links are tried on Douyin first (same id, f2, no cookies; the web page is a bot check); `kuaishou.py` runs the separate
-    videodl program for Kuaishou (owner 2026-10-17: "dùng videodl"; PolyForm Noncommercial, so never bundled or imported, only
-    called as a command, only its Kuaishou client, never its generic parsers that use watermark-removal sites); no feed
-    for these sites except as below; details and what was tested in
+  - `platforms.py` + `haokan.py` more Chinese sites for pasted links (owner, 2026-10-17: Xiaohongshu, Xigua, Haokan; Weibo and
+    Kuaishou dropped on 2026-12-28): `platforms.py` knows the hosts (Xiaohongshu, Xigua, Haokan, Zhihu, AcFun, Pear Video),
+    fixes link shapes yt-dlp does not understand (`normalize`: Xigua ids), follows an `xhslink.com` short link once
+    (`expand`) and words the hint when a site wants cookies;
+    `haokan.py` downloads Haokan videos from the address in the phone page (yt-dlp has no extractor); Xigua links are tried on Douyin first (same id, f2, no cookies; the web page is a bot check); no feed
+    for these sites; details and what was tested in
     `docs/CN_PLATFORMS.md`
-  - `accounts.py` + `scan.py` the videos of one account on Kuaishou, Douyin and Weibo (owner, 2026-10-18: follow a channel, and a
-    scanner): `accounts.fetch` reads a Weibo profile (guest session, no signing), a Douyin account (f2 signs it) and a
-    Kuaishou account (its page answers only a signed-in browser, so it uses the owner's own cookies from the cookie file /
-    browser, `search.site_cookies`; a slider captcha is reported, never solved); `watch.py` follows such an account (kind
-    `account`, target `<site>:user:<id>`, `accounts.identify` reads the link); `scan.py` is the Scan screen's engine (one
-    platform + mode account / hashtag / keyword, 1–10 lines, an optional keyword filter (titles that hold every word; the job
-    keeps `read`, the count before it), a background job read by polling, nothing saved or made;
-    YouTube / Bilibili go through yt-dlp and `trending.py`; keyword and hashtag also exist on Kuaishou (its search page with the
-    owner's own cookies; a guest is answered with the slider captcha), Weibo (its own search, the guest session, no login) and
-    Douyin (its own search, f2-signed with a douyin.com login, or read on its public `so.douyin.com` search page in a
-    headless Chrome with no account at all); TikTok scans accounts and hashtags (`tiktok.py`), Facebook keywords and Pages
-    (`facebook.py`, a Page with the owner's Facebook cookies))
+  - `accounts.py` + `scan.py` the videos of one Douyin account (owner, 2026-10-18: follow a channel, and a scanner;
+    Kuaishou and Weibo dropped on 2026-12-28: "Bỏ weibo và kuaishou đi, tập trung bilibi và douyin"): `accounts.fetch`
+    reads a Douyin account (f2 signs it); `watch.py` follows such an account (kind `account`, target
+    `<site>:user:<id>`, `accounts.identify` reads the link); a source followed earlier on Kuaishou or Weibo is kept, not
+    read, and says so (`watch.DROPPED`). `scan.py` is the Scan screen's engine (one platform of YouTube, Bilibili,
+    Douyin, TikTok, Facebook + mode account / hashtag / keyword, 1–10 lines, a background job read by polling, nothing
+    saved or made). Every row carries `hot` (`hot.py`) and `language`. Filters, all optional, because a scan of every
+    language and age was too thin to find a video in (owner, 2026-12-28): a keyword filter (titles that hold every
+    word), the video's language (`lang`, one of `language.LANGUAGES`, from the title) and "posted within" (`days`, 0 / 7 /
+    30 / 90; a row with no date is kept). The job keeps `read`, the count before the filters. The app sorts by hot by
+    default and remembers the last language and age. YouTube / Bilibili go through yt-dlp and `trending.py`; Douyin
+    keyword and hashtag through its own search, f2-signed with a douyin.com login, or its public `so.douyin.com` search
+    page in a headless Chrome with no account; TikTok scans accounts and hashtags (`tiktok.py`), Facebook keywords and
+    Pages (`facebook.py`, a Page with the owner's Facebook cookies)
   - `bilibili_dl.py` a Bilibili video through the site's own JSON API (guest, `wbi/view` + `wbi/playurl`, one mp4 up to 720p with its
     sound; `BV…`, old `av<n>`, `?p=`, `b23.tv`): yt-dlp's Bilibili extractor no longer reads the video page (2026-10-23, also on the newest
     release), so `search.download` tries yt-dlp first (a cookie session may still work) and falls back to this; a series, a film or a
@@ -158,8 +146,8 @@ change.
 ### Trending
 
 - Trending (owner, 2026-10-16): the Feed's Trending sources are videos by category or tag from Chinese video platforms
-  (Bilibili by category or tag; Kuaishou's featured list, Douyin's home feed and Weibo's hot videos are fresh draws, not
-  rankings, with no category; Xiaohongshu, Xigua and Haokan have no public list).
+  (Bilibili by category or tag; Douyin's home feed is a fresh draw, not
+  a ranking, with no category; Kuaishou and Weibo were dropped on 2026-12-28; Xiaohongshu, Xigua and Haokan have no public list).
 
 ### Douyin
 

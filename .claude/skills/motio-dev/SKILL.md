@@ -86,7 +86,7 @@ cd app && pnpm install && cd ..              # only if touching the app
 | Followed sources (channels, playlists, spaces, accounts, saved searches, trending lists) → `clip` rows | `motio/watch.py` (`SITES`, `classify`, `add`, `check`, `check_all`), `db.py` (`watch`, `clip`), `/api/watches*`; tests `tests/test_watch.py` |
 | Bilibili rankings, categories and tags | `motio/trending.py` (`CATEGORIES`, `fetch`, wbi `_signed`); tests `tests/test_trending.py` |
 | Douyin (f2: downloads, home feed, Featured, hot board, search) | `motio/douyin.py`, `motio/douyin_feed.py`, `motio/chrome.py`; docs `docs/DOUYIN_F2.md`; tests `tests/test_douyin*.py`, `conftest.py` switches f2 off |
-| Kuaishou, Weibo, AcFun, Pear Video, Haokan, Xiaohongshu links | `motio/kuaishou*.py`, `motio/weibo_feed.py`, `motio/feeds.py`, `motio/platforms.py`, `motio/haokan.py`; docs `docs/CN_PLATFORMS.md` |
+| AcFun, Pear Video, Haokan, Xiaohongshu links (Kuaishou, Weibo dropped 2026-12-28) | `motio/feeds.py`, `motio/platforms.py`, `motio/haokan.py`; docs `docs/CN_PLATFORMS.md` |
 | Accounts and the Scan screen | `motio/accounts.py`, `motio/scan.py`, `/api/scan/*`, `app/src/pages/scan.tsx`; tests `tests/test_accounts.py` |
 | One source video downloaded (yt-dlp, cookies) | `motio/search.py` (`download`, `site_cookies`, `_own_cookie_copy`), `motio/bilibili_dl.py`; tests `tests/test_search.py` |
 | Connector for Claude (MCP, OAuth, signed `/dl` links) | `motio/connector.py`, `motio/connector_auth.py`, `CONNECTOR_*` settings, `ConnectorCard` in `app/src/pages/settings.tsx`; docs `docs/CONNECTOR.md`; tests `tests/test_connector.py`. SDK tools returning a dict give JSON text only (no structured content) |

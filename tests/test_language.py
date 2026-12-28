@@ -27,3 +27,27 @@ def test_scan_rows_carry_the_language():
     clip = {"id": "tiktok:1", "site": "tiktok", "url": "https://t/1", "title": "Nấu ăn ngon mỗi ngày"}
     row = scan._row(clip, "#nauan")
     assert row["language"] == "vi"
+
+
+def test_scan_keeps_one_language_and_recent_videos():
+    import time
+    now = time.time()
+    vi = {"title": "Món ăn đường phố Sài Gòn", "pubdate": now - 86400}
+    old = {"title": "Món ăn đường phố Hà Nội", "pubdate": now - 60 * 86400}
+    en = {"title": "How to make the best pizza", "pubdate": now - 86400}
+    undated = {"title": "Bún bò Huế"}
+    keep = [c for c in (vi, old, en, undated) if scan._matches(c, [], "vi", now - 30 * 86400)]
+    assert keep == [vi, undated]
+    assert scan._matches(en, [], "", 0) and scan._matches(old, ["hà"], "", 0)
+
+
+def test_scan_rows_carry_hot_and_bad_filters_are_refused():
+    import pytest
+    row = scan._row({"id": "tiktok:1", "site": "tiktok", "url": "https://t/1", "title": "x", "views": 100000,
+                     "pubdate": __import__("time").time() - 3600}, "#x")
+    assert row["hot"] and row["hot"] > 50
+    with pytest.raises(ValueError, match="Language"):
+        scan.start("tiktok", "hashtag", "#nauan", lang="xx")
+    with pytest.raises(ValueError, match="Posted within"):
+        scan.start("tiktok", "hashtag", "#nauan", days=5)
+    assert scan.options()["languages"] == list(language.LANGUAGES) and 30 in scan.options()["days"]

@@ -14,11 +14,17 @@ import { useApi, type ScanJob, type ScanMode, type ScanRow, type Site } from "@/
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
-const SITE_NAMES: Record<string, string> = { youtube: "YouTube", bilibili: "Bilibili", douyin: "Douyin", tiktok: "TikTok", facebook: "Facebook", kuaishou: "Kuaishou", weibo: "Weibo" };
+const SITE_NAMES: Record<string, string> = { youtube: "YouTube", bilibili: "Bilibili", douyin: "Douyin", tiktok: "TikTok", facebook: "Facebook" };
 const ALL_LANGUAGES = "__all__";
-const SORTS = ["order", "views", "likes", "date", "duration"] as const;
+const SORTS = ["hot", "order", "views", "likes", "date", "duration"] as const;
+const MIN_HOT = [0, 30, 50, 70];
+const ANY = "__any__";
+// the scan form's filters are remembered between scans
+const stored = (key: string, fallback: string) => localStorage.getItem(`motio.scan.${key}`) ?? fallback;
+const remember = (key: string, value: string) => localStorage.setItem(`motio.scan.${key}`, value);
 type Sort = (typeof SORTS)[number];
-const ACCOUNT_SITES: Site[] = ["kuaishou", "douyin", "weibo"]; // a bare id means an account only there
+const ACCOUNT_SITES: Site[] = ["douyin"]; // a bare id means an account only there
+const hotTone = (h: number | null) => (h == null ? "text-muted-foreground" : h >= 70 ? "text-pink" : h >= 50 ? "text-cyan" : "text-muted-foreground");
 const num = (n: number | null) => (n == null ? t.scan.unknown : n.toLocaleString());
 const mmss = (s: number | null) => (s == null ? t.scan.unknown : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`);
 const day = (ts: number | null) => (ts ? new Date(ts * 1000).toLocaleDateString() : t.scan.unknown);
@@ -30,9 +36,9 @@ const cell = (v: unknown) => {
 };
 
 function csv(rows: ScanRow[]) {
-  const head = ["#", "video_id", "url", "title", "account", "likes", "views", "duration_s", "posted"];
+  const head = ["#", "video_id", "url", "title", "account", "hot", "language", "likes", "views", "duration_s", "posted"];
   const lines = rows.map((r, i) =>
-    [i + 1, r.video_id, r.url, r.title, r.uploader, r.likes, r.views, r.duration, r.pubdate ? new Date(r.pubdate * 1000).toISOString() : ""].map(cell).join(","),
+    [i + 1, r.video_id, r.url, r.title, r.uploader, r.hot, r.language, r.likes, r.views, r.duration, r.pubdate ? new Date(r.pubdate * 1000).toISOString() : ""].map(cell).join(","),
   );
   return "﻿" + [head.join(","), ...lines].join("\r\n"); // BOM: Excel reads the Chinese titles as UTF-8
 }
@@ -58,12 +64,15 @@ export default function ScanPage() {
   const [text, setText] = useState("");
   const [limit, setLimit] = useState<number | null>(null);
   const [keyword, setKeyword] = useState("");
+  const [scanLang, setScanLang] = useState(() => stored("lang", ""));
+  const [scanDays, setScanDays] = useState(() => Number(stored("days", "30")));
   const [jobId, setJobId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState("");
   const [language, setLanguage] = useState(ALL_LANGUAGES);
   const [minViews, setMinViews] = useState("");
-  const [sort, setSort] = useState<Sort>("order");
+  const [sort, setSort] = useState<Sort>("hot");
+  const [minHot, setMinHot] = useState(0);
   const [range, setRange] = useState({ from: "1", to: "100" });
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -95,7 +104,7 @@ export default function ScanPage() {
   const running = current?.status === "running";
 
   const start = useMutation({
-    mutationFn: () => api.startScan({ site, mode: effectiveMode, text, limit: effectiveLimit, keyword }),
+    mutationFn: () => api.startScan({ site, mode: effectiveMode, text, limit: effectiveLimit, keyword, lang: scanLang, days: scanDays }),
     onSuccess: (j) => {
       setJobId(j.id);
       setSelected(new Set());
@@ -116,9 +125,11 @@ export default function ScanPage() {
         ({ r }) =>
           (!q || `${r.title} ${r.uploader} ${r.video_id}`.toLowerCase().includes(q)) &&
           (r.views ?? 0) >= min &&
+          (!minHot || (r.hot ?? 0) >= minHot) &&
           (language === ALL_LANGUAGES || r.language === language),
       );
     const key: Record<Sort, (r: ScanRow) => number> = {
+      hot: (r) => r.hot ?? -1,
       order: () => 0,
       views: (r) => r.views ?? -1,
       likes: (r) => r.likes ?? -1,
@@ -126,7 +137,7 @@ export default function ScanPage() {
       duration: (r) => r.duration ?? -1,
     };
     return (sort === "order" ? keep : keep.sort((a, b) => key[sort](b.r) - key[sort](a.r) || a.i - b.i)).map(({ r }) => r);
-  }, [rows, filter, minViews, sort, language]);
+  }, [rows, filter, minViews, sort, language, minHot]);
   const languages = languageOptions(rows, t.feed.allLanguages, ALL_LANGUAGES);
   const chosen = shown.filter((r) => selected.has(r.id));
   const totalViews = rows.reduce((n, r) => n + (r.views ?? 0), 0);
@@ -189,9 +200,11 @@ export default function ScanPage() {
     ? running
       ? current.message ?? t.scan.reading
       : current.status === "done"
-        ? current.keyword && current.read > rows.length
-          ? t.scan.doneKeyword(rows.length, current.read, current.keyword)
-          : t.scan.done(rows.length)
+        ? current.read > rows.length && (current.lang || current.days)
+          ? t.scan.doneFiltered(rows.length, current.read)
+          : current.keyword && current.read > rows.length
+            ? t.scan.doneKeyword(rows.length, current.read, current.keyword)
+            : t.scan.done(rows.length)
         : current.status === "stopped"
           ? t.scan.stopped(rows.length)
           : t.scan.failed
@@ -248,6 +261,29 @@ export default function ScanPage() {
               <Field label={t.scan.keyword} hint={t.scan.keywordHint}>
                 <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={t.scan.keywordPlaceholder} />
               </Field>
+              <div className="grid grid-cols-2 items-start gap-3">
+                <Field label={t.scan.videoLanguage} hint={t.scan.videoLanguageHint}>
+                  <Choice
+                    value={scanLang || ANY}
+                    onChange={(v) => {
+                      const l = v === ANY ? "" : v;
+                      setScanLang(l);
+                      remember("lang", l);
+                    }}
+                    options={[[ANY, t.scan.anyLanguage], ...(options.data?.languages ?? []).map((l): [string, string] => [l, t.feed.languages[l] ?? l])]}
+                  />
+                </Field>
+                <Field label={t.scan.days}>
+                  <Choice
+                    value={String(scanDays)}
+                    onChange={(v) => {
+                      setScanDays(Number(v));
+                      remember("days", v);
+                    }}
+                    options={(options.data?.days ?? [0]).map((n): [string, string] => [String(n), t.scan.daysOption(n)])}
+                  />
+                </Field>
+              </div>
               <Field label={t.scan.limit}>
                 <Choice
                   value={String(effectiveLimit)}
@@ -296,13 +332,21 @@ export default function ScanPage() {
                 <Field label={t.scan.search}>
                   <Input value={filter} onChange={(e) => setFilter(e.target.value)} className="w-56" />
                 </Field>
-                {languages.length > 1 && (
+                {!current?.lang && languages.length > 1 && (
                   <span title={t.feed.languageHint}>
                     <Field label={t.feed.language}>
                       <Choice value={language} onChange={setLanguage} options={languages} className="w-44" />
                     </Field>
                   </span>
                 )}
+                <Field label={t.feed.minHot}>
+                  <Choice
+                    value={String(minHot)}
+                    onChange={(v) => setMinHot(Number(v))}
+                    options={MIN_HOT.map((n): [string, string] => [String(n), n ? t.feed.hotAtLeast(n) : t.feed.anyHot])}
+                    className="w-32"
+                  />
+                </Field>
                 <Field label={t.scan.minViews}>
                   <Input inputMode="numeric" value={minViews} onChange={(e) => setMinViews(e.target.value.replace(/\D/g, ""))} placeholder="0" className="w-28" />
                 </Field>
@@ -369,6 +413,7 @@ export default function ScanPage() {
                         <th className="w-36 p-2">{t.scan.columns.id}</th>
                         <th className="p-2">{t.scan.columns.title}</th>
                         <th className="w-28 p-2">{t.scan.columns.account}</th>
+                        <th className="w-14 p-2 text-right">{t.scan.columns.hot}</th>
                         <th className="w-20 p-2 text-right">{t.scan.columns.likes}</th>
                         <th className="w-24 p-2 text-right">{t.scan.columns.views}</th>
                         <th className="w-16 p-2 text-right">{t.scan.columns.length}</th>
@@ -398,6 +443,7 @@ export default function ScanPage() {
                             </ExternalA>
                           </td>
                           <td className="p-2 text-xs break-words text-muted-foreground">{r.uploader || t.scan.unknown}</td>
+                          <td className={cn("p-2 text-right font-mono font-semibold tabular-nums", hotTone(r.hot))}>{r.hot ?? t.scan.unknown}</td>
                           <td className="p-2 text-right font-mono tabular-nums">{num(r.likes)}</td>
                           <td className="p-2 text-right font-mono tabular-nums">{num(r.views)}</td>
                           <td className="p-2 text-right font-mono text-muted-foreground tabular-nums">{mmss(r.duration)}</td>

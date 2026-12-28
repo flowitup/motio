@@ -81,7 +81,7 @@ const LED: Record<ProjectStatus, string> = {
 /** The hue of each project status (queued has none: it stays neutral). */
 export const STATUS_HUE: Record<ProjectStatus, Hue | undefined> = { queued: undefined, running: "cyan", review: "amber", done: "mint", failed: "coral" };
 /** Followed sources, one hue per site. */
-export const SITE_HUE: Record<string, Hue> = { bilibili: "cyan", douyin: "pink", kuaishou: "amber", weibo: "coral", acfun: "violet", pearvideo: "lime", youtube: "orange", tiktok: "mint", facebook: "blue" };
+export const SITE_HUE: Record<string, Hue> = { bilibili: "cyan", douyin: "pink", acfun: "violet", pearvideo: "lime", youtube: "orange", tiktok: "mint", facebook: "blue" };
 
 const LED_TEXT: Record<ProjectStatus, string> = {
   queued: "text-muted-foreground",
@@ -151,7 +151,7 @@ export function ScoreBadge({ score, gap, className }: { score: number; gap?: str
 }
 export const toneText = (score: number) => TONE_TEXT[toneOf(score)];
 
-/** The news source (Weibo, Douyin…) as a small mono badge. */
+/** The news source (Douyin, Bilibili…) as a small mono badge. */
 export function SourceBadge({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <span

@@ -16,14 +16,14 @@ from yt_dlp import YoutubeDL
 from yt_dlp.cookies import YoutubeDLCookieJar
 from yt_dlp.utils import DownloadError
 
-from . import bilibili_dl, config, douyin, haokan, kuaishou, platforms, weibo_feed
+from . import bilibili_dl, config, douyin, haokan, platforms
 from .i18n import tr
 
 VIDEO_EXT = (".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".ts", ".flv")  # what a download may be saved as
 
 SEARCH_PREFIX = {"youtube": "ytsearch", "bilibili": "bilisearch"}
 PLATFORM = {"Youtube": "YouTube", "BiliBili": "Bilibili", "Douyin": "Douyin", "TikTok": "TikTok",
-            "Twitter": "X", "Kuaishou": "Kuaishou", **platforms.EXTRACTORS}
+            "Twitter": "X", **platforms.EXTRACTORS}
 
 _BASE = {"quiet": True, "no_warnings": True, "noprogress": True, "socket_timeout": 30}
 
@@ -233,12 +233,6 @@ def download(url: str, out_dir: Path, max_height: int | None = None, cookies: bo
     site = platforms.identify(url)
     if haokan.find_id(url):  # no yt-dlp extractor: the page of the video carries its address
         return haokan.download(url, out_dir, max_height or config.source_short(), hooks)
-    if site and site.key == "weibo":  # a video of the Trending list carries its own mp4 address; any other link: yt-dlp
-        info = weibo_feed.download(url, out_dir, hooks)
-        if info:
-            return info
-    if site and site.key == "kuaishou":  # no yt-dlp extractor: the separate videodl tool, when it is installed
-        return kuaishou.download(url, out_dir, hooks)
     if site and site.manual:  # nothing can fetch it: say so before a long generic attempt
         raise RuntimeError(platforms.hint(site))
     on_douyin = False  # Xigua's web page is a bot check now; some of its videos are also on Douyin under the same id
@@ -297,7 +291,7 @@ def download(url: str, out_dir: Path, max_height: int | None = None, cookies: bo
             # a note link without its xsec_token is not served to a guest (tested 2026-10-17)
             raise RuntimeError(tr("Xiaohongshu did not give a video for this link. Paste the full link with its "
                                   "xsec_token (copy it from the address bar), or the share link (xhslink.com)")) from e
-        if site and site.cookies and _ASKS_LOGIN.search(str(e)):  # Xiaohongshu, Weibo, Xigua, Zhihu want a session
+        if site and site.cookies and _ASKS_LOGIN.search(str(e)):  # Xiaohongshu, Xigua, Zhihu want a session
             raise RuntimeError(platforms.hint(site)) from e
         if site and site.cookies and "No video formats" in str(e):  # a post with only pictures, or one behind a login
             raise RuntimeError(tr("{site} gave no video for this link. The post may have only pictures, or the site "
@@ -309,7 +303,7 @@ def download(url: str, out_dir: Path, max_height: int | None = None, cookies: bo
         if not matches:
             raise FileNotFoundError(tr("yt-dlp did not create a file for {url}", url=url))
         videos = [m for m in matches if m.suffix.lower() in VIDEO_EXT]
-        if not videos:  # a post with only pictures: yt-dlp saved the image (Weibo), not a video
+        if not videos:  # a post with only pictures: yt-dlp saved the image, not a video
             for m in matches:
                 m.unlink(missing_ok=True)
             raise RuntimeError(tr("This post has no video, only pictures: {url}", url=url))

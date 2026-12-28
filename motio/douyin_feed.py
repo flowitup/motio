@@ -549,10 +549,10 @@ def search(keyword: str, take: int = 50) -> list[dict]:
     """Videos for a keyword in Douyin's own order, as `clip` rows (id, url, title, uploader, duration, views, likes,
     pubdate, thumbnail, rank). At most TAKE_MAX rows. FeedError with an English message when it cannot be read.
 
-    With the owner's own signed-in douyin.com cookies set up (`search.site_cookies`, the same pattern as Kuaishou in
-    accounts.py) this is Douyin's own search API; if that refuses (an expired cookie, say) the public search site is
-    tried instead. Without cookies it is the public search site, read in a headless Chrome (`chrome.py`) with no
-    account at all. A login or a browser check Douyin asks for is reported as an error, never worked around.
+    With the owner's own signed-in douyin.com cookies set up (`search.site_cookies`) this is Douyin's own search
+    API; if that refuses (an expired cookie, say) the public search site is tried instead. Without cookies it is the
+    public search site, read in a headless Chrome (`chrome.py`) with no account at all. A login or a browser check
+    Douyin asks for is reported as an error, never worked around.
     """
     word = " ".join(str(keyword or "").split())
     if not word:

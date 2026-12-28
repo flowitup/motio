@@ -1,7 +1,7 @@
 # Motio
 
 A personal desktop app (macOS + Windows, one owner, not a SaaS) that finds video ideas: it follows accounts and
-channels, reads trending lists and scans keywords on Douyin, Bilibili, YouTube, Kuaishou, Weibo and more (yt-dlp, f2),
+channels, reads trending lists and scans keywords on Douyin, Bilibili, YouTube, TikTok, Facebook and more (yt-dlp, f2),
 and hands the videos the owner picks to the Claude project "Content" through its connector (MCP). Content makes the
 French videos; Motio makes none (owner, 2026-12-27 and 2026-12-28). `docs/APP_PLAN.md` decides scope and milestones:
 anything that is not in it is a new ask, so agree on it with the owner first.

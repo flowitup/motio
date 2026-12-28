@@ -35,10 +35,16 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   session: added the same day on the owner's word ("làm cho tôi đi"): a Page is read with the owner's own Facebook
   cookies, a TikTok hashtag through its tag page in a headless Chrome (no login needed after all). TikTok trending is
   read by the Content project through vidIQ, not by Motio.
-- **Language filter** (owner, 2026-12-28: a country filter for Scan, "không nhiều quá sẽ bị loãng"; on the card he
-  picked "Lọc theo ngôn ngữ"): the Feed, Scan and `list_new_videos(language=)` keep videos whose title is in one
+- **Language filter** (owner, 2026-12-28: a country filter for Scan, "không nhiều quá sẽ bị loãng"; on the card the
+  owner picked "Lọc theo ngôn ngữ"): the Feed, Scan and `list_new_videos(language=)` keep videos whose title is in one
   language, guessed by `motio/language.py`. A real country (YouTube Data API `regionCode`) was the other choice, left
   out for now.
+- **Scan less thin** (owner, 2026-12-28: "Phần scan (all languages) vẫn bị quá loãng khó tìm video"): the Scan form
+  asks for the video's language and "posted within" (7, 30 or 90 days, 30 by default) before the scan, every row has a
+  hotness number, and results are sorted hottest first with a minimum-hotness filter.
+- **Kuaishou and Weibo dropped** (owner, 2026-12-28: "Bỏ weibo và kuaishou đi, tập trung bilibi và douyin"): their
+  readers, trending lists, account follow and scans are deleted; a source followed on them earlier stays in the
+  database and says it is no longer read. This replaces the plan's choice of the same day to keep them.
 - Not in this scope: German (later), a Whisper transcript for videos without subtitles (Content listens itself), any
   tool that posts, deletes, changes a setting or spends money.
 

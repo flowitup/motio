@@ -1,7 +1,7 @@
 # Motio
 
 A personal desktop app (macOS, Windows) that finds video ideas. It follows channels and accounts, reads trending lists
-and scans keywords on Douyin, Bilibili, YouTube, Kuaishou, Weibo, AcFun and Pear Video, and hands the videos you pick
+and scans keywords on Douyin, Bilibili, YouTube, TikTok, Facebook, AcFun and Pear Video, and hands the videos you pick
 to a Claude project through its connector (MCP). The Claude project makes the French videos; Motio makes none.
 
 **Flow:** follow / trending / scan (yt-dlp, Douyin through f2) → Feed → *Pick for Content* → the Claude project lists
@@ -29,11 +29,12 @@ from published releases. No API key is needed.
 
 ## What it does
 
-- **Feed**: new videos from followed YouTube channels and playlists, Bilibili spaces, Kuaishou / Douyin / Weibo
-  accounts and saved searches, plus trending lists (Bilibili rankings and tags, Douyin's hot board, Featured tab and
-  home feed, Kuaishou's featured list, Weibo's hot videos, AcFun, Pear Video). Hide what you don't want, pick what is
+- **Feed**: new videos from followed YouTube channels and playlists, Bilibili spaces, TikTok and Douyin
+  accounts, Facebook Pages and saved searches, plus trending lists (Bilibili rankings and tags, Douyin's hot board, Featured tab and
+  home feed, AcFun, Pear Video). Hide what you don't want, pick what is
   worth a video.
-- **Scan**: read the videos of accounts, hashtags or keywords into a table, sort and filter by views, pick them, follow
+- **Scan**: read the videos of accounts, hashtags or keywords into a table, only in one language and posted
+  within 7 to 90 days, sorted hottest first, pick them, follow
   the accounts, or export a CSV.
 - **Connector for Claude**: an MCP server inside the engine (off by default). A Claude project signs in with a password
   and can list new and picked videos, pick one, and get a download link. It never posts, deletes, changes a setting or

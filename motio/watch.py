@@ -16,14 +16,15 @@ from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 import httpx
 from yt_dlp import YoutubeDL
 
-from . import accounts, db, douyin_feed, facebook, feeds, kuaishou_feed, search, tiktok, trending, weibo_feed
+from . import accounts, db, douyin_feed, facebook, feeds, search, tiktok, trending
 from .i18n import tr
 
 KINDS = ("channel", "playlist", "space", "search", "trending", "account")
 SITES = ("youtube", "bilibili", "tiktok", "facebook")
 SEARCH_SITES = ("youtube", "bilibili", "facebook")  # a keyword can be followed there
 # the other trending lists; Bilibili's is trending.py
-FEEDS = {"kuaishou": kuaishou_feed, "douyin": douyin_feed, "weibo": weibo_feed, "acfun": feeds, "pearvideo": feeds}
+FEEDS = {"douyin": douyin_feed, "acfun": feeds, "pearvideo": feeds}
+DROPPED = ("kuaishou", "weibo")  # no longer read (owner, 2026-12-28): a source followed before says so when checked
 FIRST_TAKE = 10  # nguồn mới thêm: hiện 10 video mới nhất mỗi danh sách, phần còn lại coi như đã thấy
 TRENDING_TAKE = 20  # bảng xếp hạng mới thêm: hiện 20 video đầu bảng
 PER_LIST = 15  # mỗi lần kiểm tra đọc tối đa 15 mục đầu của mỗi danh sách
@@ -49,8 +50,9 @@ _FB_NOT_PAGE = {"watch", "reel", "reels", "search", "groups", "events", "login",
 # sources read in a headless Chrome: the scheduled round reads each at most every 3 hours
 BROWSER_SOURCES = {("facebook", "search"), ("facebook", "channel"), ("tiktok", "search")}
 NOT_A_LIST = "This is a link to a single video: paste a channel or playlist link"
-UNSUPPORTED = ("Only YouTube channels and playlists, Bilibili spaces, Facebook Pages, TikTok / Kuaishou / Douyin / "
-               "Weibo accounts, TikTok hashtags or search keywords can be followed")
+UNSUPPORTED = ("Only YouTube channels and playlists, Bilibili spaces, Facebook Pages, TikTok / Douyin accounts, "
+               "TikTok hashtags or search keywords can be followed")
+DROPPED_SITE = "Motio no longer reads {site}: remove this source"
 BILI_BLOCKED = ("Bilibili blocks requests without a login: pick a browser or set a cookie file in "
                 "Settings → Browser cookies")
 _BLOCK = re.compile(r"\b(412|352|401)\b")
@@ -67,18 +69,14 @@ def classify(text: str, site: str = "youtube") -> dict:
     text = " ".join((text or "").split())
     if not text:
         raise ValueError(tr("Paste a channel / playlist link or enter search keywords"))
-    if got := accounts.identify(text):  # a Kuaishou / Douyin / Weibo account page
+    if got := accounts.identify(text):  # a Douyin account page
         return {"kind": "account", "site": got[0], "target": accounts.target(*got), "name": None}
     if text.startswith(trending.PREFIX):  # "bilibili:ranking:181", "bilibili:popular", "bilibili:weekly"
         return {"kind": "trending", "site": "bilibili", "target": text, "name": trending.name(text)}
-    if text.startswith(kuaishou_feed.PREFIX):  # "kuaishou:featured"
-        return {"kind": "trending", "site": "kuaishou", "target": text, "name": kuaishou_feed.name(text)}
     if text.startswith(douyin_feed.PREFIX):  # "douyin:feed"
         return {"kind": "trending", "site": "douyin", "target": text, "name": douyin_feed.name(text)}
     if feeds.is_target(text):  # "acfun:rank", "acfun:channel:63", "pearvideo:home"
         return {"kind": "trending", "site": feeds.site(text), "target": text, "name": feeds.name(text)}
-    if text.startswith(weibo_feed.PREFIX):  # "weibo:hot"
-        return {"kind": "trending", "site": "weibo", "target": text, "name": weibo_feed.name(text)}
     if site == "tiktok" and text.startswith(("#", "＃")):  # a TikTok hashtag
         tag = tiktok.clean_tag(text)
         return {"kind": "search", "site": "tiktok", "target": tag, "name": f"#{tag}"}
@@ -283,6 +281,10 @@ def _short(e: Exception, site: str) -> str:
 
 def check(w: dict) -> dict:
     """Đọc lại một nguồn, lưu video chưa thấy. Lần đầu: 10 video mới nhất mỗi danh sách, phần còn lại = đã thấy."""
+    if w["site"] in DROPPED:  # followed before Kuaishou and Weibo were dropped: say so, delete nothing
+        error = tr(DROPPED_SITE, site=w["site"].capitalize())
+        db.update_watch(w["id"], last_error=error)
+        return {"new": [], "error": error}
     first = not w["last_checked"]
     found: dict[str, dict] = {}
     owner, errors, ok = None, [], False
@@ -290,8 +292,7 @@ def check(w: dict) -> dict:
     if w["kind"] == "trending":
         try:
             batch = FEEDS.get(w["site"], trending).fetch(w["target"])
-        except (trending.TrendingError, kuaishou_feed.FeedError, douyin_feed.FeedError,
-                weibo_feed.FeedError, ValueError) as e:
+        except (trending.TrendingError, douyin_feed.FeedError, ValueError) as e:
             errors.append(str(e)[:300])
         else:
             ok = True

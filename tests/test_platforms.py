@@ -8,10 +8,7 @@ from motio import platforms
 @pytest.mark.parametrize("url,key", [
     ("https://www.xiaohongshu.com/explore/69cc9795000000001b0203ab", "xiaohongshu"),
     ("http://xhslink.com/a/AbC123", "xiaohongshu"),
-    ("https://m.weibo.cn/detail/5354603969514346", "weibo"),
-    ("https://weibo.com/2/detail/5354603969514346", "weibo"),
     ("https://www.ixigua.com/6863073327775547912", "ixigua"),
-    ("https://v.kuaishou.com/AbCdEf", "kuaishou"),
     ("https://haokan.baidu.com/v?vid=9182896717567225983", "haokan"),
     ("https://www.pearvideo.com/video_1807810", "pearvideo"),
     ("https://www.acfun.cn/v/ac48916046", "acfun"),
@@ -22,19 +19,14 @@ def test_identify(url, key):
 
 
 @pytest.mark.parametrize("url", ["https://www.youtube.com/watch?v=a", "https://www.bilibili.com/video/BV1",
-                                 "https://www.douyin.com/video/1", "https://notxiaohongshu.com/x", "not a link"])
+                                 "https://www.douyin.com/video/1", "https://notxiaohongshu.com/x", "not a link",
+                                 "https://weibo.com/2/detail/5354603969514346", "https://v.kuaishou.com/AbCdEf"])
 def test_other_sites_are_not_recognised(url):
     assert platforms.identify(url) is None
     assert platforms.normalize(url) == url
 
 
 @pytest.mark.parametrize("url,expected", [
-    # yt-dlp reads m.weibo.cn/detail/<id> but takes "detail" for the id in weibo.com/2/detail/<id>
-    ("https://weibo.com/2/detail/5354603969514346", "https://m.weibo.cn/detail/5354603969514346"),
-    ("https://weibo.com/detail/IyAbC9xYz", "https://m.weibo.cn/detail/IyAbC9xYz"),
-    ("https://m.weibo.cn/detail/5354603969514346", "https://m.weibo.cn/detail/5354603969514346"),
-    ("https://weibo.com/1642592432/IyAbC9xYz", "https://weibo.com/1642592432/IyAbC9xYz"),  # yt-dlp's own shape
-    ("https://weibo.com/u/1642592432", "https://weibo.com/u/1642592432"),  # an account, not a post
     # yt-dlp's Xigua pattern needs a character after the id or it drops the last digit
     ("https://www.ixigua.com/6863073327775547912", "https://www.ixigua.com/6863073327775547912/"),
     ("https://m.ixigua.com/video/6863073327775547912", "https://www.ixigua.com/6863073327775547912/"),
@@ -91,6 +83,6 @@ def test_a_short_link_that_cannot_be_reached_comes_back_unchanged(monkeypatch):
 
 
 def test_hints_say_what_to_do():
-    assert "add the file" in platforms.hint(platforms.BY_KEY["kuaishou"])
     assert "cookies" in platforms.hint(platforms.BY_KEY["xiaohongshu"])
-    assert platforms.BY_KEY["kuaishou"].manual and not platforms.BY_KEY["acfun"].cookies
+    assert not platforms.BY_KEY["acfun"].cookies
+    assert "kuaishou" not in platforms.BY_KEY and "weibo" not in platforms.BY_KEY

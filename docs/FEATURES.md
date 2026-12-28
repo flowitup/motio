@@ -7,11 +7,12 @@ makes no video and calls no AI model.
 
 ## Finding videos
 
-- **Trending**: videos by category or tag from Bilibili (16 categories, popular, weekly, free tags), plus fresh
-  draws from Kuaishou, Douyin (home feed, Featured, hot board) and Weibo, and AcFun / Pear Video lists. Original
+- **Trending**: videos by category or tag from Bilibili (16 categories, popular, weekly, free tags), plus Douyin's
+  hot board, Featured tab and home feed (fresh draws), and AcFun / Pear Video lists. Kuaishou and Weibo were dropped
+  (owner, 2026-12-28). Original
   uploads only; no login. They are followed sources like any other and show in the Feed.
 - **Followed**: follow YouTube channels and playlists, Bilibili spaces, TikTok accounts (`tiktok.com/@name` or the
-  bare handle) and hashtags, Facebook Pages, saved searches on YouTube, Bilibili and Facebook, and accounts on Kuaishou, Douyin and Weibo. Motio checks them every `REFRESH_EVERY_MIN` minutes or on *Check now*. A new source shows its
+  bare handle) and hashtags, Facebook Pages, saved searches on YouTube, Bilibili and Facebook, and Douyin accounts. Motio checks them every `REFRESH_EVERY_MIN` minutes or on *Check now*. A new source shows its
   latest 10 videos, then only unseen ones. Bilibili spaces often need the browser-cookie setting. A source's page lists
   every video seen from it by upload day.
 - **Scan**: one platform, by account, hashtag or keyword, 1–10 lines, with an optional title filter. The table sorts

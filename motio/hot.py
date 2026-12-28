@@ -2,7 +2,7 @@
 
 - Speed: views per hour since it was posted, on a log scale, so 10 views/h ≈ 21, 1 000 ≈ 60, 100 000 ≈ 100.
 - Reaction: (likes + 2 × comments) / views, when the source gives them, adds up to 20 points (at 10 % and above).
-- No view count (Weibo, some lists): from likes and comments alone, as if a like were worth 30 views.
+- No view count (some lists): from likes and comments alone, as if a like were worth 30 views.
 - No upload time: counted as a week old, so an old video seen for the first time today is not taken for a hit.
 
 The weights are a first guess, written down here so the Feed's order can be explained; change them here only.

@@ -37,6 +37,8 @@ VI = {
     "Unknown settings: {keys}": "Khoá không hợp lệ: {keys}",
     "{key} must be an integer ≥ 0": "{key} phải là số nguyên ≥ 0",
     "UI_LANG must be one of {choices}": "UI_LANG phải là một trong {choices}",
+    "Language must be one of {choices}": "Ngôn ngữ phải là một trong {choices}",
+    "Posted within must be one of {choices} days": "Khoảng ngày đăng phải là một trong {choices} ngày",
     "SLACK_WEBHOOK_URL must be a https://hooks.slack.com/… link":
         "SLACK_WEBHOOK_URL phải là link dạng https://hooks.slack.com/…",
     # Slack notifications (notify.py), followed sources (watch.py)
@@ -51,10 +53,11 @@ VI = {
     "lang must be fr or de": "Ngôn ngữ phải là fr hoặc de",
     "This is a link to a single video: paste a channel or playlist link":
         "Đây là link một video: dán link kênh hoặc playlist",
-    "Only YouTube channels and playlists, Bilibili spaces, Facebook Pages, TikTok / Kuaishou / Douyin / Weibo "
-    "accounts, TikTok hashtags or search keywords can be followed":
-        "Chỉ theo dõi được kênh, playlist YouTube, không gian Bilibili, Page Facebook, tài khoản TikTok / Kuaishou / "
-        "Douyin / Weibo, hashtag TikTok hoặc từ khoá tìm",
+    "Only YouTube channels and playlists, Bilibili spaces, Facebook Pages, TikTok / Douyin accounts, TikTok hashtags "
+    "or search keywords can be followed":
+        "Chỉ theo dõi được kênh, playlist YouTube, không gian Bilibili, Page Facebook, tài khoản TikTok / Douyin, "
+        "hashtag TikTok hoặc từ khoá tìm",
+    "Motio no longer reads {site}: remove this source": "Motio không đọc {site} nữa: hãy xoá nguồn này",
     "A Facebook Page needs your own Facebook login: set a cookies.txt (or a browser) in Settings → Browser cookies":
         "Page Facebook cần chính tài khoản Facebook của anh: đặt file cookies.txt (hoặc trình duyệt) ở Cài đặt → "
         "Cookie trình duyệt",
@@ -86,17 +89,10 @@ VI = {
         "Bilibili không còn cập nhật bảng xếp hạng này: hãy theo dõi một tag hoặc danh sách phổ biến",
     "Bilibili blocked the request ({code}): try again later": "Bilibili chặn yêu cầu ({code}): thử lại sau",
     "Bilibili returned an error: {error}": "Bilibili báo lỗi: {error}",
-    "Unknown Kuaishou list: {target}": "Không có danh sách Kuaishou này: {target}",
-    "Could not reach Kuaishou: {error}": "Không kết nối được Kuaishou: {error}",
-    "Kuaishou returned an error: {error}": "Kuaishou báo lỗi: {error}",
     "Unknown Douyin list: {target}": "Không có danh sách Douyin này: {target}",
     "Douyin returned an error: {error}": "Douyin báo lỗi: {error}",
     "Douyin gave no videos (its feed may want a login from this network)":
         "Douyin không trả video nào (có thể trang chủ của họ đòi đăng nhập từ mạng này)",
-    "Unknown Weibo list: {target}": "Không có danh sách Weibo này: {target}",
-    "Could not reach Weibo: {error}": "Không kết nối được Weibo: {error}",
-    "Weibo returned an error: {error}": "Weibo báo lỗi: {error}",
-    "Weibo gave no videos": "Weibo không trả video nào",
     "Starting…": "Đang bắt đầu…",
     "SOURCE_QUALITY must be one of {choices}": "SOURCE_QUALITY phải là một trong: {choices}",
     # downloads (search.py)
@@ -134,16 +130,6 @@ VI = {
     "the video yourself and add the file":
         "{site} yêu cầu phiên trình duyệt để tải video này. Hãy đặt file cookie hoặc trình duyệt trong Cài đặt, hoặc "
         "tự tải video rồi thêm file vào",
-    "Kuaishou needs the videodl tool, which is not installed. Install it (pipx install videofetch; its licence is "
-    "non-commercial) or download the video yourself and add the file":
-        "Kuaishou cần công cụ videodl nhưng máy chưa cài. Hãy cài (pipx install videofetch; giấy phép của nó là "
-        "phi thương mại) hoặc tự tải video rồi thêm file vào",
-    "Could not run videodl for Kuaishou: {error}": "Không chạy được videodl cho Kuaishou: {error}",
-    "videodl could not read this Kuaishou link (it works on some links only). Download the video yourself and add "
-    "the file":
-        "videodl không đọc được link Kuaishou này (nó chỉ chạy được với một số link). Hãy tự tải video rồi thêm file "
-        "vào",
-    "videodl saved a file that is not a video: {error}": "videodl lưu một file không phải video: {error}",
     "Haokan did not give an address for this video": "Haokan không trả địa chỉ cho video này",
     "Could not connect to Haokan. Check your internet connection (or VPN, proxy, DNS filter), then try again":
         "Không kết nối được tới Haokan. Hãy kiểm tra mạng (hoặc VPN, proxy, bộ lọc DNS) rồi thử lại",
@@ -169,12 +155,8 @@ VI = {
     "Bilibili has no part {n} in this video": "Video Bilibili này không có phần {n}",
     "Could not download from Bilibili: {error}": "Không tải được từ Bilibili: {error}",
 "Not a {site} account link or id: {text}": "Không phải link hay mã tài khoản {site}: {text}",
-    "Reading an account works on Kuaishou, Douyin and Weibo only":
-        "Đọc tài khoản chỉ dùng được cho Kuaishou, Douyin và Weibo",
-    "Reading Kuaishou needs your own login: sign in to kuaishou.com in your browser, then set the browser or the "
-    "exported cookie file in Settings → Browser cookies":
-        "Đọc dữ liệu Kuaishou cần đăng nhập của chính bạn: đăng nhập kuaishou.com trên trình duyệt, rồi chọn trình "
-        "duyệt hoặc file cookie đã xuất trong Cài đặt → Cookie trình duyệt",
+    "Reading an account works on Douyin only (and on YouTube, Bilibili, TikTok, Facebook as followed sources)":
+        "Đọc tài khoản chỉ dùng được cho Douyin (YouTube, Bilibili, TikTok, Facebook thì theo dõi như nguồn)",
     "This link is not a {site} account": "Link này không phải tài khoản {site}",
     "Douyin gave no videos for this account (private, empty, or it wants a login)":
         "Douyin không trả video nào cho tài khoản này (riêng tư, trống, hoặc cần đăng nhập)",
@@ -203,10 +185,6 @@ VI = {
         "Không chạy được Google Chrome cho lần tìm kiếm Douyin: {error}",
     "Douyin asked for a browser verification for this search (it looked like a bot). Try again in a minute":
         "Douyin đòi xác minh trình duyệt cho lần tìm kiếm này (request trông giống bot). Hãy thử lại sau một phút",
-    "Kuaishou asks for a verification (slider captcha) before it shows this page. Open kuaishou.com in your browser "
-    "while signed in, pass the check, export the cookies again, then retry":
-        "Kuaishou đòi xác minh (captcha kéo) trước khi hiện trang này. Mở kuaishou.com trên trình duyệt đã đăng "
-        "nhập, qua bước xác minh, xuất lại cookie rồi thử lại",
     "Scan not found": "Không có lần quét này",
     "Unknown platform: {site}": "Không có nền tảng này: {site}",
     "{site} cannot be scanned by {mode}": "{site} không quét được theo kiểu {mode}",

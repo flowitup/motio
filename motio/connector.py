@@ -40,7 +40,7 @@ MAX_LIST = 50
 SUB_LANGS = ["zh.*", "ai-zh", "en.*", "vi.*"]
 MAX_TRANSCRIPT = 20000  # characters of subtitle text in get_idea
 
-INSTRUCTIONS = """Motio follows video sources (Douyin, Bilibili, YouTube, TikTok, Facebook, Kuaishou…) for its owner and
+INSTRUCTIONS = """Motio follows video sources (Douyin, Bilibili, YouTube, TikTok, Facebook…) for its owner and
 finds trending videos to take ideas from. Each video has "hot" (0-100, from its views per hour, likes and comments)
 and "language", the language of its title (vi, fr, de, en, zh, or none when unsure).
 - list_new_videos: new videos from followed channels, accounts and searches, hottest first; list_trending: what is
@@ -349,9 +349,9 @@ class Connector:
         @mcp.tool(annotations=read)
         def list_trending(source_id: int | None = None, platform: str | None = None, hours: int = 72,
                           limit: int = 20) -> dict:
-            """Videos on the trending lists Motio follows (Douyin hot board, Bilibili popular and rankings, Kuaishou,
-            Weibo…), seen in the last `hours`, hottest first, with their rank and topic. `source_id` keeps one list
-            (list_sources shows them as kind "trending"), `platform` one site."""
+            """Videos on the trending lists Motio follows (Douyin hot board and featured, Bilibili popular and
+            rankings, AcFun…), seen in the last `hours`, hottest first, with their rank and topic. `source_id` keeps
+            one list (list_sources shows them as kind "trending"), `platform` one site."""
             hours = max(1, min(int(hours), 24 * 30))
             rows = db.list_recent_clips(time.time() - hours * 3600, source_id, max(1, min(int(limit), MAX_LIST)),
                                         site=platform or None, kind="trending")

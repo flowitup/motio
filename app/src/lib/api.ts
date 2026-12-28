@@ -26,7 +26,7 @@ export type RefreshState = {
 };
 
 export type WatchKind = "channel" | "playlist" | "space" | "search" | "trending" | "account";
-export type Site = "youtube" | "bilibili" | "tiktok" | "facebook" | "kuaishou" | "douyin" | "weibo" | "acfun" | "pearvideo";
+export type Site = "youtube" | "bilibili" | "tiktok" | "facebook" | "douyin" | "acfun" | "pearvideo";
 
 /** Nguồn theo dõi: kênh / playlist YouTube, không gian Bilibili, tìm kiếm đã lưu, bảng xếp hạng Bilibili. */
 export type Watch = {
@@ -43,7 +43,14 @@ export type Watch = {
 };
 
 export type ScanMode = "account" | "keyword" | "hashtag";
-export type ScanOptions = { platforms: { site: Site; modes: ScanMode[] }[]; limits: number[]; default_limit: number; max_lines: number };
+export type ScanOptions = {
+  platforms: { site: Site; modes: ScanMode[] }[];
+  limits: number[];
+  default_limit: number;
+  max_lines: number;
+  languages: string[]; // title languages a scan can keep (motio/language.py)
+  days: number[]; // "posted within" choices, 0 = any time
+};
 /** One video of a scan: the table's columns. views / likes are null when the site does not say. */
 export type ScanRow = {
   id: string;
@@ -59,6 +66,7 @@ export type ScanRow = {
   thumbnail: string | null;
   source: string; // the input line it came from
   language: string; // the title's language (motio/language.py): vi, fr, de, en, zh, or "" when unsure
+  hot: number | null; // 0-100 from views per hour, likes and comments (motio/hot.py)
 };
 export type ScanJob = {
   id: string;
@@ -67,7 +75,9 @@ export type ScanJob = {
   lines: string[];
   limit: number;
   keyword: string; // optional filter: only titles holding every word are kept
-  read: number; // videos read before the keyword dropped some
+  lang?: string; // optional filter: only titles in this language
+  days?: number; // optional filter: only videos posted in the last so many days
+  read: number; // videos read before the filters dropped some
   status: "running" | "done" | "failed" | "stopped";
   message: string | null;
   rows: ScanRow[];
@@ -172,7 +182,8 @@ export function makeApi(url: string, token: string) {
     deleteWatch: (id: number) => call<{ deleted: number }>("DELETE", `/api/watches/${id}`),
     checkWatches: () => call<{ started: boolean }>("POST", "/api/watches/check"),
     scanOptions: () => call<ScanOptions>("GET", "/api/scan/options"),
-    startScan: (body: { site: Site; mode: ScanMode; text: string; limit: number; keyword: string }) => call<ScanJob>("POST", "/api/scan", body),
+    startScan: (body: { site: Site; mode: ScanMode; text: string; limit: number; keyword: string; lang: string; days: number }) =>
+      call<ScanJob>("POST", "/api/scan", body),
     scan: (id: string) => call<ScanJob>("GET", `/api/scan/${id}`),
     /** The last scan the engine still holds (the page shows it again after a restart of the app). */
     latestScan: () => call<ScanJob | null>("GET", "/api/scan/latest"),

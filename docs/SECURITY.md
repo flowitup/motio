@@ -24,8 +24,7 @@ Titles, descriptions, subtitles, comments, file names and pages.
 ## Downloads
 
 - An address that a site gave us is fetched only when it is https and public, redirects included
-  (`_only_public_https` in `motio/douyin.py`; f2 itself does not check certificates). Weibo's video hosts are plain http:
-  `weibo_feed.py` accepts only Weibo's own hosts at public addresses.
+  (`_only_public_https` in `motio/douyin.py`; f2 itself does not check certificates).
 - A file Motio fetches for itself (a model, a tool) is checked against a sha256 written in the code, as
   `tools/build_engine.py` does for FFmpeg. Do the same for a new one.
 

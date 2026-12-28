@@ -21,13 +21,11 @@ from . import (
     db,
     douyin_feed,
     feeds,
-    kuaishou_feed,
     notify,
     scan,
     settings,
     trending,
     watch,
-    weibo_feed,
 )
 from .i18n import tr
 
@@ -42,11 +40,13 @@ class WatchIn(BaseModel):
 
 
 class ScanIn(BaseModel):
-    site: str  # youtube | bilibili | douyin | tiktok | facebook | kuaishou | weibo
+    site: str  # youtube | bilibili | douyin | tiktok | facebook
     mode: str  # account | keyword | hashtag
     text: str  # one to ten lines: links, ids, hashtags or keywords
     limit: int = scan.DEFAULT_LIMIT
     keyword: str = ""  # optional: keep only the videos whose title holds every word
+    lang: str = ""  # optional: keep only titles in this language (vi, fr, de, en, zh)
+    days: int = 0  # optional: keep only videos posted in the last 7, 30 or 90 days
 
 
 class WatchPatch(BaseModel):
@@ -171,16 +171,12 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
                  "name": "Bilibili · Ranking, all categories", "site": "bilibili"},
                 ] + [{"key": k, "target": f"{trending.PREFIX}category:{k}", "name": c["name"], "site": "bilibili"}
                      for k, c in trending.CATEGORIES.items()
-                     ] + [{"key": "kuaishou_featured", "target": kuaishou_feed.FEATURED, "name": kuaishou_feed.NAMES[
-                    kuaishou_feed.FEATURED], "site": "kuaishou"},
-                     {"key": "douyin_hot", "target": douyin_feed.HOT, "name": douyin_feed.NAMES[douyin_feed.HOT],
+                     ] + [{"key": "douyin_hot", "target": douyin_feed.HOT, "name": douyin_feed.NAMES[douyin_feed.HOT],
                       "site": "douyin"},
                      {"key": "douyin_featured", "target": douyin_feed.FEATURED,
                       "name": douyin_feed.NAMES[douyin_feed.FEATURED], "site": "douyin"},
                      {"key": "douyin_feed", "target": douyin_feed.FEED, "name": douyin_feed.NAMES[douyin_feed.FEED],
                       "site": "douyin"},
-                     {"key": "weibo_hot", "target": weibo_feed.HOT, "name": weibo_feed.NAMES[weibo_feed.HOT],
-                      "site": "weibo"}
                      ] + [{"key": target.replace(":", "_"), "target": target, "name": feeds.name(target),
                            "site": feeds.site(target)} for target in feeds.TARGETS]
 
@@ -241,7 +237,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     @app.post("/api/scan", status_code=202, dependencies=[Depends(auth)])
     def scan_start(body: ScanIn):
         try:
-            return scan.start(body.site, body.mode, body.text, body.limit, body.keyword)
+            return scan.start(body.site, body.mode, body.text, body.limit, body.keyword, body.lang, body.days)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
