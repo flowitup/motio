@@ -30,9 +30,14 @@ makes no video and calls no AI model.
 
 - The Feed shows how **hot** each video is (0-100, from its views per hour, likes and comments; no AI) and filters by
   platform, topic, language, minimum hot and posting date, hottest or newest first.
-- **Language filter** in the Feed and on Scan results: Vietnamese, French, German, English or Chinese, guessed from
-  the title (no AI). Titles it is unsure of are hidden while a language is chosen. No site lets a visitor pick a
-  country: YouTube, TikTok and Facebook answer for the country of the machine Motio runs on.
+- **Market**: the Feed's first tab shows what is trending in one country (FR, DE, VN, US, CN): YouTube's most popular
+  videos by category through the YouTube Data API (Settings → *YouTube API key*), TikTok Creative Center read as a
+  visitor, the Reels Facebook suggests to the account in your cookies.txt (not per country), Bilibili and Douyin for
+  China. Each video shows its rank and whether it is new or climbing; a list is read again after 3 hours.
+- **Language filter** on Following and on Scan results: Vietnamese, French, German, English or Chinese, guessed from
+  the title (no AI). A Scan in a country keeps that country's language; a YouTube keyword is searched in that country
+  when a YouTube API key is set. Otherwise YouTube, TikTok and Facebook answer for the country of the machine Motio
+  runs on.
 - **Pick for Content** on a Feed video or on Scan rows, with an optional note and the video's language (French or
   German); in the focus view Enter picks at once in French. Click again to take it back.
 - **Picked** lists the picks by where they stand: waiting for Content, taken by Content, made into a video (with the

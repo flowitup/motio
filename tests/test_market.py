@@ -1,0 +1,164 @@
+import json
+import time
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from motio import api, db, market, scan, settings, youtube_api
+
+TOKEN = "t"
+H = {"Authorization": f"Bearer {TOKEN}"}
+
+
+def _item(vid: str, views: int = 1000, cat: str = "26") -> dict:
+    snippet = {"title": f"Video {vid}", "channelTitle": "Chef", "publishedAt": "2026-12-27T10:00:00Z"}
+    return {"id": vid, "snippet": {**snippet, "categoryId": cat, "thumbnails": {"high": {"url": f"https://i.ytimg.com/{vid}.jpg"}}},
+            "statistics": {"viewCount": str(views), "likeCount": "50", "commentCount": "5"},
+            "contentDetails": {"duration": "PT1M2S"}}
+
+
+@pytest.fixture
+def youtube(monkeypatch):
+    """A fake YouTube Data API: records the requests, answers mostPopular / search / videos."""
+    seen: list[httpx.Request] = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        q = req.url.params
+        if q.get("key") != "k":
+            return httpx.Response(400, json={"error": {"errors": [{"reason": "keyInvalid"}], "message": "bad key"}})
+        if req.url.path.endswith("/search"):
+            return httpx.Response(200, json={"items": [{"id": {"videoId": "s1"}}, {"id": {"videoId": "s2"}}]})
+        if q.get("chart") == "mostPopular":
+            if q.get("pageToken"):
+                return httpx.Response(200, json={"items": [_item("p3")]})
+            return httpx.Response(200, json={"items": [_item("p1", 5000), _item("p2")], "nextPageToken": "n"})
+        return httpx.Response(200, json={"items": [_item(i) for i in q["id"].split(",")]})
+
+    monkeypatch.setattr(youtube_api, "_transport", httpx.MockTransport(handle))
+    settings.update({"YOUTUBE_API_KEY": "k"})
+    return seen
+
+
+def test_duration():
+    assert youtube_api.seconds("PT1H2M3S") == 3723
+    assert youtube_api.seconds("PT45S") == 45
+    assert youtube_api.seconds("P1DT1S") == 86401
+    assert youtube_api.seconds("") is None and youtube_api.seconds("PT") is None
+
+
+def test_most_popular_pages_and_ranks(youtube):
+    rows = youtube_api.most_popular("fr", "26", 100)
+    assert [r["id"] for r in rows] == ["youtube:p1", "youtube:p2", "youtube:p3"]
+    assert [r["rank"] for r in rows] == [1, 2, 3]
+    first = rows[0]
+    assert first["views"] == 5000 and first["likes"] == 50 and first["duration"] == 62
+    assert first["category"] == "Howto & style" and first["url"] == "https://www.youtube.com/watch?v=p1"
+    q = youtube[0].url.params
+    assert q["regionCode"] == "FR" and q["videoCategoryId"] == "26" and q["chart"] == "mostPopular"
+
+
+def test_no_key_says_where_to_add_it(youtube):
+    settings.update({"YOUTUBE_API_KEY": ""})
+    with pytest.raises(youtube_api.ApiError, match="Settings"):
+        youtube_api.most_popular("FR")
+
+
+def test_google_error_reason_without_the_key(youtube):
+    settings.update({"YOUTUBE_API_KEY": "wrong"})
+    with pytest.raises(youtube_api.ApiError) as e:
+        youtube_api.most_popular("FR")
+    assert "keyInvalid" in str(e.value) and "wrong" not in str(e.value)
+
+
+def test_search_in_a_country(youtube):
+    rows = youtube_api.search("recette", "FR", 20, after=time.time() - 86400, language="fr")
+    assert [r["id"] for r in rows] == ["youtube:s1", "youtube:s2"]
+    q = youtube[0].url.params
+    assert q["regionCode"] == "FR" and q["relevanceLanguage"] == "fr" and q["order"] == "viewCount"
+    assert q["publishedAfter"].endswith("Z")
+
+
+def test_keys_per_country():
+    assert market.keys("fr") == ["youtube:FR:0", "tiktok:FR", "facebook:reels"]
+    assert market.keys("CN") == ["bilibili:CN", "douyin:CN"]
+    with pytest.raises(ValueError):
+        market.keys("XX")
+    with pytest.raises(ValueError):
+        market.keys("FR", "999")
+
+
+def test_save_keeps_the_rank_before():
+    key = "youtube:DE:0"
+    a = {"id": "youtube:m1", "site": "youtube", "url": "https://www.youtube.com/watch?v=m1", "title": "A", "views": 10}
+    b = {**a, "id": "youtube:m2", "url": "https://www.youtube.com/watch?v=m2", "title": "B"}
+    c = {**a, "id": "youtube:m3", "url": "https://www.youtube.com/watch?v=m3", "title": "C"}
+    db.market_save(key, [{**a, "rank": 1}, {**b, "rank": 2}], None)
+    assert [r["prev_rank"] for r in db.market_clips(key)] == [1, 2]  # first read: nothing moved, nothing new
+    db.market_save(key, [{**b, "rank": 1, "views": 99}, {**a, "rank": 2}, {**c, "rank": 3}], None)
+    rows = db.market_clips(key)
+    assert [(r["id"], r["rank"], r["prev_rank"]) for r in rows] == [
+        ("youtube:m2", 1, 2), ("youtube:m1", 2, 1), ("youtube:m3", 3, None)]
+    assert rows[0]["views"] == 99 and rows[0]["status"] == "market"
+    db.market_save(key, None, "boom")  # a failed read keeps the list
+    assert len(db.market_clips(key)) == 3 and db.market_meta([key])[key]["error"] == "boom"
+    db.set_clip_status("youtube:m1", "hidden")
+    assert [r["id"] for r in db.market_clips(key)] == ["youtube:m2", "youtube:m3"]
+
+
+def test_view_reads_stale_lists_in_the_background(monkeypatch):
+    read: list[str] = []
+
+    def fake(key):
+        read.append(key)
+        return [{"id": f"tiktok:{len(read)}", "site": "tiktok", "url": "https://www.tiktok.com/@a/video/1",
+                 "title": key, "rank": 1}]
+
+    monkeypatch.setattr(market, "read", fake)
+    first = market.view("VN")
+    assert first["country"] == "VN" and [x["key"] for x in first["lists"]] == market.keys("VN")
+    for _ in range(50):
+        if not market.view("VN", now=time.time())["reading"]:
+            break
+        time.sleep(0.05)
+    assert sorted(read) == sorted(market.keys("VN"))
+    again = market.view("VN")  # fresh: not read again
+    assert sorted(read) == sorted(market.keys("VN")) and again["lists"][1]["videos"][0]["title"] == "tiktok:VN"
+
+
+def test_view_records_errors(monkeypatch):
+    def broken(key):
+        raise youtube_api.ApiError("no key")
+
+    monkeypatch.setattr(market, "read", broken)
+    market.refresh("youtube:US:0")
+    assert db.market_meta(["youtube:US:0"])["youtube:US:0"]["error"] == "no key"
+
+
+def test_api_market_and_seen(monkeypatch):
+    monkeypatch.setattr(market, "start", lambda key: False)
+    with TestClient(api.create_app(TOKEN)) as c:
+        opts = c.get("/api/market/options", headers=H).json()
+        assert opts["countries"][0] == "FR" and opts["youtube_key"] is False and "26" in opts["youtube_categories"]
+        assert c.get("/api/market?country=ZZ", headers=H).status_code == 400
+        body = c.get("/api/market?country=FR", headers=H).json()
+        assert [x["site"] for x in body["lists"]] == ["youtube", "tiktok", "facebook"]
+        db.market_save("tiktok:FR", [{"id": "tiktok:9", "site": "tiktok", "url": "https://www.tiktok.com/@a/video/9",
+                                      "title": "x", "rank": 1}], None)
+        assert c.post("/api/clips/tiktok:9/seen", headers=H).status_code == 200
+        assert db.get_clip("tiktok:9")["seen_at"]
+        assert c.post("/api/clips/nope:1/seen", headers=H).status_code == 404
+
+
+def test_scan_youtube_keyword_in_a_country(youtube):
+    job = scan.start("youtube", "keyword", "recette", 20, country="fr")
+    for _ in range(100):
+        job = scan.view(job["id"])
+        if job["status"] != "running":
+            break
+        time.sleep(0.05)
+    assert job["status"] == "done" and job["country"] == "FR"
+    assert [r["id"] for r in job["rows"]] == ["youtube:s1", "youtube:s2"]
+    assert any(r.url.path.endswith("/search") for r in youtube)
+    assert json.dumps(job)  # the app reads it as JSON
