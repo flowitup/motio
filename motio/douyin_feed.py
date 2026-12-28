@@ -233,6 +233,7 @@ def _clip(post: dict, rank: int, min_seconds: float = MIN_SECONDS) -> dict | Non
     return {"id": f"douyin:{pid}", "site": "douyin", "url": f"https://www.douyin.com/video/{pid}", "title": desc,
             "uploader": (post.get("author") or {}).get("nickname") or "", "duration": round(seconds),
             "views": stat.get("play_count") or None, "likes": stat.get("digg_count") or None,
+            "comments": stat.get("comment_count") or None,
             "pubdate": post.get("create_time") or None, "category": None, "thumbnail": cover, "rank": rank}
 
 

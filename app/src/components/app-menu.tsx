@@ -1,4 +1,4 @@
-import { Compass, Download, Settings as SettingsIcon } from "lucide-react";
+import { BookmarkCheck, Compass, Download, Settings as SettingsIcon } from "lucide-react";
 import { Link, NavLink, useLocation } from "react-router";
 import { inSection, type SectionKey } from "@/components/section-tabs";
 import { HUE_SOLID, HUE_TILE, Led, type Hue } from "@/components/studio";
@@ -11,6 +11,7 @@ type NavItem = { to: string; label: keyof Messages["nav"]; icon: typeof Compass;
 /** The menu entries. Settings sits apart. A `section` entry holds several pages as tabs (Discover: Feed, Scan). */
 const NAV: NavItem[] = [
   { to: "/clips", label: "discover", icon: Compass, hue: "amber", section: "discover" },
+  { to: "/picked", label: "picked", icon: BookmarkCheck, hue: "mint" },
 ];
 
 function Item({ to, label, icon: Icon, hue, section }: { to: string; label: string; icon: typeof Compass; hue?: Hue; section?: SectionKey }) {

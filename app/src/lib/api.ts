@@ -90,8 +90,6 @@ export type Clip = {
   site: Site;
   url: string;
   title: string;
-  title_fr: string | null;
-  reason: string | null;
   uploader: string | null;
   duration: number | null;
   views: number | null;
@@ -100,12 +98,26 @@ export type Clip = {
   category: string | null; // chuyên mục Bilibili
   rank: number | null; // thứ hạng trong bảng
   thumbnail: string | null;
-  score: number | null;
+  comments?: number | null;
+  /** How hot the video is, 0-100, from its views per hour, likes and comments (motio/hot.py); null without numbers. */
+  hot: number | null;
   first_seen: number;
   status: ClipStatus | "old"; // old = có sẵn lúc thêm nguồn (chỉ hiện trong trang tài khoản)
-  project_id: number | null;
-  picked_at?: number | null; // chosen for Claude: the connector lists it (list_picked)
+  picked_at?: number | null; // picked for Content: the connector lists it (list_picked)
+  pick_note?: string | null; // the owner's note for Content
+  target_lang?: Lang | null;
+  taken_at?: number | null; // Content read its idea card
+  done_at?: number | null; // Content made the video
+  done_url?: string | null;
+  pick_state?: PickState | null;
+  download?: "not_downloaded" | "downloading" | "ready" | "failed"; // only in the Picked list
 };
+
+/** The languages Content makes videos in: French first. */
+export type Lang = "fr" | "de";
+export const LANGS: Lang[] = ["fr", "de"];
+export type PickState = "waiting" | "taken" | "done";
+export type PickBody = { row?: Partial<Clip>; note?: string; lang?: Lang };
 
 /** Settings → Connector for Claude: the MCP address and who is signed in. */
 export type ConnectorStatus = {
@@ -164,13 +176,14 @@ export function makeApi(url: string, token: string) {
     stopScan: (id: string) => call<ScanJob>("POST", `/api/scan/${id}/stop`),
     watchVideos: (id: number) => call<Clip[]>("GET", `/api/watches/${id}/videos`),
     checkWatch: (id: number) => call<{ started: boolean }>("POST", `/api/watches/${id}/check`),
-    clips: (status: ClipStatus, watchId?: number) =>
-      call<Clip[]>("GET", `/api/clips?status=${status}${watchId ? `&watch_id=${watchId}` : ""}`),
+    clips: (status: ClipStatus, watchId?: number, sort: "hot" | "new" = "hot") =>
+      call<Clip[]>("GET", `/api/clips?status=${status}&limit=500&sort=${sort}${watchId ? `&watch_id=${watchId}` : ""}`),
+    picked: (state?: PickState) =>
+      call<{ videos: Clip[]; counts: Record<PickState, number> }>("GET", `/api/picked${state ? `?state=${state}` : ""}`),
     clip: (id: string) => call<Clip>("GET", `/api/clips/${encodeURIComponent(id)}`),
     setClipStatus: (id: string, status: "new" | "hidden") =>
       call<Clip>("PATCH", `/api/clips/${encodeURIComponent(id)}`, { status }),
-    pickClip: (id: string, row?: Partial<Clip>) =>
-      call<Clip>("POST", `/api/clips/${encodeURIComponent(id)}/pick`, row ? { row } : undefined),
+    pickClip: (id: string, body?: PickBody) => call<Clip>("POST", `/api/clips/${encodeURIComponent(id)}/pick`, body),
     unpickClip: (id: string) => call<Clip>("DELETE", `/api/clips/${encodeURIComponent(id)}/pick`),
     connector: () => call<ConnectorStatus>("GET", "/api/connector"),
     connectorRevoke: () => call<{ signed_out: number }>("POST", "/api/connector/revoke"),

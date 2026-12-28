@@ -3,7 +3,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from motio import api, settings, watch
+from motio import api, db, settings, watch
 
 TOKEN = "test-token"
 H = {"Authorization": f"Bearer {TOKEN}"}
@@ -69,6 +69,36 @@ def test_scheduled_watch_check(monkeypatch):
         assert st["next_watch"] == pytest.approx(st["last_watch"] + 1800)
         time.sleep(0.1)
         assert len(checks) == 1  # the next one is in 30 minutes
+
+
+def test_scheduled_check_sends_one_slack_alert_for_followed_sources(monkeypatch, fake_slack):
+    chan = db.add_watch("channel", "youtube", "https://www.youtube.com/@slacktest", "Chan")
+    hot = db.add_watch("trending", "bilibili", "bilibili:weekly", "Weekly")
+    db.insert_clips([{"id": "youtube:s1", "watch_id": chan, "site": "youtube", "views": 9000, "status": "new",
+                      "url": "https://www.youtube.com/watch?v=s1", "title": "<b>Hot & new</b>"},
+                     {"id": "bilibili:s2", "watch_id": hot, "site": "bilibili", "url": "https://b/s2",
+                      "title": "trending one", "status": "new"}])
+    rounds = []
+    monkeypatch.setattr(watch, "check_all", lambda ids=None: rounds.append(ids) or {
+        "checked": 2, "new": 2, "errors": {}, "fresh": ["youtube:s1", "bilibili:s2"]})
+    monkeypatch.setattr(api, "SCHED_TICK", 0.01)
+    monkeypatch.setattr(api, "FIRST_DELAY", 0.0)
+    settings.update({"REFRESH_EVERY_MIN": 30})
+    with TestClient(api.create_app(TOKEN)) as c:
+        end = time.time() + 3
+        while not fake_slack and time.time() < end:
+            time.sleep(0.01)
+        assert len(fake_slack) == 1 and "1 new videos" in fake_slack[0]
+        assert "&lt;b&gt;Hot &amp; new&lt;/b&gt;" in fake_slack[0] and "trending one" not in fake_slack[0]
+        assert "fresh" not in c.get("/api/state", headers=H).json()["last_watch_result"]
+        c.post("/api/watches/check", headers=H)  # a manual check sends nothing
+        end = time.time() + 2
+        while len(rounds) < 2 and time.time() < end:
+            time.sleep(0.01)
+        time.sleep(0.05)
+        assert len(fake_slack) == 1
+    db.delete_watch(chan)
+    db.delete_watch(hot)
 
 
 def test_categories_are_listed_as_followable_targets(client, monkeypatch):

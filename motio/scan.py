@@ -139,7 +139,8 @@ def _row(c: dict, line: str) -> dict:
     vid = str(c["id"]).partition(":")[2] or str(c["id"])
     return {"id": c["id"], "video_id": vid, "site": c["site"], "url": c["url"], "title": c.get("title") or "",
             "uploader": c.get("uploader") or "", "duration": c.get("duration"), "views": c.get("views"),
-            "likes": c.get("likes"), "pubdate": c.get("pubdate"), "thumbnail": c.get("thumbnail"), "source": line}
+            "likes": c.get("likes"),
+            "comments": c.get("comments"), "pubdate": c.get("pubdate"), "thumbnail": c.get("thumbnail"), "source": line}
 
 
 # ---------- the job ----------

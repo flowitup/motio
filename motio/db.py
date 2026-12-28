@@ -7,6 +7,7 @@ import sqlite3
 import threading
 import time
 
+from . import hot
 from .config import DATA
 
 _DB = DATA / "motio.sqlite3"
@@ -45,9 +46,14 @@ def conn() -> sqlite3.Connection:
 
 
 # Columns added after a table first shipped: installed databases get them with ALTER TABLE.
+# Picked for Content: picked_at (chosen in the app or by the connector), pick_note and target_lang from the owner,
+# taken_at (Content read the idea card with get_idea), done_at / done_url (Content says it made the video).
 NEW_COLUMNS = {"clip": {"likes": "INTEGER", "pubdate": "REAL", "category": "TEXT", "rank": "INTEGER",
-                        "picked_at": "REAL"},  # picked_at: chosen for Claude (connector), the video stays in the feed
+                        "picked_at": "REAL", "comments": "INTEGER", "pick_note": "TEXT", "target_lang": "TEXT",
+                        "taken_at": "REAL", "done_at": "REAL", "done_url": "TEXT"},
                }
+LANGS = ("fr", "de")  # languages Content makes videos in: French first (owner, 2026-12-28)
+PICK_STATES = ("waiting", "taken", "done")
 
 
 def _migrate(c: sqlite3.Connection) -> None:
@@ -127,32 +133,59 @@ def known_clip_ids(ids: list[str]) -> set[str]:
 def insert_clips(clips: list[dict]) -> None:
     now = time.time()
     keys = ("id", "watch_id", "site", "url", "title", "uploader", "duration", "views", "thumbnail", "status",
-            "likes", "pubdate", "category", "rank")
+            "likes", "comments", "pubdate", "category", "rank")
     with _lock, conn() as c:
         c.executemany(f"INSERT OR IGNORE INTO clip ({', '.join(keys)}, first_seen) "
                       f"VALUES ({', '.join(':' + k for k in keys)}, :now)",
                       [{**{k: cl.get(k) for k in keys}, "now": now} for cl in clips])
 
 
-def list_clips(status: str = "new", watch_id: int | None = None, limit: int = 200) -> list[dict]:
-    sql = ("SELECT clip.*, watch.name AS watch_name, watch.kind AS watch_kind, watch.target AS watch_target "
-           "FROM clip LEFT JOIN watch ON watch.id = clip.watch_id WHERE clip.status = ?")
+_SELECT = ("SELECT clip.*, watch.name AS watch_name, watch.kind AS watch_kind, watch.target AS watch_target "
+           "FROM clip LEFT JOIN watch ON watch.id = clip.watch_id")
+
+
+def _rows(c: sqlite3.Connection, sql: str, args) -> list[dict]:
+    """Rows with their `hot` (0-100, from the video's own numbers: motio/hot.py) and pick state."""
+    now = time.time()
+    out = []
+    for r in c.execute(sql, args).fetchall():
+        d = dict(r)
+        d["hot"] = hot.score(d, now)
+        d["pick_state"] = pick_state(d)
+        out.append(d)
+    return out
+
+
+def pick_state(c: dict) -> str | None:
+    """waiting (picked, Content has not read it), taken (Content read its idea card), done (Content made it)."""
+    if not c.get("picked_at"):
+        return None
+    return "done" if c.get("done_at") else "taken" if c.get("taken_at") else "waiting"
+
+
+def _by_hot(rows: list[dict]) -> list[dict]:
+    return sorted(rows, key=lambda d: (d["hot"] is None, -(d["hot"] or 0), -(d.get("first_seen") or 0)))
+
+
+def list_clips(status: str = "new", watch_id: int | None = None, limit: int = 200, sort: str = "hot") -> list[dict]:
+    """The Feed: the `limit` newest videos of a status, hottest first (sort "hot") or newest first ("new")."""
+    sql = f"{_SELECT} WHERE clip.status = ?"
     args: list = [status]
     if watch_id:
         sql += " AND clip.watch_id = ?"
         args.append(watch_id)
-    sql += " ORDER BY clip.score IS NULL, clip.score DESC, clip.first_seen DESC LIMIT ?"
+    sql += " ORDER BY clip.first_seen DESC LIMIT ?"
     with conn() as c:
-        return [dict(r) for r in c.execute(sql, (*args, limit)).fetchall()]
+        rows = _rows(c, sql, (*args, limit))
+    return _by_hot(rows) if sort == "hot" else rows
 
 
 def list_watch_clips(wid: int, limit: int = 300) -> list[dict]:
     """Every video seen from one source, whatever its status, newest upload first (no upload time: last)."""
-    sql = ("SELECT clip.*, watch.name AS watch_name, watch.kind AS watch_kind, watch.target AS watch_target "
-           "FROM clip LEFT JOIN watch ON watch.id = clip.watch_id WHERE clip.watch_id = ? "
+    sql = (f"{_SELECT} WHERE clip.watch_id = ? "
            "ORDER BY clip.pubdate IS NULL, clip.pubdate DESC, clip.first_seen DESC LIMIT ?")
     with conn() as c:
-        return [dict(r) for r in c.execute(sql, (wid, limit)).fetchall()]
+        return _rows(c, sql, (wid, limit))
 
 
 def fill_pubdates(dates: dict[str, float]) -> None:
@@ -165,9 +198,8 @@ def fill_pubdates(dates: dict[str, float]) -> None:
 
 def get_clip(cid: str) -> dict | None:
     with conn() as c:
-        r = c.execute("SELECT clip.*, watch.name AS watch_name, watch.kind AS watch_kind, watch.target AS watch_target "
-                      "FROM clip LEFT JOIN watch ON watch.id = clip.watch_id WHERE clip.id=?", (cid,)).fetchone()
-    return dict(r) if r else None
+        rows = _rows(c, f"{_SELECT} WHERE clip.id=?", (cid,))
+    return rows[0] if rows else None
 
 
 def set_clip_status(cid: str, status: str, project_id: int | None = None) -> None:
@@ -175,31 +207,72 @@ def set_clip_status(cid: str, status: str, project_id: int | None = None) -> Non
         c.execute("UPDATE clip SET status=?, project_id=COALESCE(?, project_id) WHERE id=?", (status, project_id, cid))
 
 
-def set_clip_picked(cid: str, picked: bool) -> None:
-    """Chosen for Claude (the connector's list_picked), or not any more."""
+def set_clip_picked(cid: str, picked: bool, note: str | None = None, lang: str | None = None) -> None:
+    """Chosen for Content (the connector's list_picked), or not any more. Picking again keeps the first pick time
+    and replaces the note / language when they are given; unpicking forgets the whole pick."""
     with _lock, conn() as c:
-        c.execute("UPDATE clip SET picked_at=? WHERE id=?", (time.time() if picked else None, cid))
+        if picked:
+            c.execute("UPDATE clip SET picked_at=COALESCE(picked_at, ?), pick_note=COALESCE(?, pick_note), "
+                      "target_lang=COALESCE(?, target_lang, ?) WHERE id=?",
+                      (time.time(), note, lang, LANGS[0], cid))
+        else:
+            c.execute("UPDATE clip SET picked_at=NULL, pick_note=NULL, target_lang=NULL, taken_at=NULL, done_at=NULL, "
+                      "done_url=NULL WHERE id=?", (cid,))
 
 
-def list_picked_clips(limit: int = 100) -> list[dict]:
-    sql = ("SELECT clip.*, watch.name AS watch_name, watch.kind AS watch_kind, watch.target AS watch_target "
-           "FROM clip LEFT JOIN watch ON watch.id = clip.watch_id WHERE clip.picked_at IS NOT NULL "
-           "AND clip.status != 'used' ORDER BY clip.picked_at DESC LIMIT ?")
+def set_clip_taken(cid: str) -> None:
+    """Content read the idea card of a picked video (get_idea): first time only."""
+    with _lock, conn() as c:
+        c.execute("UPDATE clip SET taken_at=COALESCE(taken_at, ?) WHERE id=? AND picked_at IS NOT NULL",
+                  (time.time(), cid))
+
+
+def set_clip_done(cid: str, url: str | None) -> None:
+    """Content made its video from this idea (mark_done); `url` is where that video is, when it says."""
+    now = time.time()
+    with _lock, conn() as c:
+        c.execute("UPDATE clip SET done_at=?, done_url=?, taken_at=COALESCE(taken_at, ?) WHERE id=? "
+                  "AND picked_at IS NOT NULL", (now, url, now, cid))
+
+
+def list_picked_clips(limit: int = 100, state: str | None = None) -> list[dict]:
+    """Picked videos, last picked first; `state` keeps waiting, taken or done ones only."""
+    where = {"waiting": " AND clip.taken_at IS NULL AND clip.done_at IS NULL",
+             "taken": " AND clip.taken_at IS NOT NULL AND clip.done_at IS NULL",
+             "done": " AND clip.done_at IS NOT NULL"}.get(state or "", "")
+    sql = f"{_SELECT} WHERE clip.picked_at IS NOT NULL{where} ORDER BY clip.picked_at DESC LIMIT ?"
     with conn() as c:
-        return [dict(r) for r in c.execute(sql, (limit,)).fetchall()]
+        return _rows(c, sql, (limit,))
 
 
-def list_recent_clips(since: float, watch_id: int | None = None, limit: int = 50) -> list[dict]:
-    """New videos first seen after `since` (the connector's list_new_videos), best score first."""
-    sql = ("SELECT clip.*, watch.name AS watch_name, watch.kind AS watch_kind, watch.target AS watch_target "
-           "FROM clip LEFT JOIN watch ON watch.id = clip.watch_id WHERE clip.status = 'new' AND clip.first_seen >= ?")
+def picked_counts() -> dict:
+    with conn() as c:
+        r = c.execute("SELECT SUM(taken_at IS NULL AND done_at IS NULL), "
+                      "SUM(taken_at IS NOT NULL AND done_at IS NULL), SUM(done_at IS NOT NULL) "
+                      "FROM clip WHERE picked_at IS NOT NULL").fetchone()
+    return {k: int(v or 0) for k, v in zip(PICK_STATES, r, strict=True)}
+
+
+def list_recent_clips(since: float, watch_id: int | None = None, limit: int = 50, *, site: str | None = None,
+                      kind: str | None = None, min_hot: int = 0) -> list[dict]:
+    """Videos first seen after `since`, hottest first (the connector's list_new_videos and list_trending).
+
+    Followed sources: only "new" ones. Trending lists (`kind="trending"`): every video still on the list but hidden
+    ones, since a list's lower half is stored as "old" the first time it is read."""
+    sql = f"{_SELECT} WHERE clip.first_seen >= ?"
+    sql += " AND clip.status != 'hidden' AND watch.kind = 'trending'" if kind == "trending" else \
+        " AND clip.status = 'new'"
     args: list = [since]
     if watch_id:
         sql += " AND clip.watch_id = ?"
         args.append(watch_id)
-    sql += " ORDER BY clip.score IS NULL, clip.score DESC, clip.first_seen DESC LIMIT ?"
+    if site:
+        sql += " AND clip.site = ?"
+        args.append(site)
+    sql += " ORDER BY clip.first_seen DESC LIMIT 2000"
     with conn() as c:
-        return [dict(r) for r in c.execute(sql, (*args, limit)).fetchall()]
+        rows = [d for d in _rows(c, sql, args) if (d["hot"] or 0) >= min_hot]
+    return _by_hot(rows)[:limit]
 
 
 # ---------- connector OAuth (motio/connector_auth.py) ----------

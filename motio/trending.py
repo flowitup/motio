@@ -152,6 +152,7 @@ def clip(v: dict, rank: int) -> dict:
     return {"id": f"bilibili:{v['bvid']}", "site": "bilibili", "url": f"https://www.bilibili.com/video/{v['bvid']}",
             "title": (v.get("title") or "").strip(), "uploader": (v.get("owner") or {}).get("name") or "",
             "duration": v.get("duration") or None, "views": stat.get("view"), "likes": stat.get("like"),
+            "comments": stat.get("reply"),
             "pubdate": v.get("pubdate") or None, "category": v.get("tname") or None,
             "thumbnail": _https(v.get("pic")), "rank": rank}
 

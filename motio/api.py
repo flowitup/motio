@@ -56,6 +56,8 @@ class WatchPatch(BaseModel):
 
 class PickIn(BaseModel):
     row: dict | None = None  # a Scan row that is not saved yet: stored (status "old") so it can be picked
+    note: str | None = None  # the owner's note for Content (what to keep, the angle…)
+    lang: str | None = None  # fr | de: the language Content makes the video in (default fr)
 
 
 class ClipPatch(BaseModel):
@@ -83,7 +85,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         while not stop.wait(SCHED_TICK):
             due = next_watch()
             if due is not None and time.time() >= due and not state["watching"]:
-                _check_watches()
+                _check_watches(alert=True)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -113,12 +115,18 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         if not value or not secrets.compare_digest(value.encode(), token.encode()):
             raise HTTPException(401, tr("Missing or invalid token"))
 
-    def _check_watches(ids: list[int] | None = None) -> None:
-        """Kiểm tra nguồn theo dõi (tất cả, hoặc `ids` vừa thêm). Lượt sau chờ lượt trước xong."""
+    def _check_watches(ids: list[int] | None = None, alert: bool = False) -> None:
+        """Kiểm tra nguồn theo dõi (tất cả, hoặc `ids` vừa thêm). Lượt sau chờ lượt trước xong.
+        `alert`: lượt theo lịch báo Slack các video mới của kênh, tài khoản, từ khoá (không tính bảng trending)."""
         with watch_lock:
             state["watching"] = True
             try:
-                state["last_watch_result"] = watch.check_all(ids)
+                result = watch.check_all(ids)
+                fresh = result.pop("fresh", [])
+                state["last_watch_result"] = result
+                if alert and fresh:
+                    clips = [c for c in map(db.get_clip, fresh) if c and c.get("watch_kind") != "trending"]
+                    notify.new_videos(clips)
             except Exception as e:
                 state["last_watch_result"] = {"error": str(e)[:300]}
             finally:
@@ -255,8 +263,17 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             raise HTTPException(404, tr("Scan not found")) from None
 
     @app.get("/api/clips", dependencies=[Depends(auth)])
-    def clips(status: str = "new", watch_id: int | None = None, limit: int = 200):
-        return db.list_clips(status, watch_id, limit)
+    def clips(status: str = "new", watch_id: int | None = None, limit: int = 200, sort: str = "hot"):
+        return db.list_clips(status, watch_id, max(1, min(limit, 500)), sort)
+
+    @app.get("/api/picked", dependencies=[Depends(auth)])
+    def picked(state: str = ""):
+        """Picked for Content: waiting (Content has not read it), taken, done; with the counts for the tabs."""
+        if state and state not in db.PICK_STATES:
+            raise HTTPException(400, "state: waiting | taken | done")
+        return {"videos": [{**c, "download": connector.state_of(c["id"])}
+                           for c in db.list_picked_clips(300, state or None)],
+                "counts": db.picked_counts()}
 
     def _clip(cid: str) -> dict:
         c = db.get_clip(cid)
@@ -278,13 +295,17 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
 
     @app.post("/api/clips/{cid}/pick", dependencies=[Depends(auth)])
     def pick_clip(cid: str, body: PickIn | None = None):
-        """Picked for Claude: the connector's list_picked shows it, Claude downloads it with get_video."""
+        """Picked for Content: the connector's list_picked shows it, Content reads it with get_idea / get_video."""
+        lang = (body.lang if body else None) or None
+        if lang and lang not in db.LANGS:
+            raise HTTPException(400, tr("lang must be fr or de"))
         if not db.get_clip(cid):
             row = (body.row if body else None) or {}
             if row.get("id") != cid or not str(row.get("url") or "").startswith(("https://", "http://")):
                 raise HTTPException(404, tr("Video not found"))
             db.insert_clips([{**row, "watch_id": None, "status": "old"}])
-        db.set_clip_picked(cid, True)
+        note = ((body.note if body else None) or "").strip()[:500] or None
+        db.set_clip_picked(cid, True, note=note, lang=lang)
         return _clip(cid)
 
     @app.delete("/api/clips/{cid}/pick", dependencies=[Depends(auth)])

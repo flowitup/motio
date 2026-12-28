@@ -45,6 +45,10 @@ VI = {
     "Could not reach Slack: {error}": "Không kết nối được Slack: {error}",
     "Slack refused the message: {error}": "Slack từ chối tin nhắn: {error}",
     "Motio test message: Slack alerts are working.": "Tin thử của Motio: thông báo Slack đang hoạt động.",
+    "Motio: {n} new videos on the sources you follow": "Motio: {n} video mới từ các nguồn anh theo dõi",
+    "Content made a video from this idea:": "Content đã làm video từ ý tưởng này:",
+    "Its video: {url}": "Video: {url}",
+    "lang must be fr or de": "Ngôn ngữ phải là fr hoặc de",
     "This is a link to a single video: paste a channel or playlist link":
         "Đây là link một video: dán link kênh hoặc playlist",
     "Only YouTube channels and playlists, Bilibili spaces, Kuaishou / Douyin / Weibo accounts or search keywords can "

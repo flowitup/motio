@@ -43,7 +43,8 @@ head -8 motio/__main__.py                                      # every command: 
 
 **What Motio may do** (owner's decisions; the reasons and dates are in `docs/MODULES.md`)
 - Read what a visitor with no account sees, or what the owner's own exported cookies.txt or browser session shows.
-- The connector lists, picks and downloads; it never posts, deletes, changes a setting or spends money.
+- The connector lists, picks, downloads and records where a pick stands (taken, done); it never posts, deletes, changes
+  a setting or spends money.
 - Sources are never credited by Motio; the Content project decides what a video says.
 - The video rules (lengths, AI labels, what a video may be) belong to the Content project: a copy is in the project
   files as `motio/content/luat-video.md`.

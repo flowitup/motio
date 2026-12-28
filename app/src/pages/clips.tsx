@@ -23,7 +23,90 @@ import { t } from "@/i18n";
 
 const ALL = "__all__";
 const TABS: ClipStatus[] = ["new", "hidden"];
-const BELOW = [40, 50, 60, 70, 80]; // "Hide below score" choices
+const BELOW = [20, 30, 40, 50, 60]; // "Hide below hot" choices
+const MIN_HOT = [0, 30, 50, 70];
+const WITHIN = [0, 24, 72, 168]; // hours, 0 = any time
+type Sort = "hot" | "new";
+export type Filters = { site: string; topic: string; minHot: number; within: number; sort: Sort };
+const NO_FILTERS: Filters = { site: ALL, topic: ALL, minHot: 0, within: 0, sort: "hot" };
+
+/** Keep the clips that match the Feed filters (platform, topic, how hot, how recent). */
+export function applyFilters(list: Clip[], f: Filters, now = Date.now() / 1000): Clip[] {
+  return list.filter(
+    (c) =>
+      (f.site === ALL || c.site === f.site) &&
+      (f.topic === ALL || c.category === f.topic) &&
+      (!f.minHot || (c.hot ?? 0) >= f.minHot) &&
+      (!f.within || now - (c.pubdate ?? c.first_seen) <= f.within * 3600),
+  );
+}
+
+/** One small select of the filter bar. */
+function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
+  return (
+    <Select value={value} onValueChange={(v) => v != null && onChange(v)}>
+      <SelectTrigger className="h-8 w-auto min-w-28" aria-label={label}>
+        <SelectValue>{(v: string) => options.find(([k]) => k === v)?.[1] ?? v}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {options.map(([k, name]) => (
+          <SelectItem key={k} value={k}>
+            {name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Feed filters: platform, topic, minimum hot, posted within, sort. Platforms and topics come from the clips loaded. */
+function FilterBar({ list, value, onChange }: { list: Clip[]; value: Filters; onChange: (f: Filters) => void }) {
+  const sites = [...new Set(list.map((c) => c.site))].sort();
+  const topics = [...new Set(list.map((c) => c.category).filter((x): x is string => !!x))].sort();
+  const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch });
+  const changed = JSON.stringify(value) !== JSON.stringify(NO_FILTERS);
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <FilterSelect
+        label={t.feed.platform}
+        value={value.site}
+        onChange={(v) => set({ site: v })}
+        options={[[ALL, t.feed.allPlatforms], ...sites.map((x): [string, string] => [x, t.clips.sites[x] ?? x])]}
+      />
+      {topics.length > 0 && (
+        <FilterSelect
+          label={t.feed.topic}
+          value={value.topic}
+          onChange={(v) => set({ topic: v })}
+          options={[[ALL, t.feed.allTopics], ...topics.map((x): [string, string] => [x, x])]}
+        />
+      )}
+      <FilterSelect
+        label={t.feed.minHot}
+        value={String(value.minHot)}
+        onChange={(v) => set({ minHot: Number(v) })}
+        options={MIN_HOT.map((n): [string, string] => [String(n), n ? t.feed.hotAtLeast(n) : t.feed.anyHot])}
+      />
+      <FilterSelect
+        label={t.feed.within}
+        value={String(value.within)}
+        onChange={(v) => set({ within: Number(v) })}
+        options={WITHIN.map((h): [string, string] => [String(h), h ? t.feed.withinHours(h) : t.feed.anyTime])}
+      />
+      <FilterSelect
+        label={t.feed.sort}
+        value={value.sort}
+        onChange={(v) => set({ sort: v as Sort })}
+        options={[["hot", t.feed.sorts.hot], ["new", t.feed.sorts.new]]}
+      />
+      {changed && (
+        <Button variant="ghost" size="sm" onClick={() => onChange(NO_FILTERS)}>
+          {t.feed.reset}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 const watchName = (w: Watch) => (w.kind === "trending" ? listName(w.target) : undefined) ?? (w.name || w.target);
 
@@ -143,12 +226,12 @@ function WatchesCard({ api, watches }: { api: Api; watches: Watch[] }) {
   );
 }
 
-/** Hide (or show again) many videos at once: all of those shown, or those scored under a threshold. */
+/** Hide (or show again) many videos at once: all of those shown, or those under a hot threshold. */
 function BulkBar({ api, tab, list }: { api: Api; tab: ClipStatus; list: Clip[] }) {
   const qc = useQueryClient();
   const [below, setBelow] = useState("60");
   const target = tab === "hidden" ? "new" : "hidden";
-  const low = list.filter((c) => c.score != null && c.score < Number(below));
+  const low = list.filter((c) => c.hot != null && c.hot < Number(below));
   const run = useMutation({
     mutationFn: (ids: string[]) => Promise.all(ids.map((id) => api.setClipStatus(id, target))),
     onSettled: () => {
@@ -213,6 +296,7 @@ export default function ClipsPage() {
   const qc = useQueryClient();
   const [tab, setTab] = useState<ClipStatus>("new");
   const [watchId, setWatchId] = useState<string>(ALL);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [showWatches, setShowWatches] = useState<boolean | null>(null); // null = mở khi chưa có nguồn
 
   const watches = useQuery({ queryKey: ["watches"], queryFn: () => api.watches() });
@@ -223,9 +307,10 @@ export default function ClipsPage() {
   });
   const watching = !!state.data?.watching;
   const clips = useQuery({
-    queryKey: ["clips", tab, watchId],
-    queryFn: () => api.clips(tab, watchId === ALL ? undefined : Number(watchId)),
+    queryKey: ["clips", tab, watchId, filters.sort],
+    queryFn: () => api.clips(tab, watchId === ALL ? undefined : Number(watchId), filters.sort),
   });
+  const shown = clips.data ? applyFilters(clips.data, filters) : undefined;
 
   // Kiểm tra xong → tải lại nguồn và video.
   useEffect(() => {
@@ -337,14 +422,16 @@ export default function ClipsPage() {
         </div>
 
         {clips.error && <p className="text-sm text-destructive">{clips.error.message}</p>}
-        {!!clips.data?.length && <BulkBar key={tab} api={api} tab={tab} list={clips.data} />}
+        {!!clips.data?.length && <FilterBar list={clips.data} value={filters} onChange={setFilters} />}
+        {!!shown?.length && <BulkBar key={tab} api={api} tab={tab} list={shown} />}
         <div className={cn(layout === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4" : "space-y-3")}>
           {clips.isLoading && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28 w-full rounded-xl" />)}
           {clips.data?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.clips.empty[tab]}</p>}
-          {layout === "list" && clips.data?.map((c) => <ClipCard key={c.id} api={api} clip={c} />)}
-          {layout === "grid" && clips.data?.map((c) => <ClipTile key={c.id} api={api} clip={c} />)}
+          {!!clips.data?.length && shown?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.feed.noMatch}</p>}
+          {layout === "list" && shown?.map((c) => <ClipCard key={c.id} api={api} clip={c} />)}
+          {layout === "grid" && shown?.map((c) => <ClipTile key={c.id} api={api} clip={c} />)}
         </div>
-        {layout === "focus" && !!clips.data?.length && <ClipFocus key={`${tab}-${watchId}`} api={api} list={clips.data} />}
+        {layout === "focus" && !!shown?.length && <ClipFocus key={`${tab}-${watchId}-${JSON.stringify(filters)}`} api={api} list={shown} />}
       </div>
     </>
   );

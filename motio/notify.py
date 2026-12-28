@@ -56,3 +56,39 @@ def send(text: str) -> None:
         raise NotifyError(tr("Could not reach Slack: {error}", error=str(e)[:200])) from e
     if r.status_code != 200:  # Slack trả chữ ngắn: invalid_token, no_service, channel_is_archived…
         raise NotifyError(tr("Slack refused the message: {error}", error=f"{r.status_code} {r.text[:120]}".strip()))
+
+
+def _line(c: dict) -> str:
+    """One video as a Slack line: hotness, linked title, channel. The title is someone else's text: escaped."""
+    title = escape((c.get("title") or c.get("id") or "")[:120])
+    url = c.get("url") or ""
+    link = f"<{url}|{title}>" if url.startswith("https://") and "|" not in url and ">" not in url else title
+    hot = f"🔥{c['hot']} " if c.get("hot") is not None else ""
+    who = f" · {escape(str(c['uploader'])[:60])}" if c.get("uploader") else ""
+    return f"• {hot}{link}{who}"
+
+
+def new_videos(clips: list[dict], top: int = 5) -> None:
+    """A scheduled check found new videos on followed sources: one message with the hottest few. Never raises."""
+    if not clips or not enabled():
+        return
+    best = sorted(clips, key=lambda c: -(c.get("hot") or 0))[:top]
+    text = "\n".join([tr("Motio: {n} new videos on the sources you follow", n=len(clips)), *map(_line, best)])
+    try:
+        send(text)
+    except NotifyError as e:
+        log.warning("Slack alert not sent: %s", e)
+
+
+def idea_done(c: dict) -> None:
+    """Content says it made a video from a picked idea (the connector's mark_done). Never raises."""
+    if not enabled():
+        return
+    text = tr("Content made a video from this idea:") + "\n" + _line(c)
+    url = c.get("done_url") or ""
+    if url.startswith("https://") and "|" not in url and ">" not in url:
+        text += "\n" + tr("Its video: {url}", url=url)
+    try:
+        send(text)
+    except NotifyError as e:
+        log.warning("Slack alert not sent: %s", e)

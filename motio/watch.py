@@ -183,7 +183,7 @@ def _clip(e: dict, w: dict, owner: str | None) -> dict | None:
     return {"id": f"{w['site']}:{vid}", "watch_id": w["id"], "site": w["site"], "url": _https(url),
             "title": (e.get("title") or "").strip(), "uploader": e.get("channel") or e.get("uploader") or owner,
             "duration": e.get("duration") or None, "views": e.get("view_count"), "thumbnail": thumb,
-            "pubdate": _stamp(e)}
+            "likes": e.get("like_count"), "comments": e.get("comment_count"), "pubdate": _stamp(e)}
 
 
 def _stamp(e: dict) -> float | None:
@@ -225,7 +225,9 @@ def _details(c: dict) -> dict:
         return {**c, "status": "retry" if _BLOCK.search(str(e)) else "old"}
     return {**c, "title": (info.get("title") or "").strip(), "uploader": info.get("uploader") or c["uploader"],
             "duration": info.get("duration") or c["duration"], "views": info.get("view_count") or c["views"],
-            "thumbnail": _thumb(info) or c["thumbnail"], "pubdate": c.get("pubdate") or _stamp(info)}
+            "thumbnail": _thumb(info) or c["thumbnail"], "pubdate": c.get("pubdate") or _stamp(info),
+            "likes": info.get("like_count") or c.get("likes"),
+            "comments": info.get("comment_count") or c.get("comments")}
 
 
 def _short(e: Exception, site: str) -> str:
@@ -303,7 +305,7 @@ def check(w: dict) -> dict:
 
 
 def check_all(ids: list[int] | None = None) -> dict:
-    """Kiểm tra mọi nguồn đang bật (hoặc các nguồn `ids`). Trả số liệu."""
+    """Kiểm tra mọi nguồn đang bật (hoặc các nguồn `ids`). Trả số liệu; "fresh" = id các video mới."""
     watches = [w for w in db.list_watches() if (w["id"] in ids if ids is not None else w["enabled"])]
     new, errors = [], {}
     for w in watches:
@@ -311,4 +313,4 @@ def check_all(ids: list[int] | None = None) -> dict:
         new += r["new"]
         if r["error"]:
             errors[str(w["id"])] = r["error"]
-    return {"checked": len(watches), "new": len(new), "errors": errors}
+    return {"checked": len(watches), "new": len(new), "errors": errors, "fresh": new}

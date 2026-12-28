@@ -20,8 +20,11 @@ change.
 - `motio/` — Python 3.12 engine (uv, `package = false`).
   - `config.py` env + paths (`MOTIO_DATA`, `CACHE`), program lookup (`which`, `ffmpeg`, `ffprobe`, `js_runtimes`),
     `SOURCE_QUALITY` · `settings.py` the settings the app can change (`KEYS`, `SECRETS`), read at call time ·
-    `db.py` SQLite: `watch`, `clip`, `connector_client`, `connector_token` (an older database keeps the tables of the
-    deleted video modes; nothing reads them, nothing drops them)
+    `db.py` SQLite: `watch`, `clip` (with the pick: `picked_at`, `pick_note`, `target_lang`, `taken_at`, `done_at`,
+    `done_url`), `connector_client`, `connector_token` (an older database keeps the tables of the deleted video modes;
+    nothing reads them, nothing drops them); every clip row it returns carries `hot` and `pick_state` ·
+    `hot.py` how hot a video is, 0-100, from its own numbers only (views per hour since posted, likes and comments per
+    view; owner 2026-12-28: no model call)
   - `search.py` yt-dlp download of one source video (cookies: `YTDLP_COOKIES_FILE` per-thread copy, else browser;
     Douyin through `douyin.py` first, Bilibili through `bilibili_dl.py` when yt-dlp fails, Kuaishou / Weibo / Haokan
     through their own readers) · `qa.py` only `probe` (ffprobe of a downloaded file)
@@ -97,9 +100,10 @@ change.
   - `connector.py` + `connector_auth.py` the connector for Claude (owner, 2026-12-25: videos are made in a Claude project,
     Motio only finds and hands them over; on a Hetzner server): an MCP server (official `mcp` SDK, Streamable HTTP) inside
     the engine at `/mcp`, off by default (`CONNECTOR_ENABLED`, every connector path 404 while off). `Dispatch` sends only
-    `PREFIXES` to it, so `/api` keeps the engine token. Six tools: `list_new_videos`, `list_sources`, `check_sources`,
-    `pick_video`, `get_video`, `list_picked`; none posts, deletes, changes a setting, makes a video or spends money. A pick
-    sets `clip.picked_at` (the app's "Pick for Content" button does the same) and downloads once into
+    `PREFIXES` to it, so `/api` keeps the engine token. Nine tools: `list_new_videos`, `list_trending`, `list_sources`,
+    `check_sources`, `pick_video` (note, `lang` fr/de), `get_idea` (idea card with the source's subtitles as text; marks
+    the pick taken), `mark_done` (https link, Slack message), `get_video`, `list_picked`; none posts, deletes, changes a
+    setting, makes a video or spends money. A pick sets `clip.picked_at` (the app's "Pick for Content" button does the same) and downloads once into
     `data/connector/<sha1(id)[:16]>/` with the source's subtitles when it has some; `get_video` gives `/dl/` links signed
     with an HMAC of the engine token, one hour, confined to that folder. Sign-in: Motio is a one-person OAuth server
     (`connector_auth.Provider`): claude.ai / claude.com redirect addresses only, a password page (`CONNECTOR_PASSWORD`,
@@ -108,14 +112,16 @@ change.
     `CONNECTOR_URL` and rebuilt when it changes; its lifespan runs in the engine's lifespan (`Connector.running`). Tools
     return a dict, which the SDK sends as JSON text (no structured content). Runbook `docs/CONNECTOR.md`
   - `notify.py` Slack alerts: one message to the owner's Incoming Webhook (`SLACK_WEBHOOK_URL`, https://hooks.slack.com
-    only) when a scheduled check finds new videos in followed sources; "Send a test" in Settings
+    only) when a scheduled check finds new videos in followed sources (not trending lists; the 5 hottest named) and when
+    Content marks an idea done; "Send a test" in Settings
   - `i18n.py` engine messages in the UI language (`tr`, Vietnamese in `VI`, `UI_LANG`); `tests/test_i18n.py` fails when
     a message has no Vietnamese or a Vietnamese entry is no longer used
   - `api.py` the JSON API the app calls (token in the `Authorization` header): health, state, settings, followed sources,
-    clips (pick / unpick / hide), Scan jobs, connector status; the scheduled check of followed sources
+    clips (pick with note and language / unpick / hide, `sort=hot|new`), picked videos by state (`/api/picked`), Scan
+    jobs, connector status; the scheduled check of followed sources
   - `__main__.py` CLI: `watch`, `check`, `clips`, `engine` (the default)
-- `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Feed, Scan), a followed account's page, Settings, the
-  in-app updater.
+- `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Feed with filters, Scan), Picked, a followed
+  account's page, Settings, the in-app updater.
 - `deploy/` + `Dockerfile` — Hetzner server stack (engine + optional Postiz + Caddy), runbook `docs/DEPLOY.md`.
 - `tools/windows/motio-server.ps1` — runs the installed engine 24/7 on a Windows PC at home (`docs/WINDOWS_SERVER.md`).
 - `tools/` — dev and build scripts (`build_engine.py` freezes the engine for the installers). `docs/` — plans and notes.

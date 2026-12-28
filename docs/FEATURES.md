@@ -23,16 +23,21 @@ makes no video and calls no AI model.
 
 ## Handing over to Content
 
-- **Pick for Content** on a Feed video, in the focus view (Enter) or on Scan rows. The pick shows as "Picked for
-  Content"; click again to take it back.
+- The Feed shows how **hot** each video is (0-100, from its views per hour, likes and comments; no AI) and filters by
+  platform, topic, minimum hot and posting date, hottest or newest first.
+- **Pick for Content** on a Feed video or on Scan rows, with an optional note and the video's language (French or
+  German); in the focus view Enter picks at once in French. Click again to take it back.
+- **Picked** lists the picks by where they stand: waiting for Content, taken by Content, made into a video (with the
+  link to Content's video).
 - The Content project reads the picks through the **connector for Claude** (Settings → *Content & alerts*): it lists
-  new and picked videos, picks one itself, and gets a download link with the source's subtitles when it has some.
+  new and trending videos, picks one itself, reads the idea card with the source's subtitles as text, gets a download
+  link, and marks the idea done.
   The connector never posts, deletes, changes a setting or spends money. Runbook: [CONNECTOR.md](CONNECTOR.md).
 
 ## Alerts
 
-- **Slack alerts**: one message when a scheduled check finds new videos in followed sources. Settings → *Content &
-  alerts* → *Send a test*.
+- **Slack alerts**: one message when a scheduled check finds new videos in followed sources (the 5 hottest named), and
+  one when Content marks an idea done. Settings → *Content & alerts* → *Send a test*.
 
 ## Servers
 

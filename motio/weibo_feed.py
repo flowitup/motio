@@ -150,7 +150,8 @@ def _clip(status: dict, rank: int, min_seconds: float = MIN_SECONDS) -> tuple[di
                   if str(u or "").startswith("https://")), None)
     return {"id": f"weibo:{mid}", "site": "weibo", "url": f"https://weibo.com/{uid}/{mid}", "title": title,
             "uploader": (status.get("user") or {}).get("screen_name") or "", "duration": round(seconds),
-            "views": None, "likes": status.get("attitudes_count") or None, "pubdate": _date(status.get("created_at")),
+            "views": None, "likes": status.get("attitudes_count") or None,
+            "comments": status.get("comments_count") or None, "pubdate": _date(status.get("created_at")),
             "category": None, "thumbnail": cover, "rank": rank}, stream
 
 

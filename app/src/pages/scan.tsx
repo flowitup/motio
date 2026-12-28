@@ -138,8 +138,8 @@ export default function ScanPage() {
     mutationFn: async () => {
       const results = await Promise.allSettled(
         chosen.map((r) =>
-          api.pickClip(r.id, { id: r.id, site: r.site, url: r.url, title: r.title, uploader: r.uploader, duration: r.duration,
-            views: r.views, likes: r.likes, pubdate: r.pubdate, thumbnail: r.thumbnail }),
+          api.pickClip(r.id, { row: { id: r.id, site: r.site, url: r.url, title: r.title, uploader: r.uploader, duration: r.duration,
+            views: r.views, likes: r.likes, pubdate: r.pubdate, thumbnail: r.thumbnail } }),
         ),
       );
       return { ok: results.filter((x) => x.status === "fulfilled").length, bad: results.filter((x) => x.status === "rejected").length };
