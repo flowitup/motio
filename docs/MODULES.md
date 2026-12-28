@@ -155,6 +155,16 @@ change.
     `connector_token`; "Sign out everywhere" = `POST /api/connector/revoke`. The MCP app is built lazily for
     `CONNECTOR_URL` and rebuilt when it changes; its lifespan runs in the engine's lifespan (`Connector.running`). Tools
     return a dict, which the SDK sends as JSON text (no structured content). Runbook `docs/CONNECTOR.md`
+  - `drive.py` downloads into the owner's Google Drive (owner, 2026-12-28): `DRIVE_FOLDER` is a folder on the engine's
+    computer that Google Drive for Desktop (or an rclone mount) syncs; Motio never calls Google. `detect()` offers the
+    `Motio` folder in each "My Drive" it finds (Windows: drives labelled "Google Drive"; Mac:
+    `~/Library/CloudStorage/GoogleDrive-*`; mirror mode: the home folder; the folder name follows the system language:
+    `MY_DRIVE`). `copy_in` copies a finished connector download (video, subtitles, `info.json`) into
+    `<DRIVE_FOLDER>/<date> <site> <title> - <hash>/`, each file under a `.part` name first; titles are cut to safe
+    names and the result must stay inside the folder. The download itself stays in `data/connector/` (no `.part` or
+    FFmpeg work on a synced drive) and is kept there for the connector's links. `connector._to_drive` records the copy
+    in the download's `state.json` (`drive`); `connector.fetch` is the app's "Download to Drive" (downloads, or copies
+    again a ready one); a pick in the app starts the download when a folder is set
   - `notify.py` Slack alerts: one message to the owner's Incoming Webhook (`SLACK_WEBHOOK_URL`, https://hooks.slack.com
     only) when a scheduled check finds new videos in followed sources (not trending lists; the 5 hottest named) and when
     Content marks an idea done; "Send a test" in Settings

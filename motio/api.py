@@ -20,6 +20,7 @@ from . import (
     connector,
     db,
     douyin_feed,
+    drive,
     feeds,
     market,
     notify,
@@ -303,7 +304,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         """Picked for Content: waiting (Content has not read it), taken, done; with the counts for the tabs."""
         if state and state not in db.PICK_STATES:
             raise HTTPException(400, "state: waiting | taken | done")
-        return {"videos": [{**c, "download": connector.state_of(c["id"])}
+        return {"videos": [{**c, "download": connector.state_of(c["id"]), "drive": connector.drive_of(c["id"])}
                            for c in db.list_picked_clips(300, state or None)],
                 "counts": db.picked_counts()}
 
@@ -338,7 +339,22 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             db.insert_clips([{**row, "watch_id": None, "status": "old"}])
         note = ((body.note if body else None) or "").strip()[:500] or None
         db.set_clip_picked(cid, True, note=note, lang=lang)
+        if drive.folder():  # a Drive folder is set: the pick goes straight into the owner's Google Drive
+            connector.start_download(cid, fetch.submit)
         return _clip(cid)
+
+    @app.post("/api/clips/{cid}/download", dependencies=[Depends(auth)])
+    def download_clip(cid: str):
+        """Downloads a video and copies it into the Google Drive folder of Settings (or copies it again)."""
+        _clip(cid)
+        if not drive.folder():
+            raise HTTPException(400, tr("No Google Drive folder is set in Settings"))
+        st = connector.fetch(cid, fetch.submit)
+        return {"download": st["status"], "drive": connector.drive_of(cid)}
+
+    @app.get("/api/drive", dependencies=[Depends(auth)])
+    def drive_status():
+        return drive.status()
 
     @app.delete("/api/clips/{cid}/pick", dependencies=[Depends(auth)])
     def unpick_clip(cid: str):

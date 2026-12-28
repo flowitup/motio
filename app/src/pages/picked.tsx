@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ExternalLink } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, CloudUpload, ExternalLink, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { ExternalA } from "@/components/external-link";
 import { PickButton } from "@/components/pick-for-content";
 import { HUE_BORDER, HUE_TEXT, PageTitle, ScoreBadge, SITE_HUE, TopBar } from "@/components/studio";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi, type Api, type Clip, type Lang, type PickState } from "@/lib/api";
@@ -13,8 +14,28 @@ import { t } from "@/i18n";
 
 const STATES: PickState[] = ["waiting", "taken", "done"];
 
+/** "Download to Drive" while the video is not in the owner's Google Drive folder yet (or its copy failed). */
+function DriveButton({ api, clip }: { api: Api; clip: Clip }) {
+  const qc = useQueryClient();
+  const go = useMutation({
+    mutationFn: () => api.downloadClip(clip.id),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["picked"] }),
+  });
+  if (clip.drive?.status === "copied") return null;
+  const busy = go.isPending || clip.download === "downloading";
+  return (
+    <div className="grid justify-items-end gap-1">
+      <Button variant="outline" size="sm" onClick={() => go.mutate()} disabled={busy}>
+        {busy ? <Loader2 className="animate-spin" /> : <CloudUpload />}
+        {clip.download === "ready" ? t.picked.toDriveAgain : t.picked.toDrive}
+      </Button>
+      {go.error && <span role="alert" className="max-w-56 text-right text-xs text-destructive">{go.error.message}</span>}
+    </div>
+  );
+}
+
 /** One picked video: what Content was asked (note, language), where it stands, the file and Content's video once done. */
-function PickedRow({ api, clip }: { api: Api; clip: Clip }) {
+function PickedRow({ api, clip, driveOn }: { api: Api; clip: Clip; driveOn: boolean }) {
   const hue = SITE_HUE[clip.site];
   const lang = clip.target_lang && clip.target_lang in t.pick.langs ? t.pick.langs[clip.target_lang as Lang] : null;
   return (
@@ -43,7 +64,13 @@ function PickedRow({ api, clip }: { api: Api; clip: Clip }) {
             {clip.uploader && <span>· {clip.uploader}</span>}
             {clip.picked_at != null && <span>· {t.picked.pickedAgo(t.age(clip.picked_at))}</span>}
             {clip.taken_at != null && <span>· {t.picked.takenAgo(t.age(clip.taken_at))}</span>}
-            {clip.download && <span>· {t.picked.download[clip.download]}</span>}
+            {clip.download && !(clip.drive?.status === "copied") && <span>· {t.picked.download[clip.download]}</span>}
+            {clip.drive?.status === "copied" && clip.drive.folder && (
+              <span className="text-mint" title={t.picked.driveFolder(clip.drive.folder)}>· {t.picked.inDrive}</span>
+            )}
+            {clip.drive?.status === "failed" && (
+              <span className="text-destructive" title={clip.drive.error}>· {t.picked.driveFailed}</span>
+            )}
             <ExternalA href={clip.url} className="inline-flex items-center gap-1">
               <ExternalLink className="size-3" aria-label={t.clips.openOriginal} />
             </ExternalA>
@@ -60,7 +87,10 @@ function PickedRow({ api, clip }: { api: Api; clip: Clip }) {
             </div>
           )}
         </div>
-        <PickButton api={api} clip={clip} size="sm" />
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <PickButton api={api} clip={clip} size="sm" />
+          {driveOn && <DriveButton api={api} clip={clip} />}
+        </div>
       </div>
     </Card>
   );
@@ -70,7 +100,14 @@ function PickedRow({ api, clip }: { api: Api; clip: Clip }) {
 export default function PickedPage() {
   const api = useApi()!;
   const [state, setState] = useState<PickState>("waiting");
-  const picked = useQuery({ queryKey: ["picked", state], queryFn: () => api.picked(state), refetchInterval: 30_000 });
+  const picked = useQuery({
+    queryKey: ["picked", state],
+    queryFn: () => api.picked(state),
+    // a download is running: look again soon, to show when it is in Drive
+    refetchInterval: (q) => (q.state.data?.videos.some((v) => v.download === "downloading") ? 4_000 : 30_000),
+  });
+  const drive = useQuery({ queryKey: ["drive"], queryFn: () => api.drive() });
+  const driveOn = !!drive.data?.folder;
   const counts = picked.data?.counts;
   return (
     <>
@@ -100,7 +137,7 @@ export default function PickedPage() {
         <div className="space-y-3">
           {picked.isLoading && Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-24 w-full rounded-xl" />)}
           {picked.data?.videos.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.picked.empty[state]}</p>}
-          {picked.data?.videos.map((c) => <PickedRow key={c.id} api={api} clip={c} />)}
+          {picked.data?.videos.map((c) => <PickedRow key={c.id} api={api} clip={c} driveOn={driveOn} />)}
         </div>
       </div>
     </>

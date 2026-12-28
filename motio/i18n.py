@@ -44,6 +44,12 @@ VI = {
     "Missing or invalid token": "Sai hoặc thiếu token",
     "Source not found": "Không có nguồn này",
     "Video not found": "Không có video này",
+    "The Google Drive folder must be a full path, like G:\\My Drive\\Motio":
+        "Thư mục Google Drive phải là đường dẫn đầy đủ, ví dụ G:\\My Drive\\Motio",
+    "This folder does not exist on the engine's computer: {path}": "Máy chạy engine không có thư mục này: {path}",
+    "Motio cannot create this folder: {error}": "Motio không tạo được thư mục này: {error}",
+    "Motio cannot write in this folder: {error}": "Motio không ghi được vào thư mục này: {error}",
+    "No Google Drive folder is set in Settings": "Chưa chọn thư mục Google Drive trong Cài đặt",
     "Only videos not made yet can be hidden or shown again": "Chỉ ẩn hoặc hiện lại được video chưa làm",
     # config
     "{name} not found": "Không tìm thấy {name}",

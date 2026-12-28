@@ -145,11 +145,18 @@ export type Clip = {
   done_at?: number | null; // Content made the video
   done_url?: string | null;
   pick_state?: PickState | null;
-  download?: "not_downloaded" | "downloading" | "ready" | "failed"; // only in the Picked list
+  download?: DownloadState; // only in the Picked list
+  /** Only in the Picked list: the copy in the owner's Google Drive folder (folder = its name there). */
+  drive?: { status: "copied" | "failed"; folder?: string; error?: string } | null;
   seen_at?: number | null; // the owner opened its preview in the app
   /** App only: a Scan row the engine has not saved; picking it sends the row along. */
   scan_row?: boolean;
 };
+
+export type DownloadState = "not_downloaded" | "downloading" | "ready" | "failed";
+
+/** Settings → Google Drive: the folder in use (on the engine's computer), whether it takes files, the Drive folders found there. */
+export type DriveStatus = { folder: string; ok: boolean; detected: string[]; error?: string };
 
 /** The languages Content makes videos in: French first. */
 export type Lang = "fr" | "de";
@@ -230,6 +237,9 @@ export function makeApi(url: string, token: string) {
       call<Clip>("PATCH", `/api/clips/${encodeURIComponent(id)}`, { status }),
     pickClip: (id: string, body?: PickBody) => call<Clip>("POST", `/api/clips/${encodeURIComponent(id)}/pick`, body),
     unpickClip: (id: string) => call<Clip>("DELETE", `/api/clips/${encodeURIComponent(id)}/pick`),
+    downloadClip: (id: string) =>
+      call<{ download: DownloadState; drive: Clip["drive"] }>("POST", `/api/clips/${encodeURIComponent(id)}/download`),
+    drive: () => call<DriveStatus>("GET", "/api/drive"),
     connector: () => call<ConnectorStatus>("GET", "/api/connector"),
     connectorRevoke: () => call<{ signed_out: number }>("POST", "/api/connector/revoke"),
     settings: () => call<Settings>("GET", "/api/settings"),

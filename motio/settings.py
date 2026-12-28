@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 
 KEYS = ("REFRESH_EVERY_MIN", "YTDLP_COOKIES_FROM_BROWSER", "YTDLP_COOKIES_FILE", "UI_LANG", "SLACK_WEBHOOK_URL",
-        "SOURCE_QUALITY", "CONNECTOR_ENABLED", "CONNECTOR_URL", "CONNECTOR_PASSWORD", "YOUTUBE_API_KEY")
+        "SOURCE_QUALITY", "CONNECTOR_ENABLED", "CONNECTOR_URL", "CONNECTOR_PASSWORD", "YOUTUBE_API_KEY", "DRIVE_FOLDER")
 SECRETS = ("SLACK_WEBHOOK_URL", "CONNECTOR_PASSWORD", "YOUTUBE_API_KEY")
 MASK = "••••"
 
@@ -98,6 +98,10 @@ def update(changes: dict) -> dict[str, dict]:
     if url:
         from .connector import check_url
         check_url(url)
+    drive_folder = _normalize(changes.get("DRIVE_FOLDER"))
+    if drive_folder:
+        from .drive import check_folder
+        changes = {**changes, "DRIVE_FOLDER": str(check_folder(drive_folder))}
     password = _normalize(changes.get("CONNECTOR_PASSWORD"))
     if password and not password.startswith(MASK) and len(password) < 12:
         raise ValueError(tr("The connector password needs at least 12 characters"))

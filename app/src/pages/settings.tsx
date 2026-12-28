@@ -231,7 +231,7 @@ type TabId = (typeof TABS)[number];
 
 /** Which tab a setting lives on (to mark a tab that holds unsaved changes). */
 function tabOf(key: string): TabId {
-  if (/^(REFRESH_EVERY_MIN|SOURCE_QUALITY|YOUTUBE_API_KEY)$/.test(key)) return "general";
+  if (/^(REFRESH_EVERY_MIN|SOURCE_QUALITY|YOUTUBE_API_KEY|DRIVE_FOLDER)$/.test(key)) return "general";
   if (/^(SLACK_|CONNECTOR_)/.test(key)) return "connector";
   return "advanced";
 }
@@ -295,7 +295,44 @@ type Kit = ReturnType<typeof useKit>;
 /** Two fields per row once the card itself is wide enough (the card is a container: half-width cards on a wide window stay readable). */
 const GRID = "grid items-start gap-4 @md:grid-cols-2";
 
-function GeneralTab({ kit, unsaved }: { kit: Kit; unsaved: number }) {
+/** Google Drive: the synced folder downloads are copied to, with the Drive folders found on the engine's computer. */
+function DriveCard({ api, kit }: { api: Api; kit: Kit }) {
+  const { val, set, src, text } = kit;
+  const st = useQuery({ queryKey: ["drive"], queryFn: () => api.drive() });
+  const d = st.data;
+  const current = val("DRIVE_FOLDER");
+  const offers = (d?.detected ?? []).filter((p) => p !== current);
+  return (
+    <Section id="drive" title={t.settings.drive} aside={<KeyStatus on={!!d?.ok && current === d.folder} />} bodyClassName="grid gap-4">
+      <Field label={t.settings.driveFolder} hint={src("DRIVE_FOLDER") ?? t.settings.driveHint}>
+        {text("DRIVE_FOLDER", d?.detected[0] ?? "G:\\My Drive\\Motio")}
+      </Field>
+      {offers.length > 0 && (
+        <div className="grid gap-2 text-sm">
+          <span className="text-muted-foreground">{t.settings.driveFound}</span>
+          {offers.map((p) => (
+            <div key={p} className="flex items-center gap-3">
+              <code className="min-w-0 flex-1 truncate text-xs" title={p}>{p}</code>
+              <Button variant="outline" size="sm" onClick={() => set("DRIVE_FOLDER", p)}>
+                {t.settings.driveUse}
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      {d && d.detected.length === 0 && !current && <p className="text-xs text-muted-foreground">{t.settings.driveNone}</p>}
+      {d?.ok && current === d.folder && (
+        <span className="flex items-center gap-1 text-sm text-muted-foreground">
+          <Check className="size-4" />
+          {t.settings.driveOk}
+        </span>
+      )}
+      {d?.error && current === d.folder && <span role="alert" className="text-sm text-destructive">{d.error}</span>}
+    </Section>
+  );
+}
+
+function GeneralTab({ api, kit, unsaved }: { api: Api; kit: Kit; unsaved: number }) {
   const { val, set, src, num, secret, saved } = kit;
   return (
     <>
@@ -313,6 +350,7 @@ function GeneralTab({ kit, unsaved }: { kit: Kit; unsaved: number }) {
           {num("REFRESH_EVERY_MIN", "0", "1")}
         </Field>
       </Section>
+      <DriveCard api={api} kit={kit} />
       <Section id="youtube-api" title={t.settings.youtubeKey} aside={<KeyStatus on={saved("YOUTUBE_API_KEY")} />} bodyClassName="grid gap-4">
         <Field label={t.settings.youtubeKeyLabel} hint={src("YOUTUBE_API_KEY") ?? t.settings.youtubeKeyHint}>
           {secret("YOUTUBE_API_KEY")}
@@ -540,6 +578,7 @@ export default function SettingsPage() {
     onSuccess: (next: Settings) => {
       qc.setQueryData(["settings"], next);
       qc.invalidateQueries({ queryKey: ["health"] });
+      qc.invalidateQueries({ queryKey: ["drive"] });
       setDraft({});
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -574,7 +613,7 @@ export default function SettingsPage() {
             {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
             {api && s && (
               <div role="tabpanel" className={cn("space-y-5", "xl:block xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid")}>
-                {tab === "general" && <GeneralTab kit={kit} unsaved={changed.length} />}
+                {tab === "general" && <GeneralTab api={api} kit={kit} unsaved={changed.length} />}
                 {tab === "connector" && <ConnectorTab api={api} s={s} kit={kit} dirty={dirty} />}
                 {tab === "app" && <AppTab api={api} />}
                 {tab === "advanced" && <AdvancedTab kit={kit} />}
