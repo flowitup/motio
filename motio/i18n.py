@@ -31,8 +31,8 @@ VI = {
         "Cài đặt → Cookie trình duyệt",
     "Unknown country: {country}": "Không có quốc gia này: {country}",
     "Unknown YouTube category: {category}": "Không có chuyên mục YouTube này: {category}",
-    "TikTok Creative Center showed no video for {country} (it may block this connection or have changed its page)":
-        "TikTok Creative Center không hiện video nào cho {country} (có thể nó chặn mạng này hoặc đã đổi trang)",
+    "TikTok Creative Center showed no hashtag for {country} (it may block this connection or have changed its page)":
+        "TikTok Creative Center không hiện hashtag nào cho {country} (có thể nó chặn mạng này hoặc đã đổi trang)",
     "TikTok trending needs Google Chrome, Chromium or Edge installed":
         "Trending TikTok cần cài Google Chrome, Chromium hoặc Edge",
     "TikTok Creative Center failed: {error}": "Đọc TikTok Creative Center lỗi: {error}",

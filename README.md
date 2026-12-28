@@ -30,7 +30,7 @@ from published releases. No API key is needed.
 ## What it does
 
 - **Market**: what is trending now in one country (France, Germany, Vietnam, US, China): YouTube's most popular
-  videos (your own free YouTube API key), TikTok Creative Center, the Reels Facebook suggests to your account
+  videos (your own free YouTube API key), the videos of TikTok's top hashtags in that country, the Reels Facebook suggests to your account
   (cookies.txt), Bilibili and Douyin for China, with each video's rank and how it moved.
 - **Following**: new videos from followed YouTube channels and playlists, Bilibili spaces, TikTok and Douyin
   accounts, Facebook Pages and saved searches, plus trending lists (Bilibili rankings and tags, Douyin's hot board,

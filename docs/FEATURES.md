@@ -31,8 +31,8 @@ makes no video and calls no AI model.
 - The Feed shows how **hot** each video is (0-100, from its views per hour, likes and comments; no AI) and filters by
   platform, topic, language, minimum hot and posting date, hottest or newest first.
 - **Market**: the Feed's first tab shows what is trending in one country (FR, DE, VN, US, CN): YouTube's most popular
-  videos by category through the YouTube Data API (Settings → *YouTube API key*), TikTok Creative Center read as a
-  visitor, the Reels Facebook suggests to the account in your cookies.txt (not per country), Bilibili and Douyin for
+  videos by category through the YouTube Data API (Settings → *YouTube API key*), the videos of the 3 hashtags TikTok
+  Creative Center shows a visitor as trending in the country, the Reels Facebook suggests to the account in your cookies.txt (not per country), Bilibili and Douyin for
   China. Each video shows its rank and whether it is new or climbing; a list is read again after 3 hours.
 - **Language filter** on Following and on Scan results: Vietnamese, French, German, English or Chinese, guessed from
   the title (no AI). A Scan in a country keeps that country's language; a YouTube keyword is searched in that country

@@ -107,8 +107,9 @@ change.
   - `tiktok.py` TikTok hashtags (owner, 2026-12-28): yt-dlp's tag and search extractors are empty without a session, but
     TikTok's `tiktok.com/tag/<name>` page in a headless Chrome links its first videos as `/@user/video/<id>` (live
     2026-12-28, no account: "#nauan" gave 30); each is then read by yt-dlp on its own page. The owner's tiktok.com
-    cookies are set if they exist, never needed. Followed as kind `search`, site `tiktok` (`#tag` or the tag link); the Market's `trending_videos(country)` reads TikTok Creative Center's
-    trending video page for a country the same way
+    cookies are set if they exist, never needed. Followed as kind `search`, site `tiktok` (`#tag` or the tag link); the Market's `trending_videos(country)` reads the 3 hashtags TikTok
+    Creative Center's hashtag tab shows a visitor for a country (its video tab falls back to the US and asks for a login
+    since 12/2026, checked from a home connection), then each hashtag's tag page the same way, the hashtags taking turns in the list
   - `watch.py` followed YouTube channels/playlists, Bilibili spaces, TikTok accounts (`tiktok.com/@name` or a bare
     handle, kind `channel`, yt-dlp's flat list with views, likes, comments and date, no login; owner 2026-12-28: TikTok by
     account only, its search and hashtag pages show a visitor nothing), saved searches (YouTube, Bilibili, Facebook;
@@ -122,9 +123,9 @@ change.
     one country at a time (`COUNTRIES` FR, DE, VN, US, CN), each a few lists keyed `<site>:<country>[:<category>]`:
     `youtube:FR:0` YouTube's most popular videos in that country for one YouTube category (`youtube_api.most_popular`,
     `videos.list chart=mostPopular regionCode=`, the owner's own key `YOUTUBE_API_KEY`, 1 quota unit a read; YouTube
-    removed its Trending page on 2025-07-21), `tiktok:FR` TikTok Creative Center's trending videos of 7 days
-    (`tiktok.trending_videos`, the public page in a headless Chrome, read as a visitor, its internal API is not called;
-    the page answers 403 from a cloud machine), `facebook:reels` the Reels tab Facebook shows the owner's own account
+    removed its Trending page on 2025-07-21), `tiktok:FR` the videos of the hashtags TikTok Creative Center shows as trending in that
+    country over 7 days (`tiktok.trending_videos`: the hashtag tab in a headless Chrome as a visitor, 3 hashtags, its
+    internal API is not called; then each tag page; the page answers 403 from a cloud machine), `facebook:reels` the Reels tab Facebook shows the owner's own account
     (`facebook.reels_videos`, cookies.txt, a second account is safer; Facebook's pick for that account, not a country's
     chart), and for CN `bilibili:CN` (popular list) and `douyin:CN` (hot board). AcFun, Pear and Haokan are not in the
     Market (still followable). A list is read in a background thread when someone looks at it and it is older than
