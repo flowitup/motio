@@ -9,6 +9,7 @@ by yt-dlp on its own page (title, author, views, likes, comments, length, date),
 """
 import re
 from concurrent.futures import ThreadPoolExecutor
+from itertools import zip_longest
 from urllib.parse import quote
 
 from yt_dlp import YoutubeDL
@@ -156,18 +157,23 @@ def trending_tags(country: str) -> list[str]:
 
 
 def trending_videos(country: str, take: int = 30) -> list[dict]:
-    """The videos of the hashtags trending on TikTok in `country`, ranked hashtag by hashtag (its videos in the tag
-    page's order), each with `category` = "#tag". A hashtag whose page shows nothing is skipped."""
+    """The videos of the hashtags trending on TikTok in `country`, the hashtags taking turns (each in its tag page's
+    order), each with `category` = "#tag". A hashtag whose page shows nothing is skipped."""
     tags = trending_tags(country)
     per = max(TRENDING_PER_TAG, -(-take // len(tags)))
-    picked: list[tuple[str, str, str]] = []
+    lists: list[list[tuple[str, str, str]]] = []
     for tag in tags:
         try:
-            items = tag_items(tag, per)
+            lists.append([(u, i, tag) for u, i in tag_items(tag, per)])
         except FeedError:
             continue
-        seen = {i for _, i, _ in picked}
-        picked += [(u, i, tag) for u, i in items if i not in seen][:per]
+    # one of each hashtag in turn, so the first rows show every hashtag; a video under two hashtags shows once
+    picked: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
+    for row in (x for group in zip_longest(*lists) for x in group if x):
+        if row[1] not in seen:
+            seen.add(row[1])
+            picked.append(row)
     picked = picked[:take]
     if not picked:
         raise FeedError(tr("TikTok showed no video for this hashtag (it may have changed its page)"))

@@ -109,7 +109,7 @@ change.
     2026-12-28, no account: "#nauan" gave 30); each is then read by yt-dlp on its own page. The owner's tiktok.com
     cookies are set if they exist, never needed. Followed as kind `search`, site `tiktok` (`#tag` or the tag link); the Market's `trending_videos(country)` reads the 3 hashtags TikTok
     Creative Center's hashtag tab shows a visitor for a country (its video tab falls back to the US and asks for a login
-    since 12/2026, checked from a home connection), then each hashtag's tag page the same way
+    since 12/2026, checked from a home connection), then each hashtag's tag page the same way, the hashtags taking turns in the list
   - `watch.py` followed YouTube channels/playlists, Bilibili spaces, TikTok accounts (`tiktok.com/@name` or a bare
     handle, kind `channel`, yt-dlp's flat list with views, likes, comments and date, no login; owner 2026-12-28: TikTok by
     account only, its search and hashtag pages show a visitor nothing), saved searches (YouTube, Bilibili, Facebook;

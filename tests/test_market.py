@@ -179,7 +179,7 @@ def test_tiktok_trending_reads_the_country_hashtags_then_their_videos(monkeypatc
     rows = tiktok.trending_videos("fr", take=12)
     assert "countryCode=FR&region=FR" in pages[0]
     assert [r["rank"] for r in rows] == list(range(1, len(rows) + 1))
-    assert rows[0]["category"] == "#doumbe" and {r["category"] for r in rows} == {"#doumbe", "#jakepaul"}
+    assert [r["category"] for r in rows[:4]] == ["#doumbe", "#doumbe", "#jakepaul", "#doumbe"]  # turns, dup skipped
     assert len({r["id"] for r in rows}) == len(rows)  # a video under two hashtags shows once
 
 
