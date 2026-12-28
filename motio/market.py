@@ -81,11 +81,17 @@ def refresh(key: str) -> None:
             _reading.discard(key)
 
 
-def start(key: str) -> bool:
-    """Read `key` in the background unless it is being read already. True when a read started."""
+def start(key: str, unless_read_after: float | None = None) -> bool:
+    """Read `key` in the background unless it is being read already, or (with `unless_read_after`) was read after that
+    time: checked again under the lock, since a read that ended after the caller looked has saved its list first and
+    only then left `_reading`. True when a read started."""
     with _lock:
         if key in _reading:
             return False
+        if unless_read_after is not None:
+            done = (db.market_meta([key]).get(key) or {}).get("checked_at")
+            if done and done > unless_read_after:
+                return False
         _reading.add(key)
     threading.Thread(target=refresh, args=(key,), daemon=True, name=f"motio-market-{key}").start()
     return True
@@ -100,8 +106,10 @@ def view(country: str, category: str = "0", force: bool = False, now: float | No
     out = []
     for k in ks:
         m = meta.get(k) or {}
-        if force or not m.get("checked_at") or now - m["checked_at"] > REST:
+        if force:
             start(k)
+        elif not m.get("checked_at") or now - m["checked_at"] > REST:
+            start(k, unless_read_after=now - REST)
         with _lock:
             busy = k in _reading
         out.append({"key": k, "site": k.split(":")[0], "checked_at": m.get("checked_at"), "error": m.get("error"),

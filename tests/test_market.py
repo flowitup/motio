@@ -137,7 +137,7 @@ def test_view_records_errors(monkeypatch):
 
 
 def test_api_market_and_seen(monkeypatch):
-    monkeypatch.setattr(market, "start", lambda key: False)
+    monkeypatch.setattr(market, "start", lambda key, unless_read_after=None: False)
     with TestClient(api.create_app(TOKEN)) as c:
         opts = c.get("/api/market/options", headers=H).json()
         assert opts["countries"][0] == "FR" and opts["youtube_key"] is False and "26" in opts["youtube_categories"]
