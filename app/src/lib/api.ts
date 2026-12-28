@@ -92,7 +92,7 @@ export type ScanJob = {
 /** Market: a country's trending lists (motio/market.py). */
 export type MarketClip = Clip & { prev_rank?: number | null }; // prev_rank null: new on the list since the read before
 export type MarketList = {
-  key: string; // youtube:FR:0, tiktok:FR, facebook:reels, bilibili:CN, douyin:CN
+  key: string; // youtube:FR:0, tiktok:FR, facebook:reels, douyin:featured, bilibili:popular
   site: Site;
   checked_at: number | null;
   error: string | null;

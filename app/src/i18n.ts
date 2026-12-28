@@ -180,8 +180,8 @@ const en = {
       youtube: "YouTube trending",
       tiktok: "TikTok: the country's top hashtags, 7 days",
       facebook: "Facebook Reels",
-      bilibili: "Bilibili popular",
-      douyin: "Douyin hot board",
+      bilibili: "Bilibili popular, China",
+      douyin: "Douyin Top picks (精选), China",
     } as Record<string, string>,
     notes: {
       facebook: "What Facebook shows the account of your cookies, not a country chart.",
@@ -605,8 +605,8 @@ const vi: Messages = {
       youtube: "YouTube thịnh hành",
       tiktok: "TikTok: hashtag hot nhất của nước, 7 ngày",
       facebook: "Facebook Reels",
-      bilibili: "Bilibili phổ biến",
-      douyin: "Bảng hot Douyin",
+      bilibili: "Bilibili phổ biến, Trung Quốc",
+      douyin: "Douyin Topick (精选), Trung Quốc",
     } as Record<string, string>,
     notes: {
       facebook: "Những gì Facebook gợi ý cho tài khoản của cookie, không phải bảng theo nước.",

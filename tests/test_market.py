@@ -81,8 +81,8 @@ def test_search_in_a_country(youtube):
 
 
 def test_keys_per_country():
-    assert market.keys("fr") == ["youtube:FR:0", "tiktok:FR", "facebook:reels"]
-    assert market.keys("CN") == ["bilibili:CN", "douyin:CN"]
+    assert market.keys("fr") == ["youtube:FR:0", "tiktok:FR", "facebook:reels", "douyin:featured", "bilibili:popular"]
+    assert market.keys("CN") == ["douyin:featured", "bilibili:popular"]  # Douyin's 精选 (owner: "top pick")
     with pytest.raises(ValueError):
         market.keys("XX")
     with pytest.raises(ValueError):
@@ -143,7 +143,7 @@ def test_api_market_and_seen(monkeypatch):
         assert opts["countries"][0] == "FR" and opts["youtube_key"] is False and "26" in opts["youtube_categories"]
         assert c.get("/api/market?country=ZZ", headers=H).status_code == 400
         body = c.get("/api/market?country=FR", headers=H).json()
-        assert [x["site"] for x in body["lists"]] == ["youtube", "tiktok", "facebook"]
+        assert [x["site"] for x in body["lists"]] == ["youtube", "tiktok", "facebook", "douyin", "bilibili"]
         db.market_save("tiktok:FR", [{"id": "tiktok:9", "site": "tiktok", "url": "https://www.tiktok.com/@a/video/9",
                                       "title": "x", "rank": 1}], None)
         assert c.post("/api/clips/tiktok:9/seen", headers=H).status_code == 200

@@ -145,7 +145,7 @@ export default function MarketPage() {
           </Button>
         </div>
       </TopBar>
-      <div className="mx-auto max-w-7xl space-y-5 p-6">
+      <div className="mx-auto max-w-[1920px] space-y-5 p-6">
         <p className="text-sm text-muted-foreground">{t.market.hint}</p>
         <div className="flex flex-wrap items-center gap-3">
           <div role="group" aria-label={t.market.country} className="flex flex-wrap gap-2">
@@ -196,7 +196,7 @@ export default function MarketPage() {
           </div>
         </div>
         {market.isLoading ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
             {Array.from({ length: 8 }, (_, i) => (
               <Skeleton key={i} className="aspect-[4/5] rounded-xl" />
             ))}

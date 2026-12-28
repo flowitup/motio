@@ -305,7 +305,7 @@ export default function ScanPage() {
         <PageTitle>{t.nav.discover}</PageTitle>
         <SectionTabs section="discover" />
       </TopBar>
-      <div className="mx-auto max-w-7xl space-y-5 p-6">
+      <div className="mx-auto max-w-[1920px] space-y-5 p-6">
         <Card>
           <CardContent className="grid gap-4">
             <form
