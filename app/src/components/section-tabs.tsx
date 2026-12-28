@@ -8,8 +8,9 @@ type Tab = { to: string; label: keyof Messages["nav"] };
 
 export const SECTIONS: Record<SectionKey, { home: string; tabs: Tab[] }> = {
   discover: {
-    home: "/clips",
+    home: "/market",
     tabs: [
+      { to: "/market", label: "market" },
       { to: "/clips", label: "clips" },
       { to: "/scan", label: "scan" },
     ],

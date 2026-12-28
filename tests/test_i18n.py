@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from motio import accounts, facebook, i18n, settings, watch
+from motio import accounts, facebook, i18n, settings, watch, youtube_api
 from motio.i18n import VI, tr
 
 ENGINE = Path(i18n.__file__).parent
@@ -37,7 +37,7 @@ def _messages() -> dict[str, str]:
                 for s in _literals(arg):
                     found.setdefault(s, f"{path.name}:{node.lineno}")
     for s in [watch.NOT_A_LIST, watch.UNSUPPORTED, watch.BILI_BLOCKED, watch.DROPPED_SITE, facebook.NEEDS_COOKIES,
-              accounts.ONLY_DOUYIN]:
+              accounts.ONLY_DOUYIN, facebook.NEEDS_REELS_COOKIES, youtube_api.NO_KEY]:
         found.setdefault(s, "constant")
     return found
 

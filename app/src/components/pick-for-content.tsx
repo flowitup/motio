@@ -17,6 +17,12 @@ import { LANGS, type Api, type Clip, type Lang, type PickBody } from "@/lib/api"
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
+/** What the engine stores for a Scan row it has not saved (it keeps it as "old" so it can be picked). */
+function rowOf(c: Clip): Partial<Clip> {
+  const { id, site, url, title, uploader, duration, views, likes, comments, pubdate, thumbnail, language } = c;
+  return { id, site, url, title, uploader, duration, views, likes, comments, pubdate, thumbnail, language };
+}
+
 /** Pick a clip for Content (with a note and a language) or take it back; every list showing it reloads. */
 export function usePick(api: Api, clip: Clip) {
   const qc = useQueryClient();
@@ -24,8 +30,12 @@ export function usePick(api: Api, clip: Clip) {
     qc.invalidateQueries({ queryKey: ["clips"] });
     qc.invalidateQueries({ queryKey: ["picked"] });
     qc.invalidateQueries({ queryKey: ["watch-videos"] });
+    qc.invalidateQueries({ queryKey: ["market"] });
   };
-  const pick = useMutation({ mutationFn: (body?: PickBody) => api.pickClip(clip.id, body), onSuccess: done });
+  const pick = useMutation({
+    mutationFn: (body?: PickBody) => api.pickClip(clip.id, clip.scan_row ? { ...body, row: rowOf(clip) } : body),
+    onSuccess: done,
+  });
   const unpick = useMutation({ mutationFn: () => api.unpickClip(clip.id), onSuccess: done });
   return { pick, unpick, busy: pick.isPending || unpick.isPending, error: pick.error ?? unpick.error };
 }

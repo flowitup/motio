@@ -8,6 +8,10 @@ a change to it is deliberate.
 - `.env` and `data/settings.json` hold the secrets (the Slack webhook, the connector password; older installs may still
   hold keys of the deleted video modes). Never read, print, log or commit either. Key names are in `.env.example`.
 - A new secret goes in `SECRETS` in `motio/settings.py`: the app then only ever shows `••••1234`.
+- `YOUTUBE_API_KEY` (the owner's Google Cloud key for the Market and YouTube scans) is such a secret. It is restricted
+  to YouTube Data API v3 at Google. The engine sends it only to `https://www.googleapis.com/youtube/v3` and never puts
+  it in a log or an error message (`motio/youtube_api.py` reports Google's reason, not the URL); the app never receives
+  it back. If it leaks, delete it in Google Cloud → Credentials and make a new one.
 - The updater's private key lives on the owner's machine and in the GitHub secret `TAURI_SIGNING_PRIVATE_KEY`. Whoever has
   it can push code to every installed app; if it is lost, installed apps can no longer update.
 - The repo is public, history included. A secret that was committed once is leaked: **replace it at the provider first**,

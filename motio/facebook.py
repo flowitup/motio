@@ -142,3 +142,24 @@ def search_videos(word: str, limit: int = 12, watch_id: int | None = None, offse
     with ThreadPoolExecutor(max_workers=4) as ex:
         rows = list(ex.map(lambda v: video(v, watch_id), ids))
     return [r for r in rows if r]
+
+
+REELS_PAGE = "https://www.facebook.com/reel/"
+
+
+def reels_videos(limit: int = 20) -> list[dict]:
+    """The Reels Facebook's Reels tab suggests to the owner's own account (its cookies.txt, ideally a second account):
+    Facebook's choice for that account, not a country's chart. Ranked in the tab's order."""
+    cookies = search.site_cookies("facebook.com")
+    if not cookies.get("c_user"):
+        raise FeedError(tr(NEEDS_REELS_COOKIES))
+    ids = _ids(REELS_PAGE, cookies)[:limit]
+    if not ids:
+        raise FeedError(tr("Facebook showed no Reel (your cookies may have expired)"))
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        rows = list(ex.map(video, ids))
+    return [{**r, "rank": rank} for rank, r in enumerate(rows, 1) if r]
+
+
+NEEDS_REELS_COOKIES = ("Facebook Reels need a Facebook login: set a cookies.txt (a second account is safer) in "
+                       "Settings → Browser cookies")

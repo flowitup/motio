@@ -77,6 +77,7 @@ export type ScanJob = {
   keyword: string; // optional filter: only titles holding every word are kept
   lang?: string; // optional filter: only titles in this language
   days?: number; // optional filter: only videos posted in the last so many days
+  country?: string; // FR, DE…: a YouTube keyword went through the YouTube API in that country
   offset?: number; // this batch starts after so many videos of each line (0 = the first batch)
   more?: boolean; // the lines gave videos in this batch: "Scan next" can read the following ones
   read: number; // videos read before the filters dropped some
@@ -86,6 +87,25 @@ export type ScanJob = {
   errors: string[]; // one per input line that could not be read
   created_at: number;
   finished_at: number | null;
+};
+
+/** Market: a country's trending lists (motio/market.py). */
+export type MarketClip = Clip & { prev_rank?: number | null }; // prev_rank null: new on the list since the read before
+export type MarketList = {
+  key: string; // youtube:FR:0, tiktok:FR, facebook:reels, bilibili:CN, douyin:CN
+  site: Site;
+  checked_at: number | null;
+  error: string | null;
+  reading: boolean;
+  videos: MarketClip[];
+};
+export type Market = { country: string; category: string; lists: MarketList[]; reading: boolean };
+export type MarketOptions = {
+  countries: string[];
+  languages: Record<string, string>; // country → the title language a scan there keeps
+  youtube_categories: Record<string, string>; // YouTube's category id → English name
+  youtube_key: boolean;
+  facebook_cookies: boolean;
 };
 
 /** A video category the engine can follow (Trending): `target` is the watch's target, `name` its English name. */
@@ -126,6 +146,9 @@ export type Clip = {
   done_url?: string | null;
   pick_state?: PickState | null;
   download?: "not_downloaded" | "downloading" | "ready" | "failed"; // only in the Picked list
+  seen_at?: number | null; // the owner opened its preview in the app
+  /** App only: a Scan row the engine has not saved; picking it sends the row along. */
+  scan_row?: boolean;
 };
 
 /** The languages Content makes videos in: French first. */
@@ -184,7 +207,11 @@ export function makeApi(url: string, token: string) {
     deleteWatch: (id: number) => call<{ deleted: number }>("DELETE", `/api/watches/${id}`),
     checkWatches: () => call<{ started: boolean }>("POST", "/api/watches/check"),
     scanOptions: () => call<ScanOptions>("GET", "/api/scan/options"),
-    startScan: (body: { site: Site; mode: ScanMode; text: string; limit: number; keyword: string; lang: string; days: number }) =>
+    marketOptions: () => call<MarketOptions>("GET", "/api/market/options"),
+    market: (country: string, category = "0", force = false) =>
+      call<Market>("GET", `/api/market?country=${country}&category=${category}${force ? "&force=true" : ""}`),
+    seenClip: (id: string) => call<{ ok: boolean }>("POST", `/api/clips/${encodeURIComponent(id)}/seen`),
+    startScan: (body: { site: Site; mode: ScanMode; text: string; limit: number; keyword: string; lang: string; days: number; country?: string }) =>
       call<ScanJob>("POST", "/api/scan", body),
     scan: (id: string) => call<ScanJob>("GET", `/api/scan/${id}`),
     /** The last scan the engine still holds (the page shows it again after a restart of the app). */

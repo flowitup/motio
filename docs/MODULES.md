@@ -21,7 +21,7 @@ change.
   - `config.py` env + paths (`MOTIO_DATA`, `CACHE`), program lookup (`which`, `ffmpeg`, `ffprobe`, `js_runtimes`),
     `SOURCE_QUALITY` · `settings.py` the settings the app can change (`KEYS`, `SECRETS`), read at call time ·
     `db.py` SQLite: `watch`, `clip` (with the pick: `picked_at`, `pick_note`, `target_lang`, `taken_at`, `done_at`,
-    `done_url`), `connector_client`, `connector_token` (an older database keeps the tables of the deleted video modes;
+    `done_url`, `seen_at`), `market` + `market_rank` (the Market's lists and the rank at the read before), `connector_client`, `connector_token` (an older database keeps the tables of the deleted video modes;
     nothing reads them, nothing drops them); every clip row it returns carries `hot`, `language` and `pick_state` ·
     `hot.py` how hot a video is, 0-100, from its own numbers only (views per hour since posted, likes and comments per
     view; owner 2026-12-28: no model call) · `language.py` the language of a title (vi, fr, de, en, zh, or "" when
@@ -86,7 +86,9 @@ change.
     default and remembers the last language and age. YouTube / Bilibili go through yt-dlp and `trending.py`; Douyin
     keyword and hashtag through its own search, f2-signed with a douyin.com login, or its public `so.douyin.com` search
     page in a headless Chrome with no account; TikTok scans accounts and hashtags (`tiktok.py`), Facebook keywords and
-    Pages (`facebook.py`, a Page with the owner's Facebook cookies)
+    Pages (`facebook.py`, a Page with the owner's Facebook cookies). A scan can name a country (`country`, one of `market.COUNTRIES`): a YouTube
+    keyword then goes through the owner's YouTube API key in that country (`_youtube_in`) when a key is set, and the
+    app keeps the country's language for the other platforms
   - `bilibili_dl.py` a Bilibili video through the site's own JSON API (guest, `wbi/view` + `wbi/playurl`, one mp4 up to 720p with its
     sound; `BV…`, old `av<n>`, `?p=`, `b23.tv`): yt-dlp's Bilibili extractor no longer reads the video page (2026-10-23, also on the newest
     release), so `search.download` tries yt-dlp first (a cookie session may still work) and falls back to this; a series, a film or a
@@ -101,11 +103,12 @@ change.
     `search.site_cookies("facebook.com")` must hold `c_user` (a signed-in session), else a clear error and no browser;
     `chrome.evaluate(cookies=, cookie_domain=)` sets them for `.facebook.com` only, in the throwaway profile, then the
     Page's `/videos` (then `/reels`) page is read the same way. Not run live with a real login. No id at all is reported
-    on the source as an error, since Facebook changes its pages often
+    on the source as an error, since Facebook changes its pages often. `reels_videos` reads the Reels tab of the owner's own session (cookies.txt) for the Market
   - `tiktok.py` TikTok hashtags (owner, 2026-12-28): yt-dlp's tag and search extractors are empty without a session, but
     TikTok's `tiktok.com/tag/<name>` page in a headless Chrome links its first videos as `/@user/video/<id>` (live
     2026-12-28, no account: "#nauan" gave 30); each is then read by yt-dlp on its own page. The owner's tiktok.com
-    cookies are set if they exist, never needed. Followed as kind `search`, site `tiktok` (`#tag` or the tag link)
+    cookies are set if they exist, never needed. Followed as kind `search`, site `tiktok` (`#tag` or the tag link); the Market's `trending_videos(country)` reads TikTok Creative Center's
+    trending video page for a country the same way
   - `watch.py` followed YouTube channels/playlists, Bilibili spaces, TikTok accounts (`tiktok.com/@name` or a bare
     handle, kind `channel`, yt-dlp's flat list with views, likes, comments and date, no login; owner 2026-12-28: TikTok by
     account only, its search and hashtag pages show a visitor nothing), saved searches (YouTube, Bilibili, Facebook;
@@ -114,6 +117,24 @@ change.
     `GET /api/watches/{id}/videos`, `account.tsx`) lists every video seen from it by upload day: YouTube upload times come
     from the channel's / playlist's RSS feed (a flat list has none), Bilibili's from the video page, a video with no time
     goes last under "Date unknown"
+  - `market.py` + `youtube_api.py` the Feed's Market (owner, 2026-12-28: "phải lấy các video trending, xu hướng từ các
+    nguồn như Youtube, bilibili, Tiktok, Facebook reels để đánh giá được thị trường", "phải chia theo quốc gia nữa nhá"):
+    one country at a time (`COUNTRIES` FR, DE, VN, US, CN), each a few lists keyed `<site>:<country>[:<category>]`:
+    `youtube:FR:0` YouTube's most popular videos in that country for one YouTube category (`youtube_api.most_popular`,
+    `videos.list chart=mostPopular regionCode=`, the owner's own key `YOUTUBE_API_KEY`, 1 quota unit a read; YouTube
+    removed its Trending page on 2025-07-21), `tiktok:FR` TikTok Creative Center's trending videos of 7 days
+    (`tiktok.trending_videos`, the public page in a headless Chrome, read as a visitor, its internal API is not called;
+    the page answers 403 from a cloud machine), `facebook:reels` the Reels tab Facebook shows the owner's own account
+    (`facebook.reels_videos`, cookies.txt, a second account is safer; Facebook's pick for that account, not a country's
+    chart), and for CN `bilibili:CN` (popular list) and `douyin:CN` (hot board). AcFun, Pear and Haokan are not in the
+    Market (still followable). A list is read in a background thread when someone looks at it and it is older than
+    `REST` (3 h) or on "Refresh"; `db.market_save` keeps the ranked list (`market`, `market_rank`) and the rank each
+    video had at the read before, so the app shows new and climbing videos (the first read shows none as moved); a
+    failed read keeps the last list and its error. New videos are stored with status `market`, so they stay out of
+    Following's "New". `GET /api/market/options`, `GET /api/market?country=&category=&force=`. `youtube_api.search` is
+    the YouTube keyword search in one country (`search.list regionCode= relevanceLanguage=`, 100 units), which Scan uses
+    when a key is set. The key goes in the query string to googleapis.com only; an error carries Google's reason, never
+    the URL
   - `connector.py` + `connector_auth.py` the connector for Claude (owner, 2026-12-25: videos are made in a Claude project,
     Motio only finds and hands them over; on a Hetzner server): an MCP server (official `mcp` SDK, Streamable HTTP) inside
     the engine at `/mcp`, off by default (`CONNECTOR_ENABLED`, every connector path 404 while off). `Dispatch` sends only
@@ -134,11 +155,13 @@ change.
   - `i18n.py` engine messages in the UI language (`tr`, Vietnamese in `VI`, `UI_LANG`); `tests/test_i18n.py` fails when
     a message has no Vietnamese or a Vietnamese entry is no longer used
   - `api.py` the JSON API the app calls (token in the `Authorization` header): health, state, settings, followed sources,
-    clips (pick with note and language / unpick / hide, `sort=hot|new`), picked videos by state (`/api/picked`), Scan
-    jobs, connector status; the scheduled check of followed sources
+    clips (pick with note and language / unpick / hide / seen, `sort=hot|new`), picked videos by state (`/api/picked`),
+    the Market (`/api/market`), Scan jobs, connector status; the scheduled check of followed sources
   - `__main__.py` CLI: `watch`, `check`, `clips`, `engine` (the default)
-- `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Feed with filters, Scan), Picked, a followed
-  account's page, Settings, the in-app updater.
+- `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Market by country, Following, Scan), Picked, a
+  followed account's page, Settings, the in-app updater. Market, Following and Scan share one video browser
+  (`components/video-browser.tsx`: a grid or one large video at a time, an embedded player, keys Space / J / K / P / X,
+  seen and skipped videos remembered in `localStorage` and hidden).
 - `deploy/` + `Dockerfile` — Hetzner server stack (engine + optional Postiz + Caddy), runbook `docs/DEPLOY.md`.
 - `tools/windows/motio-server.ps1` — runs the installed engine 24/7 on a Windows PC at home (`docs/WINDOWS_SERVER.md`).
 - `tools/` — dev and build scripts (`build_engine.py` freezes the engine for the installers). `docs/` — plans and notes.

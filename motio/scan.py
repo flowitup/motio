@@ -24,7 +24,7 @@ from urllib.parse import quote
 
 from yt_dlp import YoutubeDL
 
-from . import accounts, douyin_feed, facebook, hot, language, tiktok, trending, watch
+from . import accounts, douyin_feed, facebook, hot, language, market, tiktok, trending, watch, youtube_api
 from .i18n import tr
 
 PLATFORMS = ("youtube", "bilibili", "douyin", "tiktok", "facebook")  # Kuaishou, Weibo dropped (owner, 2026-12-28)
@@ -132,6 +132,19 @@ def _tag(site: str, mode: str, line: str, limit: int, offset: int = 0) -> list[d
     return _ytdlp("youtube", url, limit, w, offset)
 
 
+def _youtube_in(country: str, line: str, limit: int, offset: int, days: int) -> list[dict]:
+    """A YouTube keyword in one country, through the owner's API key: the most viewed of the search (one page, at
+    most 50: the API's search costs 100 units of the day's 10 000, so a scan does not page through it)."""
+    if offset:
+        return []
+    after = time.time() - days * 86400 if days else None
+    try:
+        return youtube_api.search(line.lstrip("#＃").strip(), country, limit, after=after,
+                                  language=market.LANGUAGE.get(country, ""))
+    except youtube_api.ApiError as e:
+        raise RuntimeError(str(e)) from e
+
+
 def _read(site: str, mode: str, line: str, limit: int, offset: int = 0) -> list[dict]:
     try:
         if mode == "account":
@@ -166,8 +179,10 @@ def _row(c: dict, line: str) -> dict:
 
 # ---------- the job ----------
 def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keyword: str = "", lang: str = "",
-         days: int = 0, offset: int = 0, carry: list[dict] | None = None, carry_read: int = 0) -> None:
+         days: int = 0, offset: int = 0, carry: list[dict] | None = None, carry_read: int = 0,
+         country: str = "") -> None:
     stop = _stops[job_id]
+    by_api = bool(country) and site == "youtube" and mode == "keyword" and bool(youtube_api.key())
     rows: dict[str, dict] = {r["id"]: r for r in carry or []}
     read: set[str] = set()
     more = False
@@ -180,7 +195,8 @@ def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keywor
                 raise Stopped
             _set(job_id, message=tr("Reading {n} of {total}: {line}", n=i + 1, total=len(lines), line=line[:60]))
             try:
-                batch = _read(site, mode, line, limit, offset)
+                batch = (_youtube_in(country, line, limit, offset, days) if by_api
+                         else _read(site, mode, line, limit, offset))
                 more = more or bool(batch)
                 for c in batch:
                     read.add(c["id"])
@@ -203,14 +219,17 @@ def _set(job_id: str, **fields) -> None:
 
 
 def start(site: str, mode: str, text: str, limit: int = DEFAULT_LIMIT, keyword: str = "", lang: str = "",
-          days: int = 0, offset: int = 0, carry: list[dict] | None = None, carry_read: int = 0) -> dict:
+          days: int = 0, offset: int = 0, carry: list[dict] | None = None, carry_read: int = 0,
+          country: str = "") -> dict:
     """Begin a scan in the background. ValueError when the request is not usable.
 
     Three optional filters keep a scan from drowning in unrelated videos (owner, 2026-12-28: "vẫn bị quá loãng khó tìm
     video"): `keyword`, every one of its words in the title (or account name); `lang`, the title's language
     (motio/language.py); `days`, posted in the last so many days. `read` says how many videos were read before the
     filters, so an empty table can tell "nothing matched" from "nothing found". `offset` skips the first videos of each
-    line (the batches read before); `carry` are their rows, kept in front of the new ones.
+    line (the batches read before); `carry` are their rows, kept in front of the new ones. `country` (market.COUNTRIES)
+    makes a YouTube keyword go through the owner's YouTube API key with that country, when a key is set; the other
+    platforms have no country setting, so the app keeps the country's language instead.
     """
     lines, limit = check(site, mode, text, limit)
     keyword = " ".join((keyword or "").split())[:100]
@@ -220,6 +239,7 @@ def start(site: str, mode: str, text: str, limit: int = DEFAULT_LIMIT, keyword: 
         raise ValueError(tr("Posted within must be one of {choices} days", choices=", ".join(map(str, DAYS))))
     if not 0 <= offset <= MAX_OFFSET:
         raise ValueError(tr("A scan reads at most {n} videos per line", n=MAX_OFFSET + limit))
+    country = market.check_country(country) if country else ""
     job_id = uuid.uuid4().hex[:12]
     with _lock:
         for old in sorted(_jobs.values(), key=lambda j: j["created_at"])[:-(KEEP_JOBS - 1)]:
@@ -227,12 +247,12 @@ def start(site: str, mode: str, text: str, limit: int = DEFAULT_LIMIT, keyword: 
                 _jobs.pop(old["id"], None)
                 _stops.pop(old["id"], None)
         _jobs[job_id] = {"id": job_id, "site": site, "mode": mode, "lines": lines, "limit": limit, "keyword": keyword,
-                         "lang": lang, "days": days, "offset": offset, "more": False,
+                         "lang": lang, "days": days, "offset": offset, "more": False, "country": country,
                          "read": carry_read, "status": "running",
                          "message": tr("Starting…"), "rows": list(carry or []), "errors": [], "created_at": time.time(),
                          "finished_at": None}
         _stops[job_id] = threading.Event()
-    args = (job_id, site, mode, lines, limit, keyword, lang, days, offset, carry, carry_read)
+    args = (job_id, site, mode, lines, limit, keyword, lang, days, offset, carry, carry_read, country)
     threading.Thread(target=_run, args=args, daemon=True, name="motio-scan").start()
     return view(job_id)
 
@@ -246,7 +266,7 @@ def more(job_id: str) -> dict:
     if not job.get("more"):
         raise ValueError(tr("These lines have no more videos to read"))
     return start(job["site"], job["mode"], "\n".join(job["lines"]), job["limit"], job["keyword"], job["lang"],
-                 job["days"], job["offset"] + job["limit"], job["rows"], job["read"])
+                 job["days"], job["offset"] + job["limit"], job["rows"], job["read"], job.get("country", ""))
 
 
 def view(job_id: str) -> dict:

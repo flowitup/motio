@@ -21,11 +21,14 @@ from . import (
     db,
     douyin_feed,
     feeds,
+    market,
     notify,
     scan,
+    search,
     settings,
     trending,
     watch,
+    youtube_api,
 )
 from .i18n import tr
 
@@ -47,6 +50,7 @@ class ScanIn(BaseModel):
     keyword: str = ""  # optional: keep only the videos whose title holds every word
     lang: str = ""  # optional: keep only titles in this language (vi, fr, de, en, zh)
     days: int = 0  # optional: keep only videos posted in the last 7, 30 or 90 days
+    country: str = ""  # optional: FR, DE, VN, US, CN (a YouTube keyword uses it through the YouTube API key)
 
 
 class WatchPatch(BaseModel):
@@ -237,7 +241,8 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     @app.post("/api/scan", status_code=202, dependencies=[Depends(auth)])
     def scan_start(body: ScanIn):
         try:
-            return scan.start(body.site, body.mode, body.text, body.limit, body.keyword, body.lang, body.days)
+            return scan.start(body.site, body.mode, body.text, body.limit, body.keyword, body.lang, body.days,
+                              country=body.country)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
@@ -267,6 +272,27 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             return scan.stop(job_id)
         except KeyError:
             raise HTTPException(404, tr("Scan not found")) from None
+
+    # ---------- market: what is trending in one country ----------
+    @app.get("/api/market/options", dependencies=[Depends(auth)])
+    def market_options():
+        return {"countries": list(market.COUNTRIES), "languages": market.LANGUAGE,
+                "youtube_categories": youtube_api.CATEGORIES, "youtube_key": bool(youtube_api.key()),
+                "facebook_cookies": bool(search.site_cookies("facebook.com").get("c_user"))}
+
+    @app.get("/api/market", dependencies=[Depends(auth)])
+    def market_view(country: str = "FR", category: str = "0", force: bool = False):
+        """The country's trending lists; lists older than 3 h (or all, with force) are read again in the background."""
+        try:
+            return market.view(country, category, force)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.post("/api/clips/{cid}/seen", dependencies=[Depends(auth)])
+    def seen_clip(cid: str):
+        _clip(cid)
+        db.set_clip_seen(cid)
+        return {"ok": True}
 
     @app.get("/api/clips", dependencies=[Depends(auth)])
     def clips(status: str = "new", watch_id: int | None = None, limit: int = 200, sort: str = "hot"):

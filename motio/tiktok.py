@@ -88,7 +88,7 @@ def video(user: str, vid: str, watch_id: int | None = None) -> dict | None:
     cover = next((t["url"] for t in thumbs if t.get("id") in ("cover", "originCover")), None)
     return {"id": f"tiktok:{vid}", "watch_id": watch_id, "site": "tiktok", "url": url,
             "title": " ".join((info.get("title") or info.get("description") or "").split())[:300],
-            "uploader": info.get("channel") or info.get("uploader") or f"@{user}",
+            "uploader": info.get("channel") or info.get("uploader") or (f"@{user}" if user else None),
             "duration": info.get("duration") or None, "views": info.get("view_count"), "likes": info.get("like_count"),
             "comments": info.get("comment_count"), "thumbnail": info.get("thumbnail") or cover,
             "pubdate": info.get("timestamp")}
@@ -103,3 +103,59 @@ def tag_videos(tag: str, limit: int = 15, watch_id: int | None = None, offset: i
     with ThreadPoolExecutor(max_workers=4) as ex:
         rows = list(ex.map(lambda x: video(x[0], x[1], watch_id), items))
     return [r for r in rows if r]
+
+
+# ---------- trending in one country: TikTok Creative Center ----------
+# Creative Center's "Trending videos" page shows a visitor with no account the videos trending in a country over the
+# last 7 days. Its data API wants request signatures, so Motio does not call it: the page is opened in a headless
+# Chrome (chrome.py) like the tag page, and the TikTok video ids it shows (its links, embeds and its own page data) are
+# read in page order. Each video is then read by yt-dlp on its own page. From a cloud machine the page answers 403
+# (2026-12-28); from a home connection it is the page a visitor sees.
+TRENDING_PAGE = "https://ads.tiktok.com/business/creativecenter/inspiration/popular/pc/en?countryCode={country}&period=7"
+TRENDING_SCRIPT = r"""
+(async () => {
+  const seen = [];
+  const grab = () => {
+    const html = document.documentElement.outerHTML;
+    for (const re of [/tiktok\.com\/@[\w.-]*\/video\/(\d{15,25})/g, /embed\/v2\/(\d{15,25})/g,
+                      /"(?:item_id|itemId|video_id|vid)"\s*:\s*"?(\d{15,25})/g])
+      for (const m of html.matchAll(re)) if (!seen.includes(m[1])) seen.push(m[1]);
+  };
+  grab();
+  for (let i = 0; i < 4 && seen.length < WANT; i++) {
+    window.scrollTo(0, document.body.scrollHeight);
+    await new Promise((r) => setTimeout(r, 1500));
+    grab();
+  }
+  return {ids: seen.slice(0, WANT), title: document.title, status: document.body ? document.body.innerText.length : 0};
+})()
+"""
+TRENDING_MAX = 50
+
+
+def trending_ids(country: str, want: int = TRENDING_MAX) -> list[str]:
+    """The ids of the videos Creative Center shows as trending in `country` (ISO code), in its order."""
+    script = TRENDING_SCRIPT.replace("WANT", str(max(1, min(want, TRENDING_MAX))))
+    try:
+        answer = chrome.evaluate(TRENDING_PAGE.format(country=country.upper()), script, timeout=90)
+    except chrome.Missing as e:
+        raise FeedError(tr("TikTok trending needs Google Chrome, Chromium or Edge installed")) from e
+    except chrome.ChromeError as e:
+        raise FeedError(tr("TikTok Creative Center failed: {error}", error=str(e)[:200])) from e
+    ids = [i for i in (answer or {}).get("ids") or [] if isinstance(i, str) and i.isdigit()]
+    if not ids:
+        raise FeedError(tr("TikTok Creative Center showed no video for {country} (it may block this connection or "
+                           "have changed its page)", country=country.upper()))
+    return ids
+
+
+def trending_videos(country: str, take: int = 30) -> list[dict]:
+    """The videos trending on TikTok in `country`, ranked, each read from its own page (4 at a time)."""
+    ids = trending_ids(country, take)[:take]
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        rows = list(ex.map(lambda v: video("", v), ids))
+    out = []
+    for rank, r in enumerate(rows, 1):
+        if r:
+            out.append({**r, "rank": rank})
+    return out

@@ -23,6 +23,23 @@ def tr(msg: str, **fields) -> str:
 
 
 VI = {
+    # market (trending by country) and the YouTube API
+    "Facebook showed no Reel (your cookies may have expired)":
+        "Facebook không hiện Reel nào (cookie của anh có thể đã hết hạn)",
+    "Facebook Reels need a Facebook login: set a cookies.txt (a second account is safer) in Settings → Browser cookies":
+        "Reels Facebook cần đăng nhập Facebook: đặt cookies.txt (nên dùng tài khoản phụ) trong "
+        "Cài đặt → Cookie trình duyệt",
+    "Unknown country: {country}": "Không có quốc gia này: {country}",
+    "Unknown YouTube category: {category}": "Không có chuyên mục YouTube này: {category}",
+    "TikTok Creative Center showed no video for {country} (it may block this connection or have changed its page)":
+        "TikTok Creative Center không hiện video nào cho {country} (có thể nó chặn mạng này hoặc đã đổi trang)",
+    "TikTok trending needs Google Chrome, Chromium or Edge installed":
+        "Trending TikTok cần cài Google Chrome, Chromium hoặc Edge",
+    "TikTok Creative Center failed: {error}": "Đọc TikTok Creative Center lỗi: {error}",
+    "The YouTube API said: {reason}": "YouTube API báo: {reason}",
+    "Could not reach the YouTube API: {error}": "Không kết nối được YouTube API: {error}",
+    "YouTube trending needs a YouTube API key: add one in Settings → YouTube API key":
+        "Trending YouTube cần khoá YouTube API: thêm trong Cài đặt → Khoá YouTube API",
     # API errors
     "Missing or invalid token": "Sai hoặc thiếu token",
     "Source not found": "Không có nguồn này",

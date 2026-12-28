@@ -9,6 +9,7 @@ import { useEngine } from "@/lib/engine";
 import { t, useLang, type Messages } from "@/i18n";
 import AccountPage from "@/pages/account";
 import ClipsPage from "@/pages/clips";
+import MarketPage from "@/pages/market";
 import PickedPage from "@/pages/picked";
 import ScanPage from "@/pages/scan";
 import SettingsPage from "@/pages/settings";
@@ -89,13 +90,14 @@ export default function App() {
       <AppMenu />
       <main ref={main} tabIndex={-1} className="app-main min-h-0 min-w-0 flex-1 overflow-y-auto pb-24 outline-none">
         <Routes>
-          <Route path="/" element={<Navigate to="/clips" replace />} />
+          <Route path="/" element={<Navigate to="/market" replace />} />
+          <Route path="/market" element={<EngineGate><MarketPage /></EngineGate>} />
           <Route path="/scan" element={<EngineGate><ScanPage /></EngineGate>} />
           <Route path="/clips" element={<EngineGate><ClipsPage /></EngineGate>} />
           <Route path="/clips/:id" element={<EngineGate><AccountPage /></EngineGate>} />
           <Route path="/picked" element={<EngineGate><PickedPage /></EngineGate>} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/clips" replace />} /> {/* old links (projects, tools…) */}
+          <Route path="*" element={<Navigate to="/market" replace />} /> {/* old links (projects, tools…) */}
         </Routes>
       </main>
     </div>

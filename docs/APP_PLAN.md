@@ -7,7 +7,7 @@ work (`motio/`); a **Tauri 2 + React + TypeScript** shell is the UI. The engine 
 ```
 Motio app (Tauri + React)                    Motio engine (Python, FastAPI)
   macOS .dmg / Windows .msi   ── HTTP ──▶     follow · trending · scan · download
-  Feed · Scan · Settings      127.0.0.1       scheduler · Slack · connector (MCP) ──▶ Claude project "Content"
+  Market · Scan · Settings    127.0.0.1       scheduler · Slack · connector (MCP) ──▶ Claude project "Content"
 ```
 
 Stack decisions: Tauri 2, React 19 + Vite + TypeScript, Tailwind + shadcn/ui, TanStack Query. Engine: FastAPI, SQLite,
@@ -47,6 +47,20 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
 - **Kuaishou and Weibo dropped** (owner, 2026-12-28: "Bỏ weibo và kuaishou đi, tập trung bilibi và douyin"): their
   readers, trending lists, account follow and scans are deleted; a source followed on them earlier stays in the
   database and says it is no longer read. This replaces the plan's choice of the same day to keep them.
+- **Feed and Scan redone** (owner, 2026-12-28: the Feed "phải lấy các video trending, xu hướng từ các nguồn như
+  Youtube, bilibili, Tiktok, Facebook reels để đánh giá được thị trường", "phải chia theo quốc gia nữa nhá"; Scan "quá
+  khó dùng, và lướt tìm video rất mệt"; plan approved the same day with every default): the Feed becomes **Market**, one
+  country at a time (FR by default, DE, VN, US, CN, the last choice remembered): YouTube's most popular videos in that
+  country through the YouTube Data API and the owner's own key (YouTube removed its Trending page in 07/2025), TikTok
+  Creative Center's trending videos read as a visitor in a headless Chrome, the Reels Facebook shows the owner's second
+  account (cookies.txt, not per country), Bilibili and Douyin for China; each video shows its rank and how it moved, a
+  list is read again after 3 hours. Followed sources move to a **Following** tab. Scan becomes one box (words, `#tag` or
+  a link) with country and platform chips, last 30 days and hottest first by default, advanced filters folded, "Scan
+  next", "Follow this keyword" and a CSV export. Market, Following and Scan share one video browser: a grid of large
+  covers or one video at a time, a player embedded in the app, keys Space (preview), J / K (next, previous), P (pick for
+  Content), X (skip); seen and skipped videos are hidden. AcFun, Pear and Haokan stay followable but are not in the
+  Market. This replaces the "language filter instead of a country" choice above for the Feed; Scan keeps filtering by
+  the country's language, and a YouTube keyword is asked in that country when a key is set.
 - Not in this scope: German (later), a Whisper transcript for videos without subtitles (Content listens itself), any
   tool that posts, deletes, changes a setting or spends money.
 

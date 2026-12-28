@@ -29,13 +29,16 @@ from published releases. No API key is needed.
 
 ## What it does
 
-- **Feed**: new videos from followed YouTube channels and playlists, Bilibili spaces, TikTok and Douyin
-  accounts, Facebook Pages and saved searches, plus trending lists (Bilibili rankings and tags, Douyin's hot board, Featured tab and
-  home feed, AcFun, Pear Video). Hide what you don't want, pick what is
-  worth a video.
-- **Scan**: read the videos of accounts, hashtags or keywords into a table, only in one language and posted
-  within 7 to 90 days, sorted hottest first, pick them, follow
-  the accounts, or export a CSV.
+- **Market**: what is trending now in one country (France, Germany, Vietnam, US, China): YouTube's most popular
+  videos (your own free YouTube API key), TikTok Creative Center, the Reels Facebook suggests to your account
+  (cookies.txt), Bilibili and Douyin for China, with each video's rank and how it moved.
+- **Following**: new videos from followed YouTube channels and playlists, Bilibili spaces, TikTok and Douyin
+  accounts, Facebook Pages and saved searches, plus trending lists (Bilibili rankings and tags, Douyin's hot board,
+  Featured tab and home feed, AcFun, Pear Video).
+- **Scan**: one box for words, a `#tag` or a link, a country and the platforms; posted in the last 30 days and
+  hottest first by default; follow the keyword or account, or export a CSV.
+- Market, Following and Scan show large covers or one video at a time with a player inside the app; Space previews,
+  J / K move, P picks for Content, X skips. Seen and skipped videos are hidden.
 - **Connector for Claude**: an MCP server inside the engine (off by default). A Claude project signs in with a password
   and can list new and picked videos, pick one, and get a download link. It never posts, deletes, changes a setting or
   spends money. Runbook: [docs/CONNECTOR.md](docs/CONNECTOR.md).
