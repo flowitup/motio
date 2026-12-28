@@ -43,6 +43,7 @@ export default function AccountPage() {
     queryKey: ["state"],
     queryFn: () => api.state(),
     refetchInterval: (q) => (q.state.data?.watching ? 1_500 : 30_000),
+    refetchIntervalInBackground: true,
   });
   const videos = useQuery({ queryKey: ["clips", "account", id], queryFn: () => api.watchVideos(id) });
   const watching = !!state.data?.watching;

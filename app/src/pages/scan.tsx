@@ -199,6 +199,7 @@ export default function ScanPage() {
       queryFn: () => api.scan(id),
       retry: false,
       refetchInterval: (q: { state: { data?: ScanJob } }) => (q.state.data?.status === "running" ? 1000 : false),
+      refetchIntervalInBackground: true,
     })),
   });
   const current = jobs.flatMap((q) => (q.data ? [q.data] : []));

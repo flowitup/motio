@@ -109,6 +109,7 @@ export default function MarketPage() {
     queryKey: ["market", country, category],
     queryFn: () => api.market(country, category),
     refetchInterval: (q) => (q.state.data?.reading ? 2_000 : 60_000),
+    refetchIntervalInBackground: true, // a read ends while the window is behind another one: show it when it is back
   });
   const refresh = async () => {
     await api.market(country, category, true);
