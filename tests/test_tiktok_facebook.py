@@ -192,6 +192,31 @@ def test_a_tiktok_hashtag_reads_the_tag_page_then_each_video(monkeypatch):
                        "thumbnail": "https://p16.example/c.jpg", "url": "https://www.tiktok.com/@bep.nha/video/7300000000000000001"}
 
 
+def test_a_tiktok_hashtag_takes_the_numbers_the_tag_page_itself_loaded(monkeypatch):
+    asked = []
+    card = {"user": "bep.nha", "name": "Bếp Nhà", "desc": "Món  ngon\n#nauan", "t": 1_790_000_000, "dur": 49,
+            "cover": "https://p16.example/c.jpg", "plays": 151200, "likes": 9536, "comments": 52}
+    monkeypatch.setattr(chrome, "evaluate", lambda url, script, **k: asked.append(k.get("before")) or {
+        "items": [["bep.nha", "7300000000000000001", card], ["xx", "7300000000000000002", None],
+                  ["yy", "7300000000000000003", {"plays": None}]]})
+    read = []
+    monkeypatch.setattr(tiktok, "video", lambda user, vid, watch_id=None: read.append(vid) or (
+        {"id": f"tiktok:{vid}", "views": 1} if vid.endswith("2") else None))
+    rows = tiktok.tag_videos("nauan", 10, watch_id=5)
+    assert asked == [tiktok.HOOK]  # the page keeps its own item_list answers; Motio sends no request of its own
+    assert read == ["7300000000000000002", "7300000000000000003"]  # yt-dlp only where the page gave no numbers
+    assert [r["id"] for r in rows] == ["tiktok:7300000000000000001", "tiktok:7300000000000000002"]
+    assert rows[0] == {"id": "tiktok:7300000000000000001", "watch_id": 5, "site": "tiktok",
+                       "url": "https://www.tiktok.com/@bep.nha/video/7300000000000000001", "title": "Món ngon #nauan",
+                       "uploader": "Bếp Nhà", "duration": 49, "views": 151200, "likes": 9536, "comments": 52,
+                       "thumbnail": "https://p16.example/c.jpg", "pubdate": 1_790_000_000}
+
+
+def test_a_tiktok_card_without_a_safe_cover_keeps_its_numbers():
+    row = tiktok.card_row("u.1", "7300000000000000001", {"plays": "12", "cover": "javascript:x", "likes": -1})
+    assert row["views"] == 12 and row["thumbnail"] is None and row["likes"] is None and row["uploader"] == "@u.1"
+
+
 def test_a_tiktok_hashtag_is_followed_and_rests_like_facebook(monkeypatch):
     monkeypatch.setattr(tiktok, "tag_videos", lambda tag, limit, watch_id: [
         {"id": "tiktok:7300000000000000009", "watch_id": watch_id, "site": "tiktok", "url": "https://t/9",
