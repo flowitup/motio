@@ -156,7 +156,7 @@ function WatchesCard({ api, watches }: { api: Api; watches: Watch[] }) {
               <Choice
                 value={site}
                 onChange={(v) => setSite(v as Site)}
-                options={[["youtube", "YouTube"], ["bilibili", "Bilibili"]]}
+                options={[["youtube", "YouTube"], ["bilibili", "Bilibili"], ["facebook", "Facebook"], ["tiktok", t.watches.tiktokUser]]}
                 className="w-36"
               />
             </Field>

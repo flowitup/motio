@@ -287,7 +287,7 @@ def _wait(job_id):
 def test_scan_checks_its_input():
     assert scan.check("weibo", "account", "3266943013\n\n3266943013", 50) == (["3266943013"], 50)
     assert scan.check("youtube", "hashtag", "roblox", 7)[1] == scan.DEFAULT_LIMIT
-    for site, mode, text in (("tiktok", "account", "x"), ("kuaishou", "profile", "x"), ("weibo", "account", " \n "),
+    for site, mode, text in (("tiktok", "keyword", "x"), ("kuaishou", "profile", "x"), ("weibo", "account", " \n "),
                              ("weibo", "account", "\n".join(str(10000 + i) for i in range(11)))):
         with pytest.raises(ValueError):
             scan.check(site, mode, text, 50)
@@ -372,7 +372,7 @@ def test_scan_douyin_and_weibo_keyword_go_to_their_search(monkeypatch):
 def test_scan_offers_accounts_and_search_on_every_platform():
     modes = {p["site"]: p["modes"] for p in scan.options()["platforms"]}
     assert set(modes) == set(scan.PLATFORMS)
-    for site in scan.PLATFORMS:
+    for site in set(scan.PLATFORMS) - {"tiktok", "facebook"}:  # see test_tiktok_facebook.py
         assert {"account", "keyword", "hashtag"} <= set(modes[site])
 
 

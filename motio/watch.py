@@ -1,7 +1,9 @@
-"""Nguồn theo dõi: kênh / playlist YouTube, không gian Bilibili, tìm kiếm đã lưu, xếp hạng Bilibili → trang "Video mới".
+"""Nguồn theo dõi: kênh / playlist YouTube, không gian Bilibili, tài khoản TikTok, tìm kiếm đã lưu (YouTube, Bilibili,
+Facebook), xếp hạng → trang "Video mới".
 
-yt-dlp chỉ liệt kê được kênh và tìm kiếm trên YouTube, Bilibili; Douyin, Facebook chỉ tải từng video (dán link
-vào Tạo video). Danh sách phẳng (extract_flat) không có ngày đăng, nên "mới" = chưa thấy bao giờ.
+yt-dlp liệt kê kênh và tìm kiếm trên YouTube, Bilibili và tài khoản TikTok (`tiktok.com/@tên`, không cần đăng nhập);
+từ khoá Facebook đọc qua trang tìm kiếm của Facebook trong Chrome không giao diện (facebook.py). Danh sách phẳng
+(extract_flat) của YouTube không có ngày đăng, nên "mới" = chưa thấy bao giờ.
 Bảng xếp hạng / thịnh hành / "mỗi tuần một xem" của Bilibili (kind "trending") đọc qua API công khai, xem trending.py.
 """
 import re
@@ -13,11 +15,12 @@ from urllib.parse import parse_qs, quote_plus, urlparse
 import httpx
 from yt_dlp import YoutubeDL
 
-from . import accounts, db, douyin_feed, feeds, kuaishou_feed, search, trending, weibo_feed
+from . import accounts, db, douyin_feed, facebook, feeds, kuaishou_feed, search, trending, weibo_feed
 from .i18n import tr
 
 KINDS = ("channel", "playlist", "space", "search", "trending", "account")
-SITES = ("youtube", "bilibili")
+SITES = ("youtube", "bilibili", "tiktok", "facebook")
+SEARCH_SITES = ("youtube", "bilibili", "facebook")  # a keyword can be followed there
 # the other trending lists; Bilibili's is trending.py
 FEEDS = {"kuaishou": kuaishou_feed, "douyin": douyin_feed, "weibo": weibo_feed, "acfun": feeds, "pearvideo": feeds}
 FIRST_TAKE = 10  # nguồn mới thêm: hiện 10 video mới nhất mỗi danh sách, phần còn lại coi như đã thấy
@@ -28,16 +31,20 @@ MAX_WATCHES = 50
 YT_TABS = ("videos", "shorts")  # kênh YouTube: theo dõi cả video thường và Shorts
 # Tìm kiếm YouTube đã bỏ sắp xếp theo ngày: lọc "tải lên tháng này" + chỉ video (tuần này hay trả về rỗng)
 YT_THIS_MONTH = "EgQIBBAB"
-VIDEO_IE = {"youtube": "Youtube", "bilibili": "BiliBili"}
+VIDEO_IE = {"youtube": "Youtube", "bilibili": "BiliBili", "tiktok": "TikTok"}
 # A flat YouTube list has no upload time, but the channel's / playlist's RSS feed has it for its latest 15 videos
 YT_FEED = "https://www.youtube.com/feeds/videos.xml"
 _FEED_ENTRY = re.compile(r"<yt:videoId>([\w-]+)</yt:videoId>.*?<published>([^<]+)</published>", re.S)
 
 _YT_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com"}
 _YT_CHANNEL = re.compile(r"^/(@[^/]+|channel/UC[\w-]+|c/[^/]+|user/[^/]+)")
+_TT_HOSTS = {"tiktok.com", "www.tiktok.com", "m.tiktok.com"}
+_TT_USER = re.compile(r"^/@([\w.-]{2,30})/?(?:video/(\d+))?")
+_FB_HOSTS = {"facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com"}
 NOT_A_LIST = "This is a link to a single video: paste a channel or playlist link"
-UNSUPPORTED = ("Only YouTube channels and playlists, Bilibili spaces, Kuaishou / Douyin / Weibo accounts or search "
-               "keywords can be followed")
+UNSUPPORTED = ("Only YouTube channels and playlists, Bilibili spaces, TikTok / Kuaishou / Douyin / Weibo accounts or "
+               "search keywords can be followed")
+FB_PAGE = ("A Facebook Page needs a login to list its videos: follow Facebook search keywords instead")
 BILI_BLOCKED = ("Bilibili blocks requests without a login: pick a browser or set a cookie file in "
                 "Settings → Browser cookies")
 _BLOCK = re.compile(r"\b(412|352|401)\b")
@@ -66,9 +73,11 @@ def classify(text: str, site: str = "youtube") -> dict:
         return {"kind": "trending", "site": feeds.site(text), "target": text, "name": feeds.name(text)}
     if text.startswith(weibo_feed.PREFIX):  # "weibo:hot"
         return {"kind": "trending", "site": "weibo", "target": text, "name": weibo_feed.name(text)}
+    if site == "tiktok" and (m := re.fullmatch(r"@?([\w.-]{2,30})", text)):  # a bare TikTok handle
+        return {"kind": "channel", "site": "tiktok", "target": f"https://www.tiktok.com/@{m[1]}", "name": f"@{m[1]}"}
     if not re.match(r"^https?://", text, re.I):
-        if site not in SITES:
-            raise ValueError(tr("Search works only on YouTube or Bilibili, not {site}", site=site))
+        if site not in SEARCH_SITES:
+            raise ValueError(tr("Search works only on YouTube, Bilibili or Facebook, not {site}", site=site))
         return {"kind": "search", "site": site, "target": text[:200], "name": text[:200]}
     u = urlparse(text)
     host = (u.hostname or "").lower()
@@ -94,6 +103,17 @@ def classify(text: str, site: str = "youtube") -> dict:
     elif host == "search.bilibili.com" and q.get("keyword"):
         query = " ".join(q["keyword"][0].split())[:200]
         return {"kind": "search", "site": "bilibili", "target": query, "name": query}
+    elif host in _TT_HOSTS and (m := _TT_USER.match(u.path)):
+        if m[2]:
+            raise ValueError(tr(NOT_A_LIST))
+        return {"kind": "channel", "site": "tiktok", "target": f"https://www.tiktok.com/@{m[1]}", "name": f"@{m[1]}"}
+    elif host in _FB_HOSTS:
+        if "/search" in u.path and q.get("q"):
+            query = " ".join(q["q"][0].split())[:200]
+            return {"kind": "search", "site": "facebook", "target": query, "name": query}
+        if "/reel/" in u.path or "/videos/" in u.path or u.path.startswith("/watch"):
+            raise ValueError(tr(NOT_A_LIST))
+        raise ValueError(tr(FB_PAGE))
     raise ValueError(tr(UNSUPPORTED))
 
 
@@ -126,7 +146,7 @@ def _opts(site: str, n: int | None = None) -> dict:
 
 
 def _urls(w: dict) -> list[str]:
-    if w["kind"] in ("trending", "account"):  # đọc bằng trending.fetch / accounts.fetch, không qua yt-dlp
+    if w["kind"] in ("trending", "account") or w["site"] == "facebook":  # đọc bằng trending / accounts / facebook
         return []
     if w["kind"] == "channel" and w["site"] == "youtube":
         return [f"{w['target']}/{tab}" for tab in YT_TABS]
@@ -151,7 +171,9 @@ def _https(url: str | None) -> str | None:
 
 
 def _thumb(e: dict) -> str | None:
-    return _https(e.get("thumbnail") or ((e.get("thumbnails") or [{}])[-1] or {}).get("url"))
+    thumbs = [t for t in e.get("thumbnails") or [] if isinstance(t, dict) and t.get("url")]
+    cover = next((t["url"] for t in thumbs if t.get("id") == "cover"), None)  # TikTok: the still cover, not the GIF
+    return _https(e.get("thumbnail") or cover or (thumbs[-1]["url"] if thumbs else None))
 
 
 def av_to_bv(aid: int) -> str:
@@ -174,6 +196,11 @@ def _clip(e: dict, w: dict, owner: str | None) -> dict | None:
         if not url.startswith("http"):
             url = f"https://www.youtube.com/watch?v={vid}"
         thumb = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+    elif w["site"] == "tiktok":
+        if not re.fullmatch(r"\d{6,25}", str(vid)):
+            return None
+        if "/video/" not in url:
+            url = f"{w['target']}/video/{vid}"
     else:
         m = re.search(r"bilibili\.com/video/(BV\w+|av(\d+))", url)
         if not m:
@@ -262,6 +289,15 @@ def check(w: dict) -> dict:
             ok = True
             for i, c in enumerate(batch):
                 found[c["id"]] = {**c, "watch_id": w["id"], "status": "old" if first and i >= FIRST_TAKE else "new"}
+    if w["site"] == "facebook" and w["kind"] == "search":
+        try:
+            batch = facebook.search_videos(w["target"], PER_LIST, w["id"])
+        except facebook.FeedError as e:
+            errors.append(str(e)[:300])
+        else:
+            ok = True
+            for i, c in enumerate(batch):
+                found[c["id"]] = {**c, "status": "old" if first and i >= FIRST_TAKE else "new"}
     for url in _urls(w):
         try:
             with YoutubeDL(_opts(w["site"], PER_LIST)) as y:
@@ -274,6 +310,8 @@ def check(w: dict) -> dict:
             dates = _feed_dates(w, info)
         if w["kind"] != "search":
             owner = owner or info.get("channel") or info.get("uploader") or info.get("title")
+            if w["site"] == "tiktok" and owner and not owner.startswith("@"):
+                owner = f"@{owner}"  # a TikTok list has no uploader: its title is the handle
         batch = [c for c in (_clip(e, w, owner) for e in _entries(info)[:PER_LIST]) if c]
         for i, c in enumerate(batch):
             c["status"] = "old" if first and i >= FIRST_TAKE else "new"
@@ -304,9 +342,19 @@ def check(w: dict) -> dict:
     return {"new": [c["id"] for c in fresh if c["status"] == "new"], "error": fields["last_error"]}
 
 
-def check_all(ids: list[int] | None = None) -> dict:
-    """Kiểm tra mọi nguồn đang bật (hoặc các nguồn `ids`). Trả số liệu; "fresh" = id các video mới."""
+def _resting(w: dict, now: float) -> bool:
+    """A Facebook keyword opens a whole browser page: the scheduled round reads it at most every 3 hours."""
+    return (w["site"] == "facebook" and w["kind"] == "search" and bool(w["last_checked"])
+            and now - w["last_checked"] < facebook.SEARCH_REST)
+
+
+def check_all(ids: list[int] | None = None, auto: bool = False) -> dict:
+    """Kiểm tra mọi nguồn đang bật (hoặc các nguồn `ids`). Trả số liệu; "fresh" = id các video mới.
+    `auto`: lượt theo lịch, bỏ qua nguồn đang nghỉ (từ khoá Facebook đọc tối đa 3 giờ một lần)."""
+    now = time.time()
     watches = [w for w in db.list_watches() if (w["id"] in ids if ids is not None else w["enabled"])]
+    if auto:
+        watches = [w for w in watches if not _resting(w, now)]
     new, errors = [], {}
     for w in watches:
         r = check(w)

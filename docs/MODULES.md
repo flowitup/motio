@@ -52,7 +52,8 @@ change.
     them — or when it refuses — the public search site `so.douyin.com` is read in a headless Chrome instead (`chrome.py`):
     it shows the same results to a visitor with no account (checked live 2026-10-19 from France, 20 and 50 rows for two
     keywords). Feed photos, ads and clips under 15 s are skipped; a row is downloaded like any pasted Douyin link.
-  - `chrome.py` a headless Google Chrome for the sites that only answer a real browser (`douyin_feed.search_web`):
+  - `chrome.py` a headless Google Chrome for the sites that only answer a real browser (`douyin_feed.search_web`,
+    `facebook.video_ids`):
     finds Chrome / Chromium / Edge on macOS, Windows and Linux (`MOTIO_CHROME` overrides), starts one with a throwaway
     profile under the data cache, sends the installed browser's own reduced user agent (`Chrome/<major>.0.0.0`; the full
     build number makes Douyin hold the request), waits for the page, and runs one async script in the page over the
@@ -88,12 +89,23 @@ change.
     YouTube / Bilibili go through yt-dlp and `trending.py`; keyword and hashtag also exist on Kuaishou (its search page with the
     owner's own cookies; a guest is answered with the slider captcha), Weibo (its own search, the guest session, no login) and
     Douyin (its own search, f2-signed with a douyin.com login, or read on its public `so.douyin.com` search page in a
-    headless Chrome with no account at all))
+    headless Chrome with no account at all); TikTok scans accounts only and Facebook keywords only (`facebook.py`))
   - `bilibili_dl.py` a Bilibili video through the site's own JSON API (guest, `wbi/view` + `wbi/playurl`, one mp4 up to 720p with its
     sound; `BV…`, old `av<n>`, `?p=`, `b23.tv`): yt-dlp's Bilibili extractor no longer reads the video page (2026-10-23, also on the newest
     release), so `search.download` tries yt-dlp first (a cookie session may still work) and falls back to this; a series, a film or a
     live link keeps yt-dlp's own answer
-  - `watch.py` followed YouTube channels/playlists, Bilibili spaces, saved searches → `clip` rows ("New videos"); an account's page (`/clips/:id`,
+  - `facebook.py` Facebook video search for a keyword (owner, 2026-12-28: ideas from Vietnamese Facebook; a keyword is
+    read at most every 3 h by the scheduled round, `SEARCH_REST`): `facebook.com/watch/search/?q=` shows a signed-out
+    visitor a login wall, but the page it sends already carries the ids of the videos it found (`"video_id":"…"` in its
+    HTML, checked live 2026-12-28 from a cloud machine: "nấu ăn" gave about ten). `chrome.py` opens the page, nothing is
+    clicked and no login or captcha is solved; each id is then read by yt-dlp on its public `watch/?v=` page (title,
+    author, views, reactions, length, date). `/reel/<id>` and a Page's videos ask for a login, so a Page link is refused
+    with a clear message. No id at all is reported on the source as an error, since Facebook changes its pages often
+  - `watch.py` followed YouTube channels/playlists, Bilibili spaces, TikTok accounts (`tiktok.com/@name` or a bare
+    handle, kind `channel`, yt-dlp's flat list with views, likes, comments and date, no login; owner 2026-12-28: TikTok by
+    account only, its search and hashtag pages show a visitor nothing), saved searches (YouTube, Bilibili, Facebook;
+    `check_all(auto=True)` is the scheduled round and skips a Facebook keyword read less than 3 h ago, "Check now" reads
+    it at once) → `clip` rows ("New videos"); an account's page (`/clips/:id`,
     `GET /api/watches/{id}/videos`, `account.tsx`) lists every video seen from it by upload day: YouTube upload times come
     from the channel's / playlist's RSS feed (a flat list has none), Bilibili's from the video page, a video with no time
     goes last under "Date unknown"

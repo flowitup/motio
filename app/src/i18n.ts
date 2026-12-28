@@ -192,7 +192,7 @@ const en = {
     likes: (n: number) => `${n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : n} likes`,
     rank: (n: number) => `#${n} in the list`,
     posted: "posted",
-    sites: { youtube: "YouTube", bilibili: "Bilibili", kuaishou: "Kuaishou", douyin: "Douyin", weibo: "Weibo", acfun: "AcFun", pearvideo: "Pear Video" } as Record<string, string>,
+    sites: { youtube: "YouTube", bilibili: "Bilibili", tiktok: "TikTok", facebook: "Facebook", kuaishou: "Kuaishou", douyin: "Douyin", weibo: "Weibo", acfun: "AcFun", pearvideo: "Pear Video" } as Record<string, string>,
   },
   scan: {
     hint: "Read the videos of an account, a hashtag or a keyword into a table. Filter by views, pick the ones you want for Content, follow the accounts or export the list.",
@@ -201,7 +201,7 @@ const en = {
     modes: { account: "Account videos", hashtag: "Hashtag", keyword: "Keyword" } as Record<string, string>,
     input: { account: "Account links or ids", hashtag: "Hashtags", keyword: "Keywords" } as Record<string, string>,
     placeholders: {
-      account: "https://weibo.com/u/… · https://www.kuaishou.com/profile/… · https://www.douyin.com/user/… · https://www.youtube.com/@…",
+      account: "https://www.tiktok.com/@… · https://weibo.com/u/… · https://www.kuaishou.com/profile/… · https://www.douyin.com/user/… · https://www.youtube.com/@…",
       hashtag: "roblox",
       keyword: "street food Chengdu",
     } as Record<string, string>,
@@ -267,8 +267,9 @@ const en = {
   watches: {
     title: "Sources",
     target: "Channel link, playlist or keywords",
-    placeholder: "https://www.youtube.com/@… · https://space.bilibili.com/… · street food Chengdu",
-    hint: "A YouTube channel or playlist, a Bilibili space (space.bilibili.com/…), a Kuaishou, Douyin or Weibo account page, or search keywords.",
+    placeholder: "https://www.youtube.com/@… · https://www.tiktok.com/@… · street food Chengdu",
+    hint: "A YouTube channel or playlist, a Bilibili space (space.bilibili.com/…), a TikTok, Kuaishou, Douyin or Weibo account page, or search keywords (YouTube, Bilibili, Facebook). A Facebook keyword is read at most every 3 hours.",
+    tiktokUser: "TikTok (@name)",
     searchOn: "Search keywords on",
     add: "Add",
     enabled: "Enabled",
@@ -571,7 +572,7 @@ const vi: Messages = {
     likes: (n: number) => `${n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : n} lượt thích`,
     rank: (n: number) => `hạng ${n} trong bảng`,
     posted: "đăng",
-    sites: { youtube: "YouTube", bilibili: "Bilibili", kuaishou: "Kuaishou", douyin: "Douyin", weibo: "Weibo", acfun: "AcFun", pearvideo: "Pear Video" } as Record<string, string>,
+    sites: { youtube: "YouTube", bilibili: "Bilibili", tiktok: "TikTok", facebook: "Facebook", kuaishou: "Kuaishou", douyin: "Douyin", weibo: "Weibo", acfun: "AcFun", pearvideo: "Pear Video" } as Record<string, string>,
   },
   scan: {
     hint: "Đọc video của một tài khoản, hashtag hoặc từ khoá vào một bảng. Lọc theo lượt xem, chọn video cho Content, theo dõi tài khoản hoặc xuất danh sách.",
@@ -580,7 +581,7 @@ const vi: Messages = {
     modes: { account: "Video của tài khoản", hashtag: "Hashtag", keyword: "Từ khoá" } as Record<string, string>,
     input: { account: "Link hoặc ID tài khoản", hashtag: "Hashtag", keyword: "Từ khoá" } as Record<string, string>,
     placeholders: {
-      account: "https://weibo.com/u/… · https://www.kuaishou.com/profile/… · https://www.douyin.com/user/… · https://www.youtube.com/@…",
+      account: "https://www.tiktok.com/@… · https://weibo.com/u/… · https://www.kuaishou.com/profile/… · https://www.douyin.com/user/… · https://www.youtube.com/@…",
       hashtag: "roblox",
       keyword: "street food Chengdu",
     } as Record<string, string>,
@@ -646,8 +647,9 @@ const vi: Messages = {
   watches: {
     title: "Nguồn",
     target: "Link kênh, playlist hoặc từ khoá",
-    placeholder: "https://www.youtube.com/@… · https://space.bilibili.com/… · street food Chengdu",
-    hint: "Kênh hoặc playlist YouTube, không gian Bilibili (space.bilibili.com/…), trang tài khoản Kuaishou, Douyin hoặc Weibo, hoặc từ khoá tìm.",
+    placeholder: "https://www.youtube.com/@… · https://www.tiktok.com/@… · street food Chengdu",
+    hint: "Kênh hoặc playlist YouTube, không gian Bilibili (space.bilibili.com/…), trang tài khoản TikTok, Kuaishou, Douyin hoặc Weibo, hoặc từ khoá tìm (YouTube, Bilibili, Facebook). Từ khoá Facebook đọc tối đa 3 giờ một lần.",
+    tiktokUser: "TikTok (@tên)",
     searchOn: "Tìm từ khoá trên",
     add: "Thêm",
     enabled: "Bật",

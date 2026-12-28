@@ -36,7 +36,7 @@ def _messages() -> dict[str, str]:
             for arg in args:
                 for s in _literals(arg):
                     found.setdefault(s, f"{path.name}:{node.lineno}")
-    for s in [watch.NOT_A_LIST, watch.UNSUPPORTED, watch.BILI_BLOCKED]:
+    for s in [watch.NOT_A_LIST, watch.UNSUPPORTED, watch.BILI_BLOCKED, watch.FB_PAGE]:
         found.setdefault(s, "constant")
     return found
 

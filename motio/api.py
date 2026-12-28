@@ -38,11 +38,11 @@ FIRST_DELAY = 60.0  # lần tự kiểm tra đầu tiên: 1 phút sau khi engine
 
 class WatchIn(BaseModel):
     target: str  # link kênh / playlist YouTube, không gian Bilibili, hoặc từ khoá tìm
-    site: str = "youtube"  # nơi tìm khi `target` là từ khoá: youtube | bilibili
+    site: str = "youtube"  # nơi tìm khi `target` là từ khoá: youtube | bilibili | facebook (tiktok: tên @ trần)
 
 
 class ScanIn(BaseModel):
-    site: str  # youtube | bilibili | douyin | kuaishou | weibo
+    site: str  # youtube | bilibili | douyin | tiktok | facebook | kuaishou | weibo
     mode: str  # account | keyword | hashtag
     text: str  # one to ten lines: links, ids, hashtags or keywords
     limit: int = scan.DEFAULT_LIMIT
@@ -117,11 +117,12 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
 
     def _check_watches(ids: list[int] | None = None, alert: bool = False) -> None:
         """Kiểm tra nguồn theo dõi (tất cả, hoặc `ids` vừa thêm). Lượt sau chờ lượt trước xong.
-        `alert`: lượt theo lịch báo Slack các video mới của kênh, tài khoản, từ khoá (không tính bảng trending)."""
+        `alert`: lượt theo lịch (từ khoá Facebook nghỉ 3 giờ giữa hai lần đọc) báo Slack các video mới của kênh,
+        tài khoản, từ khoá (không tính bảng trending)."""
         with watch_lock:
             state["watching"] = True
             try:
-                result = watch.check_all(ids)
+                result = watch.check_all(ids, auto=alert)
                 fresh = result.pop("fresh", [])
                 state["last_watch_result"] = result
                 if alert and fresh:

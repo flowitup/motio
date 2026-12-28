@@ -91,5 +91,9 @@ The address to paste in claude.ai is `CONNECTOR_URL` + `/mcp` (Settings shows it
   registration allow-list, full flow (sign-in, code, token, refresh rotation, revoke), wrong / expired tokens, lockout,
   tools, pick and download (faked), signed links (tampered, other key, expired, outside the folder).
 - A real MCP SDK client against a local engine: sign-in, six tools, a real Bilibili download and its signed link.
+- 2026-12-28, a real MCP SDK client (`mcp` 2.4, Streamable HTTP) against a local engine fed from the cloud with no
+  account: sign-in, all nine tools, `pick_video` with a note and `lang` fr, `get_idea` (state taken, the Facebook
+  video's own subtitles as text), `mark_done` with a link (state done), and four real downloads (Facebook, TikTok,
+  Bilibili, Douyin) served by their signed `/dl/` links.
 - Not checked: claude.ai itself (token exchange with custom connectors has had bugs reported in 2026), downloads from a
   datacenter IP other than Bilibili, the frozen engine.

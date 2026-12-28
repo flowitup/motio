@@ -404,7 +404,8 @@ def test_app_pick_with_note_and_language(client):
 
 def test_trending_lists_are_listed_apart(client):
     call = _mcp(client, _sign_in(client)["access_token"])
-    wid = db.add_watch("trending", "bilibili", "bilibili:popular", "Popular")
+    old = db.find_watch("bilibili", "bilibili:popular")  # an earlier test's starter set may follow it already
+    wid = old["id"] if old else db.add_watch("trending", "bilibili", "bilibili:popular", "Popular")
     db.insert_clips([{"id": "bilibili:BV1hot", "watch_id": wid, "site": "bilibili", "url": "https://b/1",
                       "title": "热门", "views": 500000, "likes": 40000, "pubdate": time.time() - 7200,
                       "category": "生活", "rank": 1, "status": "old"}])

@@ -13,7 +13,7 @@ import { useApi, type ScanJob, type ScanMode, type ScanRow, type Site } from "@/
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
-const SITE_NAMES: Record<string, string> = { youtube: "YouTube", bilibili: "Bilibili", douyin: "Douyin", kuaishou: "Kuaishou", weibo: "Weibo" };
+const SITE_NAMES: Record<string, string> = { youtube: "YouTube", bilibili: "Bilibili", douyin: "Douyin", tiktok: "TikTok", facebook: "Facebook", kuaishou: "Kuaishou", weibo: "Weibo" };
 const SORTS = ["order", "views", "likes", "date", "duration"] as const;
 type Sort = (typeof SORTS)[number];
 const ACCOUNT_SITES: Site[] = ["kuaishou", "douyin", "weibo"]; // a bare id means an account only there
@@ -218,7 +218,7 @@ export default function ScanPage() {
               <Field label={t.scan.mode}>
                 <Choice value={effectiveMode} onChange={(v) => setMode(v as ScanMode)} options={modes.map((m) => [m, t.scan.modes[m]])} />
               </Field>
-              {modes.length === 1 && <p className="-mt-2 text-xs text-muted-foreground">{t.scan.noSearch}</p>}
+              {!modes.includes("keyword") && <p className="-mt-2 text-xs text-muted-foreground">{t.scan.noSearch}</p>}
               <Field label={t.scan.input[effectiveMode]} hint={t.scan.inputHint(options.data?.max_lines ?? 10)}>
                 <Textarea
                   value={text}

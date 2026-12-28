@@ -51,17 +51,24 @@ VI = {
     "lang must be fr or de": "Ngôn ngữ phải là fr hoặc de",
     "This is a link to a single video: paste a channel or playlist link":
         "Đây là link một video: dán link kênh hoặc playlist",
-    "Only YouTube channels and playlists, Bilibili spaces, Kuaishou / Douyin / Weibo accounts or search keywords can "
-    "be followed":
-        "Chỉ theo dõi được kênh, playlist YouTube, không gian Bilibili, tài khoản Kuaishou / Douyin / Weibo hoặc từ "
-        "khoá tìm",
+    "Only YouTube channels and playlists, Bilibili spaces, TikTok / Kuaishou / Douyin / Weibo accounts or search "
+    "keywords can be followed":
+        "Chỉ theo dõi được kênh, playlist YouTube, không gian Bilibili, tài khoản TikTok / Kuaishou / Douyin / Weibo "
+        "hoặc từ khoá tìm",
+    "A Facebook Page needs a login to list its videos: follow Facebook search keywords instead":
+        "Page Facebook cần đăng nhập mới liệt kê được video: hãy theo dõi từ khoá tìm trên Facebook",
+    "Facebook search needs Google Chrome, Chromium or Edge installed":
+        "Tìm trên Facebook cần cài Google Chrome, Chromium hoặc Edge",
+    "Facebook search failed: {error}": "Tìm trên Facebook lỗi: {error}",
+    "Facebook showed no video for this search (it may have changed its page)":
+        "Facebook không trả video nào cho từ khoá này (có thể Facebook đã đổi trang)",
     "Bilibili blocks requests without a login: pick a browser or set a cookie file in Settings → Browser cookies":
         "Bilibili chặn khi chưa đăng nhập: chọn trình duyệt hoặc đặt file cookie ở Cài đặt → Cookie trình duyệt",
     "Cookie file not found: {path}": "Không thấy file cookie: {path}",
     "Not a cookies.txt file (Netscape format): {path}": "Không phải file cookies.txt (định dạng Netscape): {path}",
     "Paste a channel / playlist link or enter search keywords": "Dán link kênh / playlist hoặc nhập từ khoá tìm",
-    "Search works only on YouTube or Bilibili, not {site}":
-        "Chỉ tìm được trên YouTube hoặc Bilibili, không phải {site}",
+    "Search works only on YouTube, Bilibili or Facebook, not {site}":
+        "Chỉ tìm được trên YouTube, Bilibili hoặc Facebook, không phải {site}",
     "This source is already in the list": "Nguồn này đã có trong danh sách",
     "At most {n} sources": "Tối đa {n} nguồn",
     "Unknown Bilibili trending list: {target}": "Không có bảng xếp hạng Bilibili này: {target}",

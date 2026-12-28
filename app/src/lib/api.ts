@@ -26,7 +26,7 @@ export type RefreshState = {
 };
 
 export type WatchKind = "channel" | "playlist" | "space" | "search" | "trending" | "account";
-export type Site = "youtube" | "bilibili" | "kuaishou" | "douyin" | "weibo" | "acfun" | "pearvideo";
+export type Site = "youtube" | "bilibili" | "tiktok" | "facebook" | "kuaishou" | "douyin" | "weibo" | "acfun" | "pearvideo";
 
 /** Nguồn theo dõi: kênh / playlist YouTube, không gian Bilibili, tìm kiếm đã lưu, bảng xếp hạng Bilibili. */
 export type Watch = {

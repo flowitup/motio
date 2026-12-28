@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookmarkCheck, ExternalLink, Eye, EyeOff } from "lucide-react";
+import { ExternalLink, Eye, EyeOff } from "lucide-react";
 import { Link } from "react-router";
 import { ExternalA } from "@/components/external-link";
 import { PickButton, PickNote } from "@/components/pick-for-content";
@@ -90,12 +90,6 @@ export function ClipCard({ api, clip }: { api: Api; clip: Clip }) {
               </Badge>
             )}
             {clip.status === "hidden" && <Badge variant="outline">{t.clips.tabs.hidden}</Badge>}
-            {!!clip.picked_at && (
-              <Badge variant="outline" title={t.clips.pickHint}>
-                <BookmarkCheck className="size-3" />
-                {t.clips.picked}
-              </Badge>
-            )}
             <span>· {t.age(clip.first_seen)}</span>
             <ExternalA href={clip.url} className="inline-flex items-center gap-1">
               <ExternalLink className="size-3" aria-label={t.clips.openOriginal} />

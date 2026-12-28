@@ -52,7 +52,7 @@ def test_cors_preflight(client):
 
 def test_scheduled_watch_check(monkeypatch):
     checks = []
-    monkeypatch.setattr(watch, "check_all", lambda ids=None: checks.append(ids) or {"checked": 0, "new": 0})
+    monkeypatch.setattr(watch, "check_all", lambda ids=None, auto=False: checks.append(ids) or {"checked": 0, "new": 0})
     monkeypatch.setattr(api, "SCHED_TICK", 0.01)
     monkeypatch.setattr(api, "FIRST_DELAY", 0.0)
     with TestClient(api.create_app(TOKEN)) as c:
@@ -79,7 +79,7 @@ def test_scheduled_check_sends_one_slack_alert_for_followed_sources(monkeypatch,
                      {"id": "bilibili:s2", "watch_id": hot, "site": "bilibili", "url": "https://b/s2",
                       "title": "trending one", "status": "new"}])
     rounds = []
-    monkeypatch.setattr(watch, "check_all", lambda ids=None: rounds.append(ids) or {
+    monkeypatch.setattr(watch, "check_all", lambda ids=None, auto=False: rounds.append(ids) or {
         "checked": 2, "new": 2, "errors": {}, "fresh": ["youtube:s1", "bilibili:s2"]})
     monkeypatch.setattr(api, "SCHED_TICK", 0.01)
     monkeypatch.setattr(api, "FIRST_DELAY", 0.0)
@@ -102,7 +102,7 @@ def test_scheduled_check_sends_one_slack_alert_for_followed_sources(monkeypatch,
 
 
 def test_categories_are_listed_as_followable_targets(client, monkeypatch):
-    monkeypatch.setattr(watch, "check_all", lambda ids=None: {"checked": 0, "new": 0})  # no Bilibili in tests
+    monkeypatch.setattr(watch, "check_all", lambda ids=None, auto=False: {"checked": 0, "new": 0})  # no Bilibili
     rows = client.get("/api/categories", headers=H).json()
     assert {"key": "ai", "target": "bilibili:category:ai", "name": "AI & tools", "site": "bilibili"} in rows
     assert {"key": "kuaishou_featured", "target": "kuaishou:featured", "name": "Kuaishou featured",

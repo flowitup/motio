@@ -81,7 +81,7 @@ const LED: Record<ProjectStatus, string> = {
 /** The hue of each project status (queued has none: it stays neutral). */
 export const STATUS_HUE: Record<ProjectStatus, Hue | undefined> = { queued: undefined, running: "cyan", review: "amber", done: "mint", failed: "coral" };
 /** Followed sources, one hue per site. */
-export const SITE_HUE: Record<string, Hue> = { bilibili: "cyan", douyin: "pink", kuaishou: "amber", weibo: "coral", acfun: "violet", pearvideo: "lime", youtube: "orange" };
+export const SITE_HUE: Record<string, Hue> = { bilibili: "cyan", douyin: "pink", kuaishou: "amber", weibo: "coral", acfun: "violet", pearvideo: "lime", youtube: "orange", tiktok: "mint", facebook: "blue" };
 
 const LED_TEXT: Record<ProjectStatus, string> = {
   queued: "text-muted-foreground",

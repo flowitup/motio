@@ -157,7 +157,7 @@ def test_a_followed_account_lists_all_its_videos_by_upload_day(client, monkeypat
     assert client.get("/api/watches/999/videos", headers=H).status_code == 404
 
     checked = []
-    monkeypatch.setattr(watch, "check_all", lambda ids=None: checked.append(ids) or {})
+    monkeypatch.setattr(watch, "check_all", lambda ids=None, auto=False: checked.append(ids) or {})
     assert client.post(f"/api/watches/{wid}/check", headers=H).json() == {"started": True}
     assert _until(lambda: checked == [[wid]])
     assert client.post("/api/watches/999/check", headers=H).status_code == 404
@@ -249,7 +249,7 @@ def _until(fn, timeout=3):
 
 def test_watch_routes(client, monkeypatch):
     checked = []
-    monkeypatch.setattr(watch, "check_all", lambda ids=None: checked.append(ids) or {"checked": 1, "new": 0})
+    monkeypatch.setattr(watch, "check_all", lambda ids=None, **kw: checked.append(ids) or {"checked": 1, "new": 0})
     r = client.post("/api/watches", headers=H, json={"target": "https://www.youtube.com/@Vox"})
     assert r.status_code == 201
     w = r.json()
