@@ -10,7 +10,7 @@ import type { Api, Clip } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 /** Hide a clip or show it again: the second action of every layout. */
 function useHide(api: Api, clip: Clip) {
@@ -20,12 +20,13 @@ function useHide(api: Api, clip: Clip) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["clips"] });
       qc.invalidateQueries({ queryKey: ["watches"] });
+      qc.invalidateQueries({ queryKey: ["market"] });
     },
   });
 }
 
 /** How hot a clip is, on its picture: 0-100 from its own numbers. */
-function HotChip({ clip, className }: { clip: Clip; className?: string }) {
+export function HotChip({ clip, className }: { clip: Clip; className?: string }) {
   if (clip.hot == null) return null;
   return (
     <span title={t.clips.hotHint} className={cn("rounded-md bg-black/80 px-2 py-0.5 font-mono text-lg leading-6 font-semibold tabular-nums text-white", className)}>
@@ -34,11 +35,11 @@ function HotChip({ clip, className }: { clip: Clip; className?: string }) {
   );
 }
 
-function SiteBadge({ clip }: { clip: Clip }) {
-  const hue = SITE_HUE[clip.site];
+export function SiteBadge({ clip, site = clip?.site }: { clip?: Clip; site?: string }) {
+  const hue = site ? SITE_HUE[site] : undefined;
   return (
     <Badge variant="outline" className={cn("font-mono font-semibold uppercase", hue && [HUE_BORDER[hue], HUE_TEXT[hue]])}>
-      {t.clips.sites[clip.site]}
+      {site ? (t.clips.sites[site] ?? site) : ""}
     </Badge>
   );
 }

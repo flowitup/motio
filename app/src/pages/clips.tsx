@@ -16,6 +16,7 @@ import { TrendingSources } from "@/components/trending-sources";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { VideoBrowser } from "@/components/video-browser";
 import { useApi, type Api, type Clip, type ClipStatus, type Site, type Watch } from "@/lib/api";
 import { languageOptions } from "@/lib/language";
 import { listName } from "@/lib/watch-name";
@@ -437,9 +438,20 @@ export default function ClipsPage() {
           {clips.data?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.clips.empty[tab]}</p>}
           {!!clips.data?.length && shown?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.feed.noMatch}</p>}
           {layout === "list" && shown?.map((c) => <ClipCard key={c.id} api={api} clip={c} />)}
-          {layout === "grid" && shown?.map((c) => <ClipTile key={c.id} api={api} clip={c} />)}
+          {layout === "grid" && tab === "hidden" && shown?.map((c) => <ClipTile key={c.id} api={api} clip={c} />)}
         </div>
-        {layout === "focus" && !!shown?.length && <ClipFocus key={`${tab}-${watchId}-${JSON.stringify(filters)}`} api={api} list={shown} />}
+        {layout === "focus" && tab === "hidden" && !!shown?.length && <ClipFocus key={`${tab}-${watchId}-${JSON.stringify(filters)}`} api={api} list={shown} />}
+        {layout !== "list" && tab === "new" && !!shown?.length && (
+          <div className="space-y-3">
+            <VideoBrowser
+              key={`${watchId}-${JSON.stringify(filters)}`}
+              api={api}
+              groups={[{ key: "followed", clips: shown }]}
+              mode={layout === "grid" ? "grid" : "quick"}
+              hideSeen={false}
+            />
+          </div>
+        )}
       </div>
     </>
   );

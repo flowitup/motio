@@ -231,7 +231,7 @@ type TabId = (typeof TABS)[number];
 
 /** Which tab a setting lives on (to mark a tab that holds unsaved changes). */
 function tabOf(key: string): TabId {
-  if (/^(REFRESH_EVERY_MIN|SOURCE_QUALITY)$/.test(key)) return "general";
+  if (/^(REFRESH_EVERY_MIN|SOURCE_QUALITY|YOUTUBE_API_KEY)$/.test(key)) return "general";
   if (/^(SLACK_|CONNECTOR_)/.test(key)) return "connector";
   return "advanced";
 }
@@ -296,7 +296,7 @@ type Kit = ReturnType<typeof useKit>;
 const GRID = "grid items-start gap-4 @md:grid-cols-2";
 
 function GeneralTab({ kit, unsaved }: { kit: Kit; unsaved: number }) {
-  const { val, set, src, num } = kit;
+  const { val, set, src, num, secret, saved } = kit;
   return (
     <>
       <Section id="general" title={t.settings.general} bodyClassName={GRID}>
@@ -311,6 +311,11 @@ function GeneralTab({ kit, unsaved }: { kit: Kit; unsaved: number }) {
         </Field>
         <Field label={t.settings.refreshEvery} hint={src("REFRESH_EVERY_MIN") ?? t.settings.refreshHint}>
           {num("REFRESH_EVERY_MIN", "0", "1")}
+        </Field>
+      </Section>
+      <Section id="youtube-api" title={t.settings.youtubeKey} aside={<KeyStatus on={saved("YOUTUBE_API_KEY")} />} bodyClassName="grid gap-4">
+        <Field label={t.settings.youtubeKeyLabel} hint={src("YOUTUBE_API_KEY") ?? t.settings.youtubeKeyHint}>
+          {secret("YOUTUBE_API_KEY")}
         </Field>
       </Section>
       <Section id="appearance" title={t.settings.theme} bodyClassName={GRID}>

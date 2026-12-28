@@ -1,0 +1,211 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2, RefreshCw, Settings as SettingsIcon } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { SiteBadge } from "@/components/clip-views";
+import { Choice } from "@/components/form";
+import { SectionTabs } from "@/components/section-tabs";
+import { FilterChip, PageTitle, Segmented, TopBar } from "@/components/studio";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { VideoBrowser, saveMode, savedMode, type BrowseGroup, type BrowseMode } from "@/components/video-browser";
+import { useApi, type MarketList } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
+
+export const FLAGS: Record<string, string> = { FR: "🇫🇷", DE: "🇩🇪", VN: "🇻🇳", US: "🇺🇸", CN: "🇨🇳" };
+const ALL = "all";
+const OVERVIEW = 8; // videos of each list on the "All" view
+const COUNTRY_STORE = "motio.market.country";
+const store = {
+  get: (k: string, fallback: string) => {
+    try {
+      return localStorage.getItem(k) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  },
+  set: (k: string, v: string) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      // storage blocked: the choice lasts until the page closes
+    }
+  },
+};
+/** The country last chosen on the Market (Scan starts from it too). */
+export const savedCountry = () => store.get(COUNTRY_STORE, "FR");
+
+/** What a list's header says when it could not be read: the engine's message, and where to fix it when we know. */
+function ListProblem({ list, youtubeKey, facebookCookies }: { list: MarketList; youtubeKey: boolean; facebookCookies: boolean }) {
+  const failed = !!list.error || !list.videos.length;
+  const fix = !failed
+    ? null
+    : list.site === "youtube" && !youtubeKey
+      ? { text: t.market.noKey, to: "/settings?tab=general#youtube-api" }
+      : list.site === "facebook" && !facebookCookies
+        ? { text: t.market.noCookies, to: "/settings?tab=advanced" }
+        : null;
+  const navigate = useNavigate();
+  if (!fix && !list.error) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm">
+      <span className={cn(fix ? "text-muted-foreground" : "text-destructive")}>{fix?.text ?? list.error}</span>
+      {fix && (
+        <Button variant="outline" size="sm" onClick={() => navigate(fix.to)}>
+          <SettingsIcon />
+          {t.market.openSettings}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ListHeader({ list, onAll }: { list: MarketList; onAll?: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <SiteBadge site={list.site} />
+      <h2 className="font-heading text-base font-semibold">{t.market.lists[list.site] ?? list.site}</h2>
+      <span className="text-xs text-muted-foreground">
+        {t.market.count(list.videos.length)} · {list.checked_at ? t.market.read(t.age(list.checked_at)) : t.market.notRead}
+      </span>
+      {list.reading && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.market.reading} />}
+      {t.market.notes[list.site] && <span className="text-xs text-muted-foreground">· {t.market.notes[list.site]}</span>}
+      {onAll && list.videos.length > OVERVIEW && (
+        <Button variant="ghost" size="sm" className="ml-auto" onClick={onAll}>
+          {t.market.seeAll(list.videos.length)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Market: each platform's trending list in one country, read by the engine every 3 hours. */
+export default function MarketPage() {
+  const api = useApi()!;
+  const qc = useQueryClient();
+  const [country, setCountryState] = useState(savedCountry);
+  const [category, setCategory] = useState("0");
+  const [site, setSite] = useState(ALL);
+  const [mode, setModeState] = useState<BrowseMode>(savedMode);
+  const [hideSeen, setHideSeenState] = useState(() => store.get("motio.market.hideSeen", "1") === "1");
+  const setCountry = (c: string) => {
+    setCountryState(c);
+    setSite(ALL);
+    store.set(COUNTRY_STORE, c);
+  };
+  const setMode = (m: BrowseMode) => {
+    setModeState(m);
+    saveMode(m);
+  };
+  const setHideSeen = (on: boolean) => {
+    setHideSeenState(on);
+    store.set("motio.market.hideSeen", on ? "1" : "0");
+  };
+
+  const options = useQuery({ queryKey: ["market", "options"], queryFn: () => api.marketOptions() });
+  const market = useQuery({
+    queryKey: ["market", country, category],
+    queryFn: () => api.market(country, category),
+    refetchInterval: (q) => (q.state.data?.reading ? 2_000 : 60_000),
+  });
+  const refresh = async () => {
+    await api.market(country, category, true);
+    qc.invalidateQueries({ queryKey: ["market", country, category] });
+  };
+
+  const countries = options.data?.countries ?? ["FR", "DE", "VN", "US", "CN"];
+  const lists = market.data?.lists ?? [];
+  const reading = !!market.data?.reading;
+  const one = lists.find((l) => l.key.split(":")[0] === site);
+  const chosen = site === ALL ? lists : one ? [one] : lists;
+  const groups: BrowseGroup[] = chosen.map((l) => ({
+    key: l.key,
+    header: (
+      <div className="space-y-2">
+        <ListHeader list={l} onAll={site === ALL ? () => setSite(l.site) : undefined} />
+        <ListProblem list={l} youtubeKey={!!options.data?.youtube_key} facebookCookies={!!options.data?.facebook_cookies} />
+        {!l.error && !l.reading && !l.videos.length && <p className="text-sm text-muted-foreground">{t.market.empty}</p>}
+      </div>
+    ),
+    clips: site === ALL && mode === "grid" ? l.videos.slice(0, OVERVIEW) : l.videos,
+  }));
+
+  return (
+    <>
+      <TopBar>
+        <PageTitle>{t.nav.discover}</PageTitle>
+        <SectionTabs section="discover" />
+        <div className="ml-auto flex items-center gap-3">
+          <Button variant="outline" onClick={refresh} disabled={reading}>
+            {reading ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+            {reading ? t.market.reading : t.market.refresh}
+          </Button>
+        </div>
+      </TopBar>
+      <div className="mx-auto max-w-7xl space-y-5 p-6">
+        <p className="text-sm text-muted-foreground">{t.market.hint}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <div role="group" aria-label={t.market.country} className="flex flex-wrap gap-2">
+            {countries.map((c) => (
+              <FilterChip key={c} on={country === c} onClick={() => setCountry(c)}>
+                <span aria-hidden>{FLAGS[c]}</span>
+                {t.market.countries[c] ?? c}
+              </FilterChip>
+            ))}
+          </div>
+          {country !== "CN" && (
+            <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+              {t.market.category}
+              <Choice
+              label={t.market.category}
+              value={category}
+              onChange={setCategory}
+              options={Object.keys(options.data?.youtube_categories ?? { "0": "" }).map((id): [string, string] => [id, t.market.categories[id] ?? options.data?.youtube_categories[id] ?? id])}
+              className="h-10 w-52"
+              />
+            </label>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterChip on={site === ALL} onClick={() => setSite(ALL)}>
+            {t.market.all}
+          </FilterChip>
+          {lists.map((l) => (
+            <FilterChip key={l.key} on={site === l.site} onClick={() => setSite(l.site)} count={l.videos.length}>
+              {t.clips.sites[l.site] ?? l.site}
+            </FilterChip>
+          ))}
+          <div className="ml-auto flex items-center gap-4">
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Switch checked={hideSeen} onCheckedChange={setHideSeen} />
+              {t.browse.hideSeen}
+            </label>
+            <Segmented
+              label={t.clips.layout}
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "grid", label: t.browse.grid },
+                { value: "quick", label: t.browse.quick },
+              ]}
+              className="h-9"
+            />
+          </div>
+        </div>
+        {market.isLoading ? (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
+            {Array.from({ length: 8 }, (_, i) => (
+              <Skeleton key={i} className="aspect-[4/5] rounded-xl" />
+            ))}
+          </div>
+        ) : market.error ? (
+          <p className="text-sm text-destructive">{market.error.message}</p>
+        ) : (
+          <VideoBrowser key={`${country}:${category}:${site}`} api={api} groups={groups} mode={mode} hideSeen={hideSeen} />
+        )}
+      </div>
+    </>
+  );
+}

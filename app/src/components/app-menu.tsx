@@ -10,7 +10,7 @@ import { t, type Messages } from "@/i18n";
 type NavItem = { to: string; label: keyof Messages["nav"]; icon: typeof Compass; hue?: Hue; section?: SectionKey };
 /** The menu entries. Settings sits apart. A `section` entry holds several pages as tabs (Discover: Feed, Scan). */
 const NAV: NavItem[] = [
-  { to: "/clips", label: "discover", icon: Compass, hue: "amber", section: "discover" },
+  { to: "/market", label: "discover", icon: Compass, hue: "amber", section: "discover" },
   { to: "/picked", label: "picked", icon: BookmarkCheck, hue: "mint" },
 ];
 
@@ -105,7 +105,7 @@ function Logo() {
 export function AppMenu() {
   return (
     <nav aria-label={t.studio.mainNav} className="dock fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-2xl border bg-monitor/95 px-2 py-1.5 shadow-2xl backdrop-blur">
-      <NavLink to="/clips" title={t.appName} aria-label={t.appName} className="dock-brand flex size-10 shrink-0 items-center justify-center">
+      <NavLink to="/market" title={t.appName} aria-label={t.appName} className="dock-brand flex size-10 shrink-0 items-center justify-center">
         <Logo />
       </NavLink>
       <div className="dock-sep mx-1 h-8 w-px bg-border" />
