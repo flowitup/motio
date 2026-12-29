@@ -161,7 +161,8 @@ cd app/src-tauri && cargo clippy --locked --all-targets -- -D warnings && cd ../
 
 - Tests put data in a temp `MOTIO_DATA` (`tests/conftest.py`); never point them at the real `data/`.
 - `ruff format` and `cargo fmt` are not enforced (the code uses a 120-col style); don't reformat files.
-- Engine smoke: `uv run python -m motio engine --port 0 --token t` prints the ready line, then
+- Engine smoke: `uv run python -m motio engine --port 0 --token t` prints the ready line (or an `error` line and exits
+  when another engine already holds that data folder's `engine.lock`), then
   `curl -sS -H "Authorization: Bearer t" http://127.0.0.1:<port>/api/health`.
 - UI in a plain browser (no Tauri, e.g. cloud sessions with Playwright): run the engine as above, then
   `cd app && VITE_ENGINE_URL=http://127.0.0.1:<port> VITE_ENGINE_TOKEN=t pnpm dev` and open `http://localhost:1420`

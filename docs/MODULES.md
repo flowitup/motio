@@ -222,7 +222,11 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     player answers "Error 153" with no Referer and the macOS app's page (tauri://localhost) sends none (checked
     2026-12-28 in Chromium)
   - `__main__.py` CLI: `watch`, `check`, `clips`, `engine` (the default; the engine moves into its data folder first, since the
-    desktop app starts it in `C:\Windows\system32` or `/`, where a temp file cannot be written)
+    desktop app starts it in `C:\Windows\system32` or `/`, where a temp file cannot be written). Only one engine runs on
+    a data folder: it holds `engine.lock` there (`lock_data`, an OS lock that ends with the process), and a second one
+    prints `{"event": "error", "message": …}` in place of the ready line and exits with code 3; the app shows that
+    message. Two engines on one folder share one SQLite file: on Windows the app that the installer reopened after an
+    in-app update started its own engine next to the background one (2026-12-29)
 - `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Market by country, Following, Scan), Picked, Dub (a
   list and one page per film: player with the original or dubbed sound, lines, voices, captions and band, parts, log),
   a followed account's page, Settings, the in-app updater. Market, Following and Scan share one video browser
