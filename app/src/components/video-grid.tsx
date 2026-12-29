@@ -97,6 +97,11 @@ export function VideoCard({ clip, browse, tall, byline, heading }: { clip: Clip;
           <span className={cn("mt-[9px] line-clamp-2 text-[13.5px] leading-[19px] font-medium tracking-[-0.005em] text-pretty wrap-break-word", seen && !picked ? "text-ink-3" : "text-[#F1F2F5]")}>
             {title}
           </span>
+          {clip.title_vi && (
+            <span lang="vi" className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-pretty wrap-break-word text-ink-3">
+              {clip.title_vi}
+            </span>
+          )}
         </button>
         {byline && clip.uploader && <p className="mt-[3px] truncate text-[12.5px] leading-[17px] text-ink-3">{clip.uploader}</p>}
         <CardLine clip={clip} className={cn(byline && clip.uploader && "mt-0")} />
@@ -173,6 +178,11 @@ export function VideoHero({ clip, browse, first, onDub }: { clip: Clip; browse: 
         <h2 className="line-clamp-2 max-w-[24em] text-[19px] leading-[25px] font-semibold tracking-[-0.02em] text-balance wrap-break-word min-[1140px]:text-[23px] min-[1140px]:leading-[30px]">
           {clip.title || t.video.noTitle}
         </h2>
+        {clip.title_vi && (
+          <p lang="vi" className="mt-1 line-clamp-2 max-w-[30em] text-[14px] leading-5 text-[#D3D5DC]">
+            {clip.title_vi}
+          </p>
+        )}
         <p className="mt-[5px] line-clamp-2 text-[13.5px] leading-5 text-[#E0E1E6]">{sentence(clip)}</p>
         <div className="pointer-events-auto mt-3.5 flex items-center gap-2">
           <Button onClick={() => browse.togglePick(clip)} aria-pressed={picked} className={cn(picked && "bg-rise text-on-rise not-disabled:hover:bg-rise/90")}>

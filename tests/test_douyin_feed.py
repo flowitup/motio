@@ -115,6 +115,24 @@ def test_featured_reads_its_own_feed_and_follows_like_the_home_feed(feed, monkey
     assert {r["id"] for r in db.list_clips("new", wid)} == {"douyin:7000000000000000031", "douyin:7000000000000000032"}
 
 
+def test_featured_is_read_with_the_owners_douyin_cookies_when_set(feed, monkeypatch):
+    seen = []
+
+    async def featured(index, cookies=None):
+        seen.append(cookies)
+        return {"aweme_list": [_post("7000000000000000041")]}
+
+    monkeypatch.setattr(douyin_feed, "_featured_page", featured)
+    monkeypatch.setattr(douyin_feed, "_cookies", lambda: {"sessionid": "x", "ttwid": "t"})
+    assert douyin_feed.signed_in()
+    douyin_feed.fetch("douyin:featured")
+    assert seen and all(c == {"sessionid": "x", "ttwid": "t"} for c in seen)
+    monkeypatch.setattr(douyin_feed, "_cookies", lambda: {})
+    seen.clear()
+    douyin_feed.fetch("douyin:featured")
+    assert seen and all(c is None for c in seen)  # a visitor: the anonymous session
+
+
 def test_a_row_downloads_like_any_douyin_link():
     assert douyin.find_id("https://www.douyin.com/video/7000000000000000001") == "7000000000000000001"
 

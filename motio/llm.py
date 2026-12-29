@@ -1,7 +1,8 @@
 """LLM adapter: every call goes to the Anthropic API (Messages API, `ANTHROPIC_API_KEY` in Settings or .env).
 
-Motio calls Claude only to translate a film it dubs (motio/dub.py, owner 2026-12-29) and to suggest the parts of a
-dubbed film worth cutting out. `LLM_MODEL` in Settings picks the model (default Claude Opus 5.5); short names (`sonnet`,
+Motio calls Claude only to translate a film it dubs (motio/dub.py, owner 2026-12-29), to suggest the parts of a
+dubbed film worth cutting out, and to put the Market's Douyin and Bilibili titles into Vietnamese (translate.py, owner
+2026-12-29). `LLM_MODEL` in Settings picks the model (default Claude Opus 5.5); short names (`sonnet`,
 `opus`, `haiku`) from older settings still work. The ideas themselves are judged by the Content project, not here.
 """
 import json

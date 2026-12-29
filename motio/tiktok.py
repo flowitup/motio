@@ -248,7 +248,10 @@ TRENDING_SCRIPT = r"""
 })()
 """
 TRENDING_PER_TAG = 60  # read per hashtag: most are dropped by the checks below
-TRENDING_DAYS = 30
+# A tag page shows the hashtag's most viewed videos of all time, so a month-old video with millions of views led the
+# list over this week's (owner, 2026-12-29: "nó không đúng với các trending hiện nay"). Keep the last 10 days and rank
+# by views per hour since posting, so what is rising now comes first.
+TRENDING_DAYS = 10
 # TikTok's own LIVE promotion: in Vietnam the top hashtags for a visitor were #liveiseasy and #justgolive (2026-12-28),
 # whose videos are mostly paid partnership ads of the LIVE programme, from any country
 _PROMO = re.compile(r"#(paidpartnership|liveincentiveprogram|justgolive|liveiseasy|golivegrowfast)", re.I)
@@ -297,8 +300,15 @@ def trending_tags(country: str) -> list[str]:
     return tags
 
 
+def _per_hour(row: dict, now: float | None = None) -> float:
+    """Views per hour since the video was posted (at least one hour old, so a fresh video is not inflated)."""
+    age = (now or time.time()) - (_num(row.get("pubdate")) or 0)
+    return (row.get("views") or 0) / max(age / 3600, 1.0)
+
+
 def trending_videos(country: str, take: int = 30, lang: str | None = None) -> list[dict]:
-    """The videos of the hashtags trending on TikTok in `country`, most viewed first, each with `category` = "#tag".
+    """The videos of the hashtags trending on TikTok in `country`, fastest growing first (views per hour), each with
+    `category` = "#tag".
     Only videos of the last TRENDING_DAYS days, no LIVE ads, and with `lang` (ISO 639-1) only those whose text TikTok
     detected as that language: a tag page is the same in every country, so a hashtag like #merrychristmas brings videos
     from everywhere. FeedError when nothing is left, naming the hashtags, rather than filling the list with others."""
@@ -318,7 +328,7 @@ def trending_videos(country: str, take: int = 30, lang: str | None = None) -> li
                 picked.append((x[0], x[1], card, tag))
     rows = [({**r, "category": f"#{tag}"}) for (*_, tag), r in zip(picked, read([x[:3] for x in picked]), strict=True)
             if r]
-    rows.sort(key=lambda r: r.get("views") or 0, reverse=True)
+    rows.sort(key=_per_hour, reverse=True)
     if not rows:
         raise FeedError(tr("TikTok's trending hashtags for {country} ({tags}) had no recent video in its language",
                            country=country, tags=", ".join(f"#{t}" for t in tags)))

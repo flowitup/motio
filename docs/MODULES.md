@@ -152,8 +152,11 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     cookies are set if they exist, never needed. Followed as kind `search`, site `tiktok` (`#tag` or the tag link); the Market's `trending_videos(country)` reads the 3 hashtags TikTok
     Creative Center's hashtag tab shows a visitor for a country (its video tab falls back to the US and asks for a login
     since 12/2026, checked from a home connection), then each hashtag's tag page the same way (60 videos each). A tag page is the same in every country and TikTok gives a visitor no country per video (`locationCreated` empty), so the
-    Market keeps only videos of the last 30 days whose text TikTok detected as the country's language (`textLanguage`,
-    `market.LANGUAGE`), drops TikTok's LIVE paid-partnership ads (`_PROMO`), and sorts by views; when nothing is left it
+    Market keeps only videos of the last 10 days whose text TikTok detected as the country's language (`textLanguage`,
+    `market.LANGUAGE`), drops TikTok's LIVE paid-partnership ads (`_PROMO`), and sorts by views per hour since posting
+    (a tag page lists the hashtag's all-time top, so by total views month-old videos led; owner 2026-12-29: "nó không
+    đúng với các trending hiện nay"). A visitor gets no per-country video chart (Creative Center: 3 hashtags; Explore:
+    a mixed-country feed), so this stays "rising in this week's 3 hashtags", not TikTok's own trending; when nothing is left it
     says so with the hashtags, never fills the list with other videos (owner, 2026-12-28: Vietnam showed French LIVE ads
     152 days old, because the visitor's top hashtags there were #liveiseasy and #justgolive)
   - `watch.py` followed YouTube channels/playlists, Bilibili spaces, TikTok accounts (`tiktok.com/@name` or a bare
@@ -191,8 +194,11 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     2026-12-29: "tôi cần cứ kéo xuống (scroll down) thì load liên tục như douyin top pick", "cả ở phần thị trường
     nữa"): `POST /api/market/more {key}` → `market.more` appends the next videos to one list (`db.market_append`,
     ranks go on, none counts as new or moved): YouTube deeper into its chart (200 at most), Bilibili its next popular
-    page, Douyin 精选 another round of its feed; TikTok and Facebook have no more; a list holds 300 at most and the
-    next scheduled read starts it over. `youtube_api.search` is
+    page, Douyin 精选 another round of its feed with the owner's douyin.com cookies (a visitor gets the same ~25 picks
+    on every read, checked 2026-12-29 on the cloud, a Mac and the owner's PC: refresh_index 1-40 and presented_ids
+    brought no more, so without cookies it ends at once and says why in `note`); TikTok and Facebook have no more; a list
+    holds 300 at most and the next scheduled read starts it over. The Douyin and Bilibili lists get a Vietnamese line
+    under each title (`translate.py`, below). `youtube_api.search` is
     the YouTube keyword search in one country (`search.list regionCode= relevanceLanguage=`, 100 units), which Scan uses
     when a key is set. The key goes in the query string to googleapis.com only; an error carries Google's reason, never
     the URL
@@ -259,7 +265,10 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     with `PageHead`, `Section`, `Chip` and the shared form/button controls; no legacy Studio parts remain
   - `separate.py` MDX-Net ONNX (UVR-MDX-NET-Inst_HQ_3, sha256 in the code) for the background without voices,
     downloaded once to `data/models/` · `llm.py` Claude through the `anthropic` SDK (`ANTHROPIC_API_KEY`, `LLM_MODEL`),
-    used only by `dub.py` · `tts.py` ElevenLabs (`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`) ·
+    used only by `dub.py` and `translate.py` · `translate.py` Vietnamese titles for the Market's Douyin and Bilibili
+    videos (owner, 2026-12-29: "sẽ có dòng chữ nhỏ tiếng việt dưới titre mỗi video", by "Claude Haiku, dùng khoá lồng
+    tiếng"): after a read or a "more" of those lists, the titles with no `clip.title_vi` go to Claude Haiku 40 at a time
+    and are kept, so each is translated once; no key or a failure only leaves the line out · `tts.py` ElevenLabs (`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`) ·
     `captions.py` caption strips drawn with Pillow · `subtitles.py` `.srt` with French typography
   - `connector.py` + `connector_auth.py` the connector for Claude (owner, 2026-12-25: videos are made in a Claude project,
     Motio only finds and hands them over; served from the home PC through Tailscale Funnel since 2026-12-29, or a server): an MCP server (official `mcp` SDK, Streamable HTTP) inside
