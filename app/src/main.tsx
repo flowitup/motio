@@ -8,9 +8,6 @@ import { EngineProvider } from "./lib/engine";
 import { UpdaterProvider } from "./lib/updater";
 import "./index.css";
 
-// The look (data-theme + .dark on <html>) is set when lib/theme loads, before the first paint.
-import "./lib/theme";
-
 /** Switching language rebuilds the screens so every string is read again. */
 function Root() {
   const lang = useLang();

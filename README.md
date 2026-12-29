@@ -1,13 +1,13 @@
 # Motio
 
-A personal desktop app (macOS, Windows) that finds video ideas. It follows channels and accounts, reads trending lists
-and scans keywords on Douyin, Bilibili, YouTube, TikTok, Facebook, AcFun and Pear Video, and hands the videos you pick
-to a Claude project through its connector (MCP). The Claude project makes the French videos; Motio makes none.
+A personal desktop app (macOS, Windows) that finds video ideas. It reads trending lists, follows accounts and scans
+keywords on YouTube, TikTok, Facebook, Douyin and Bilibili, and hands the videos you pick to a Claude project through
+its connector (MCP). The Claude project makes the French videos; Motio itself only dubs whole films into French.
 
-**Flow:** follow / trending / scan (yt-dlp, Douyin through f2) → Feed → *Pick for Content* → the Claude project lists
-the picked videos, downloads them with their subtitles, and makes the video.
+**Flow:** Market / Following / Scan (yt-dlp, Douyin through f2) → *Pick* → the Claude project lists the picked videos,
+downloads them with their subtitles, and makes the video.
 
-The app UI is English or Vietnamese (Settings → Language).
+The app UI is English or Vietnamese (Settings → General).
 
 ## Quick start
 
@@ -20,8 +20,8 @@ cd app && pnpm install
 pnpm tauri dev                # needs Rust; the app starts the engine with uv
 ```
 
-The app finds `uv` on PATH, `~/.local/bin`, `~/.cargo/bin` and Homebrew (`MOTIO_UV` overrides). Settings → *Remote
-engine* points the app at an engine on another machine (URL + token).
+The app finds `uv` on PATH, `~/.local/bin`, `~/.cargo/bin` and Homebrew (`MOTIO_UV` overrides). Settings → App & engine
+→ *Another computer* points the app at an engine on another machine (address + token).
 
 **Installed app:** download the `.dmg` / `.msi` from GitHub Releases. The installers are not code-signed: on macOS use
 System Settings → Privacy & Security → *Open Anyway*; on Windows, *More info* → *Run anyway*. The app updates itself
@@ -29,23 +29,22 @@ from published releases. No API key is needed.
 
 ## What it does
 
-- **Market**: what is trending now in one country (France, Germany, Vietnam, US, China): YouTube's most popular
-  videos (your own free YouTube API key), the videos of TikTok's top hashtags in that country, the Reels Facebook suggests to your account
-  (cookies.txt), Bilibili and Douyin for China, with each video's rank and how it moved.
-- **Following**: new videos from followed YouTube channels and playlists, Bilibili spaces, TikTok and Douyin
-  accounts, Facebook Pages and saved searches, plus trending lists (Bilibili rankings and tags, Douyin's hot board,
-  Featured tab and home feed, AcFun, Pear Video).
-- **Scan**: one box for words, a `#tag` or a link, a country and the platforms; posted in the last 30 days and
-  hottest first by default; follow the keyword or account, or export a CSV.
-- Market, Following and Scan show large covers or one video at a time with a player inside the app; Space previews,
-  J / K move, P picks for Content, X skips. Seen and skipped videos are hidden.
+- **Market**: what is trending now, one platform at a time: YouTube's most popular videos (your own free API key) and
+  TikTok's top hashtags in France, Germany, Vietnam or the US, the Reels Facebook suggests to your account
+  (cookies.txt), Douyin's Top picks and Bilibili's popular list. Videos and topics that are picking up stand out in
+  green.
+- **Following**: the new videos of the accounts you follow (YouTube, TikTok, Bilibili, Douyin, Facebook Pages), and each
+  account's videos by day.
+- **Scan**: one box for a keyword, a `#hashtag` or an account's link, read on several platforms at once; filter, follow
+  the account, or save a CSV.
+- All three show many small covers a row and load more as you scroll. A click plays the video inside the app; J / K
+  move, P picks, X skips. Opened and skipped videos are hidden.
 - **Connector for Claude**: an MCP server inside the engine (off by default). A Claude project signs in with a password
   and can list new and picked videos, pick one, and get a download link. It never posts, deletes, changes a setting or
   spends money. Runbook: [docs/CONNECTOR.md](docs/CONNECTOR.md).
 - **French dub**: dub a whole film into French (Whisper listens, Claude translates, ElevenLabs reads, the film's own
-  music and sounds kept), check and change the lines before the voice is paid for, then cut the dubbed film into
-  parts (tall 1080×1920 or the film's own frame). A picked video has a Dub button; Content gets the films through the
-  connector.
+  music and sounds kept), check and change the lines before the voice is paid for, then cut the dubbed film into parts
+  (tall 1080×1920 or the film's own frame). Every video has a Dub button; Content gets the films through the connector.
 
 Details: [docs/FEATURES.md](docs/FEATURES.md).
 
@@ -74,8 +73,8 @@ Settings changed in the app go to `data/settings.json` and override `.env`; they
 | `WHISPER_MODEL` | Whisper model for the dub (`small` by default) |
 | `MOTIO_FFMPEG`, `MOTIO_FFPROBE`, `MOTIO_DENO`, `MOTIO_CHROME` | Binary paths if not on PATH |
 
-Data (SQLite, cache, the connector's downloads, dubs) lives in `data/`; packaged builds use
-`~/Library/Application Support/Motio` (macOS) or `%APPDATA%\Motio` (Windows).
+Data (SQLite, cache, the connector's downloads, dubs) lives in `data/`; packaged builds use `~/Library/Application
+Support/Motio` (macOS) or `%APPDATA%\Motio` (Windows).
 
 ## Engine API
 

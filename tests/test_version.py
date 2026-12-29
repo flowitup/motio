@@ -1,4 +1,4 @@
-"""One release number everywhere: the app, the Rust crate and the engine (Settings → Engine status shows the engine's,
+"""One release number everywhere: the app, the Rust crate and the engine (Settings → App & engine shows the engine's,
 which is how an out-of-date remote engine shows)."""
 import json
 import re

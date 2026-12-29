@@ -241,7 +241,7 @@ def _run(executable: Path, profile: Path, url: str, script: str, timeout: float,
         session = _Session(_page_socket(port), timeout)
         session.call("Page.enable")
         session.call("Runtime.enable")
-        if cookies:  # the owner's own login for this one site (Settings → Browser cookies), never another site's
+        if cookies:  # the owner's own login for this one site (Settings → Advanced), never another site's
             session.call("Network.enable")
             session.call("Network.setCookies", cookies=cookies)
         if before:  # runs in the page before its own scripts (to keep copies of what the page itself loads)

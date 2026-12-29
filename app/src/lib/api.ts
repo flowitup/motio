@@ -284,7 +284,8 @@ export type Dub = {
   background: string | null;
   parts: DubPart[];
   log: { at: number; text: string }[];
-  urls: { film: string | null; srt: string | null; source_file: string | null };
+  /** Signed links; `cover` is a still of the film. */
+  urls: { film: string | null; srt: string | null; source_file: string | null; cover: string | null };
   /** The original film's copy in the owner's Google Drive ("off": Drive not signed in when the dub ran). */
   drive: { status: "copied" | "failed" | "off"; folder?: string; link?: string; error?: string } | null;
   script?: DubLine[];

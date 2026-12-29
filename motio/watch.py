@@ -56,7 +56,7 @@ UNSUPPORTED = ("Only YouTube channels and playlists, Bilibili spaces, Facebook P
                "TikTok hashtags or search keywords can be followed")
 DROPPED_SITE = "Motio no longer reads {site}: remove this source"
 BILI_BLOCKED = ("Bilibili blocks requests without a login: pick a browser or set a cookie file in "
-                "Settings → Browser cookies")
+                "Settings → Advanced")
 _BLOCK = re.compile(r"\b(412|352|401)\b")
 
 # Bilibili: số av → mã BV (thuật toán công khai của Bilibili), để cùng một video từ tìm kiếm (av) và không gian (BV)

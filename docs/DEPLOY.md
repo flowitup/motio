@@ -81,7 +81,7 @@ echo 'YTDLP_COOKIES_FILE=/data/cookies/cookies.txt' >> .env   # hoặc sửa dò
 docker compose up -d engine
 ```
 
-Hoặc nhập đường dẫn đó ở app → Cài đặt → "File cookie" (app kiểm tra file đọc được). File này là phiên đăng nhập
+Hoặc nhập đường dẫn đó ở app → Cài đặt → Nâng cao → "File cookie (cookies.txt)" (app kiểm tra file đọc được). File này là phiên đăng nhập
 của bạn: không đưa vào repo, không gửi cho ai. Engine không cho tải nó qua `/media` hay connector. Khi cookie hết
 hạn, chép file mới đè lên như trên.
 
@@ -135,14 +135,14 @@ Lưu ý khi app developer chưa được duyệt:
 
 ## 6b. Connector cho Claude
 
-Mặc định tắt. Bật bằng app (Cài đặt → Đăng bài → Connector) hoặc `.env` (`CONNECTOR_ENABLED=true`,
+Mặc định tắt. Bật bằng app (Cài đặt → Content) hoặc `.env` (`CONNECTOR_ENABLED=true`,
 `CONNECTOR_PASSWORD=` ít nhất 12 ký tự; `CONNECTOR_URL` trống = `https://$MOTIO_DOMAIN`) rồi `docker compose up -d engine`.
 Trên claude.ai → Settings → Connectors → Add custom connector, dán `https://motio.<domain>/mcp`, đăng nhập bằng mật
 khẩu connector. Chi tiết: `docs/CONNECTOR.md`.
 
 ## 7. App desktop
 
-Settings → Engine → chế độ **Remote engine**, URL `https://motio.<domain>`, Token = `MOTIO_TOKEN`.
+Cài đặt → App & engine → **Máy khác**, địa chỉ `https://motio.<domain>`, Token = `MOTIO_TOKEN`.
 Trang một dự án đã xong có thẻ **Posting (Postiz)**: chọn kênh, rồi **Draft** (duyệt trong Postiz),
 **Schedule** (Postiz tự đăng đúng giờ) hoặc **Post now**. Các lần gửi được ghi vào nhật ký dự án.
 

@@ -18,11 +18,7 @@ const sets: Record<Kind, Set<string>> = { seen: new Set(load("seen")), skipped: 
 let version = 0;
 const listeners = new Set<() => void>();
 
-export function remember(kind: Kind, id: string) {
-  const set = sets[kind];
-  if (set.has(id)) return;
-  set.add(id);
-  const ids = [...set].slice(-KEEP);
+function save(kind: Kind, ids: string[]) {
   sets[kind] = new Set(ids);
   try {
     localStorage.setItem(`motio.browse.${kind}`, JSON.stringify(ids));
@@ -31,6 +27,15 @@ export function remember(kind: Kind, id: string) {
   }
   version++;
   listeners.forEach((f) => f());
+}
+
+export function remember(kind: Kind, id: string) {
+  if (!sets[kind].has(id)) save(kind, [...sets[kind], id].slice(-KEEP));
+}
+
+/** Take marks back (a skip undone, hidden videos shown again). */
+export function forget(kind: Kind, ...ids: string[]) {
+  if (ids.some((id) => sets[kind].has(id))) save(kind, [...sets[kind]].filter((x) => !ids.includes(x)));
 }
 
 export const isSeen = (id: string) => sets.seen.has(id);

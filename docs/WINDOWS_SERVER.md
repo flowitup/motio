@@ -55,8 +55,8 @@ Các lệnh khác: `.\motio-server.ps1 -Status` (trạng thái tác vụ + engin
 
 ## 3. Nối Mac
 
-1. Mac: Cài đặt → Engine → **Engine từ xa**, URL `http://100.x.y.z:8765`, Token như script in ra → Áp dụng.
-2. Thẻ "Tình trạng engine" phải hiện OS **Windows**, `data` là `D:\Motio\data` và dòng **Ổ đĩa** còn bao nhiêu.
+1. Mac: Cài đặt → App & engine → **Máy khác**, địa chỉ `http://100.x.y.z:8765`, Token như script in ra → Áp dụng.
+2. Mục "Máy chạy engine" phải hiện hệ điều hành **Windows**, thư mục dữ liệu là `D:\Motio\data` và dòng **Ổ đĩa** còn bao nhiêu.
 3. Nhập lại các khoá (Claude nếu dùng API, ElevenLabs, fal, Postiz) trong Cài đặt: chúng được lưu trong
    `settings.json` của máy Windows, không phải trên Mac. Muốn máy chủ tự cập nhật tin và tự làm video thì đặt
    "Tự cập nhật … mỗi N phút" (mặc định tắt trên bản desktop).
@@ -76,10 +76,10 @@ mã hoá cookie khiến yt-dlp không đọc được. Cách ổn định hơn l
    Netscape; chỉ chọn bilibili.com / x.com).
 2. Chép file sang máy Windows, **ngoài thư mục dữ liệu**, ví dụ `D:\Motio\cookies.txt` (Taildrop:
    `tailscale file cp cookies.txt <tên-máy-windows>:`).
-3. Cài đặt → **File cookie (cookies.txt)** → nhập đường dẫn trên máy Windows → Lưu. Engine kiểm tra file đọc được rồi mới lưu.
+3. Cài đặt → Nâng cao → **File cookie (cookies.txt)** → nhập đường dẫn trên máy Windows → Lưu. Engine kiểm tra file đọc được rồi mới lưu.
 
 Dùng cho: link dán tay (mọi trang), tìm kiếm và tải video Bilibili, danh sách Bilibili ở trang "Video mới". Được ưu tiên
-hơn "Cookie trình duyệt"; YouTube tự tìm không dùng cookie. Cookie hết hạn thì xuất lại và chép đè. Engine dùng bản sao
+hơn "Trình duyệt đã đăng nhập"; YouTube tự tìm không dùng cookie. Cookie hết hạn thì xuất lại và chép đè. Engine dùng bản sao
 tạm (yt-dlp ghi lại file khi đóng) nên file gốc không bị sửa, và `/media` không bao giờ phục vụ file này. Coi nó như
 mật khẩu. Douyin không cần cookie: engine lấy video công khai bằng f2 (xem `docs/DOUYIN_F2.md`; chưa thử trên Windows, và
 engine phải là bản 0.7.13 trở lên); cookie chỉ là đường dự phòng
@@ -93,7 +93,7 @@ Stop-ScheduledTask "Motio engine"; Start-ScheduledTask "Motio engine"   # khởi
 ```
 
 - **Cập nhật:** app Mac tự cập nhật, engine Windows thì không. Cài MSI mới trên Windows (hoặc mở app Motio trên Windows →
-  Cài đặt → Cập nhật), rồi chạy lại `motio-server.ps1` (nó dừng engine cũ, ghi lại tác vụ). Giữ hai máy cùng phiên bản.
+  Cài đặt → App & engine → Cập nhật), rồi chạy lại `motio-server.ps1` (nó dừng engine cũ, ghi lại tác vụ). Giữ hai máy cùng phiên bản.
 - **Windows tự khởi động lại** (Windows Update, mất điện): cần tự đăng nhập; tác vụ chạy lại khi đăng nhập. Dự án đang chạy
   lúc đó bị đánh dấu thất bại khi engine lên lại: mở dự án → Chạy lại.
 - **Một việc một lúc:** engine dựng một video mỗi lần; Mac đóng hay mất mạng không làm dừng việc đang chạy.

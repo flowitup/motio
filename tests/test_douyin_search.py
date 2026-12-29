@@ -114,7 +114,7 @@ def test_login_refusal_says_where_to_set_the_cookies(api):
     api["pages"] = [{"status_code": 2483, "status_msg": "请先登录，再继续搜索吧"}]
     with pytest.raises(douyin_feed.FeedError, match="login before it shows search results"):
         douyin_feed._search_api("美食")
-    with pytest.raises(douyin_feed.FeedError, match="Settings → Browser cookies"):
+    with pytest.raises(douyin_feed.FeedError, match="Settings → Advanced"):
         douyin_feed._search_api("美食")
 
 

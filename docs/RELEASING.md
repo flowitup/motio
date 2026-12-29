@@ -33,7 +33,7 @@ finding a macOS runner: that queue is GitHub's and can take from a few minutes t
 
 ## Auto-update
 
-Settings → *Update app*: the app checks GitHub Releases on launch and on *Check for updates*, verifies the
+Settings → App & engine → *Updates*: the app checks GitHub Releases on launch and on *Check for updates*, verifies the
 signature, installs and restarts. Only published releases are offered. The repo is public, so no token is needed;
 the app reads `releases/latest/download/latest.json`.
 

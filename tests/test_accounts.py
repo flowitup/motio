@@ -304,19 +304,25 @@ def test_scan_reports_a_search_refusal_as_the_line_error(monkeypatch):
     assert len(v["errors"]) == 1 and "login" in v["errors"][0]
 
 
-def test_scan_can_be_stopped(monkeypatch):
+def test_a_stopped_scan_ends_at_once_and_drops_what_the_read_under_way_brings(monkeypatch):
     import threading
-    gate = threading.Event()
+    gate, left = threading.Event(), threading.Event()
 
     def slow(site, mode, line, limit, offset=0):
         gate.wait(5)
-        return []
+        left.set()
+        return [{"id": "douyin:1", "site": "douyin", "url": "https://www.douyin.com/video/1", "title": "late"}]
 
     monkeypatch.setattr(scan, "_read", slow)
     job = scan.start("douyin", "account", f"{SEC}\n{SEC}2", 50)
-    assert scan.stop(job["id"])["status"] == "running"
+    stopped = scan.stop(job["id"])
+    assert stopped["status"] == "stopped" and stopped["finished_at"] and not stopped["more"]
     gate.set()
-    assert _wait(job["id"])["status"] == "stopped"
+    assert left.wait(5)
+    for t in threading.enumerate():
+        if t.name == "motio-scan":
+            t.join(5)
+    assert scan.view(job["id"]) == stopped
 
 
 def test_scan_next_batch_reads_from_the_offset_and_keeps_the_rows(monkeypatch):
@@ -339,6 +345,8 @@ def test_scan_next_batch_reads_from_the_offset_and_keeps_the_rows(monkeypatch):
     assert [r["title"] for r in second["rows"]] == [f"t{i}" for i in range(20)]  # nothing new past 4: kept rows only
     assert not second["more"]
     assert asked[0] == ("美食", 20, 0) and asked[-1] == ("美食", 20, 20)
+    with pytest.raises(KeyError):  # the next batch takes its place: it must not push another platform's scan out
+        scan.view(first["id"])
 
 
 def test_scan_offset_reaches_each_reader(monkeypatch):

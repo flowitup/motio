@@ -9,7 +9,7 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
       data-slot="textarea"
       aria-labelledby={labelledBy}
       className={cn(
-        "flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-background px-3 py-2 text-[13px] transition-colors placeholder:text-muted-foreground/80 focus-visible:border-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan disabled:cursor-not-allowed disabled:border-dashed disabled:text-muted-foreground aria-invalid:border-destructive",
+        "flex field-sizing-content min-h-16 w-full rounded-[10px] bg-fill px-3 py-2.5 text-sm transition-colors placeholder:text-ink-3 hover:bg-white/11 focus-visible:bg-white/11 focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:outline-2 aria-invalid:outline-offset-0 aria-invalid:outline-danger",
         className
       )}
       {...props}

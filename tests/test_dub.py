@@ -221,6 +221,9 @@ def test_whole_film_is_dubbed_after_the_review_then_edited_and_cut(fakes):
     assert d["meta"]["lines"] == 3 and d["meta"]["credits"] == d["meta"]["chars"] > 0
     assert d["title"] == "Le repas" and not fakes["tts"]  # nothing read before the owner says so
     assert d["meta"]["drive"] == {"status": "off"}  # no Google sign-in in tests: the dub goes on
+    cover = config.DATA / d["meta"]["cover"]  # a still of the film for the app's list
+    assert cover.parent == dub.folder(did) and dub.probe(cover)["width"] == 640
+    assert dub.view(d)["cover"] == d["meta"]["cover"]
 
     dub.run(did, "voice")
     d = dub.get(did)
@@ -274,6 +277,13 @@ def test_caption_track_lists_each_caption_with_its_time(tmp_path):
     assert sum(durations) == pytest.approx(6.0, abs=0.01)
     assert len(list(tmp_path.glob("cap_0*.png"))) == 2
     assert "Au revoir\u00a0!" in subtitles.srt(cues)
+
+
+def test_a_film_that_gives_no_still_has_no_cover(tmp_path):
+    did = dub.create("https://www.bilibili.com/video/BV1xx411c7mD")
+    broken = tmp_path / "film.mp4"
+    broken.write_bytes(b"not a film")
+    assert dub._cover(did, broken, 12.0) is None
 
 
 def test_a_failed_step_is_kept_and_the_dub_continues_from_it(monkeypatch):

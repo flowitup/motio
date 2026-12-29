@@ -1,94 +1,69 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* Neon Studio type: Space Grotesk (UI) and JetBrains Mono (numbers, ids, timecode), bundled so the app works offline.
-   Latin + Latin Extended cover French, Vietnamese its own file; Chinese uses the system font (PingFang SC / Microsoft YaHei). */
-@import "@fontsource/space-grotesk/latin-400.css";
-@import "@fontsource/space-grotesk/latin-ext-400.css";
-@import "@fontsource/space-grotesk/vietnamese-400.css";
-@import "@fontsource/space-grotesk/latin-500.css";
-@import "@fontsource/space-grotesk/latin-ext-500.css";
-@import "@fontsource/space-grotesk/vietnamese-500.css";
-@import "@fontsource/space-grotesk/latin-600.css";
-@import "@fontsource/space-grotesk/latin-ext-600.css";
-@import "@fontsource/space-grotesk/vietnamese-600.css";
-@import "@fontsource/space-grotesk/latin-700.css";
-@import "@fontsource/space-grotesk/latin-ext-700.css";
-@import "@fontsource/space-grotesk/vietnamese-700.css";
-@import "@fontsource/jetbrains-mono/latin-400.css";
-@import "@fontsource/jetbrains-mono/latin-ext-400.css";
-@import "@fontsource/jetbrains-mono/vietnamese-400.css";
-@import "@fontsource/jetbrains-mono/latin-500.css";
-@import "@fontsource/jetbrains-mono/latin-ext-500.css";
-@import "@fontsource/jetbrains-mono/vietnamese-500.css";
-@import "./themes.css";
-
-@custom-variant dark (&:is(.dark *));
+/* Be Vietnam Pro is the only typeface, bundled so the app works offline. Chinese falls back to the system's face. */
+@import "@fontsource/be-vietnam-pro/latin-400.css";
+@import "@fontsource/be-vietnam-pro/latin-ext-400.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-400.css";
+@import "@fontsource/be-vietnam-pro/latin-500.css";
+@import "@fontsource/be-vietnam-pro/latin-ext-500.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-500.css";
+@import "@fontsource/be-vietnam-pro/latin-600.css";
+@import "@fontsource/be-vietnam-pro/latin-ext-600.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-600.css";
+@import "@fontsource/be-vietnam-pro/latin-700.css";
+@import "@fontsource/be-vietnam-pro/latin-ext-700.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-700.css";
 
 @theme inline {
-    /* Fonts come from the theme (themes.css sets --ui-font, --display-font and --code-font). */
-    --font-sans: var(--ui-font), system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-heading: var(--display-font);
-    --font-mono: var(--code-font), ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-    --font-zh: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
+    --font-sans: 'Be Vietnam Pro', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+    --font-heading: var(--font-sans);
+    /* Codes, keys and file names only: numbers and times stay in the UI font. */
+    --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    /* The names shadcn's parts use. */
+    --color-background: var(--ground);
+    --color-foreground: var(--ink);
+    --color-card: var(--panel);
+    --color-card-foreground: var(--ink);
+    --color-popover: var(--menu);
+    --color-popover-foreground: var(--ink);
     --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    /* Studio surfaces: the fill ladder is the only depth (no shadows). */
+    --color-primary-foreground: var(--on-primary);
+    --color-secondary: var(--fill);
+    --color-secondary-foreground: var(--ink);
+    --color-muted: var(--fill);
+    --color-muted-foreground: var(--ink-3);
+    --color-accent: var(--fill);
+    --color-accent-foreground: var(--ink);
+    --color-destructive: var(--danger);
+    --color-border: var(--line);
+    --color-input: var(--fill);
+    --color-ring: var(--primary);
+    /* Motio's own. */
     --color-ground: var(--ground);
     --color-panel: var(--panel);
-    --color-strip: var(--strip);
     --color-raised: var(--raised);
-    --color-lift: var(--lift);
     --color-pressed: var(--pressed);
     --color-monitor: var(--monitor);
-    --color-hairline: var(--hairline);
-    --color-hairline-strong: var(--hairline-strong);
-    --color-field: var(--field);
-    --color-tint: var(--tint);
-    --color-on-hue: var(--on-hue);
-    --color-amber: var(--amber);
-    --color-on-amber: var(--on-amber);
-    --color-pink: var(--pink);
-    --color-primary-hover: var(--primary-hover);
-    --color-primary-pressed: var(--primary-pressed);
-    --color-on-pink: var(--on-pink);
-    --color-lime: var(--lime);
-    --color-violet: var(--violet);
-    --color-orange: var(--orange);
-    --color-blue: var(--blue);
-    --color-cyan: var(--cyan);
-    --color-cyan-hover: var(--cyan-hover);
-    --color-mint: var(--mint);
-    --color-coral: var(--coral);
+    --color-menu: var(--menu);
+    --color-blank: var(--blank);
+    --color-fill: var(--fill);
+    --color-fill-2: var(--fill-2);
+    --color-line: var(--line);
+    --color-ink: var(--ink);
+    --color-ink-2: var(--ink-2);
+    --color-ink-3: var(--ink-3);
+    --color-on-primary: var(--on-primary);
+    --color-rise: var(--rise);
+    --color-on-rise: var(--on-rise);
+    --color-rise-deep: var(--rise-deep);
+    --color-danger: var(--danger);
+    /* Older names, for the Optimize screen alone (components/optimize-parts.tsx). */
+    --color-cyan: var(--primary);
+    --color-cyan-hover: var(--ink-2);
+    --color-amber: var(--ink-2);
+    --color-lift: var(--fill-2);
+    --color-hairline: var(--line);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -96,123 +71,187 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+    --shadow-float: 0 18px 50px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.07);
+    --animate-rise-in: rise-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    --animate-fade: fade 0.18s;
+
+    @keyframes rise-in {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+    }
+    @keyframes fade {
+        from {
+            opacity: 0;
+        }
+    }
 }
 
-/* Direction "Neon Studio" (owner picked A of the 2026-10-19 colorful round: the dark editing suite, now with a hue per section).
-   Dark only: the app sets .dark on <html>. Every text pair was checked at 4.5:1 (controls 3:1). Hues: pink = primary action and
-   hot scores, amber = needs you, cyan = running / links / focus, mint = done, coral = failed; lime, violet, orange and blue only colour panels and chips. */
+/* One look, dark only (owner, 2026-12-29, design "D"; docs/DESIGN.md). The pictures carry the colour: grounds are three
+   near-black steps, text is white in three strengths, white is also the only button colour. Green means one thing, a video
+   that is rising (and the check on a picked one). Red is for what failed. Every pair was checked at 4.5:1. */
 :root {
     color-scheme: dark;
-    --ui-font: 'Space Grotesk';
-    --display-font: var(--ui-font);
-    --code-font: 'JetBrains Mono';
-    --tint: #FFFFFF; /* the colour of faint overlays (track of a meter, hover wash): white on dark, ink on light */
-    --on-hue: var(--ground); /* text on a solid running / done / failed fill */
-    --ground: #0F0D24;
-    --panel: #17143A;
-    --strip: #1B1745;
-    --raised: #1F1B4A;
-    --lift: #2A2560;
-    --pressed: #352F72;
-    --monitor: #0A0919;
-    --hairline: rgb(255 255 255 / 0.12);
-    --hairline-strong: rgb(255 255 255 / 0.22);
-    --field: #8A85B8;
-    --amber: #FFB224;
-    --on-amber: #1F1400;
-    --pink: #FF5CAA;
-    --primary-hover: #FF7DBD;
-    --primary-pressed: #E8408F;
-    --on-pink: #1A0716;
-    --cyan: #3FE0F5;
-    --cyan-hover: #9BEFFA;
-    --mint: #4DE8C2;
-    --coral: #FF7A6B;
-    --lime: #B8F34B;
-    --violet: #A99BFF;
-    --orange: #FF9A3D;
-    --blue: #5C9DFF;
-
-    --background: var(--ground);
-    --foreground: #F3F1FF;
-    --card: var(--panel);
-    --card-foreground: #F3F1FF;
-    --popover: var(--raised);
-    --popover-foreground: #F3F1FF;
-    --primary: var(--pink);
-    --primary-foreground: var(--on-pink);
-    --secondary: var(--raised);
-    --secondary-foreground: #F3F1FF;
-    --muted: var(--strip);
-    --muted-foreground: #B9B4E0;
-    --accent: var(--lift);
-    --accent-foreground: #F3F1FF;
-    --destructive: var(--coral);
-    --border: var(--hairline);
-    --input: var(--field);
-    --ring: var(--cyan);
-    --chart-1: var(--cyan);
-    --chart-2: var(--pink);
-    --chart-3: var(--mint);
-    --chart-4: var(--amber);
-    --chart-5: var(--violet);
-    --radius: 0.5rem;
-    --sidebar: var(--monitor);
-    --sidebar-foreground: #F3F1FF;
-    --sidebar-primary: var(--pink);
-    --sidebar-primary-foreground: var(--on-pink);
-    --sidebar-accent: var(--raised);
-    --sidebar-accent-foreground: #F3F1FF;
-    --sidebar-border: var(--hairline);
-    --sidebar-ring: var(--cyan);
+    --ground: #15161D;
+    --panel: #20222C;
+    --raised: #2B2D39;
+    --pressed: #444757;
+    --monitor: #0D0E13; /* behind a playing video */
+    --menu: #272935;
+    --blank: #23252F; /* a picture that has not loaded */
+    --fill: rgb(255 255 255 / 0.08); /* chips, inputs, quiet buttons */
+    --fill-2: rgb(255 255 255 / 0.14); /* the same, hovered */
+    --line: rgb(255 255 255 / 0.08);
+    --ink: #F5F6F8;
+    --ink-2: #C9CBD3;
+    --ink-3: #9599A6;
+    --primary: #FFFFFF;
+    --on-primary: #15161D;
+    --rise: #4FE0A2;
+    --on-rise: #07301D;
+    --rise-deep: #0A7448; /* rising, on a white chip */
+    --danger: #FF8F85;
+    --radius: 0.625rem;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
     }
   html {
     @apply font-sans;
     }
-  /* Body text is 13 / 20 px; the root stays 16 px so every Tailwind size (h-10 = 40 px) means what the design says. */
+  /* Body text is 14 / 20 px, figures all have one width; the root stays 16 px so h-10 is 40 px. */
   body {
-    @apply bg-background text-foreground;
-    font-size: 13px;
+    @apply bg-ground text-ink;
+    font-size: 14px;
     line-height: 20px;
+    font-feature-settings: 'tnum';
+    -webkit-font-smoothing: antialiased;
     }
-  /* Chinese text keeps its own face wherever it sits. */
-  :lang(zh) {
-    font-family: var(--font-zh);
-    }
-  /* The focus ring is always visible on keyboard focus (cyan, 2 px, offset 2 px). */
   :focus-visible {
-    outline: 2px solid var(--cyan);
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
     }
   ::selection {
-    background: rgb(63 224 245 / 0.3);
+    background: var(--rise);
+    color: var(--on-rise);
     }
-  a {
-    color: var(--cyan);
+  /* A number is typed, or moved with the up and down keys: macOS would draw its own light stepper in the field. */
+  input[type="number"] {
+    appearance: textfield;
     }
-  a:hover {
-    color: var(--cyan-hover);
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
     }
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgb(255 255 255 / 0.24) transparent;
+    scrollbar-color: #3A3D4B transparent;
     }
 }
 
-/* The project page's editing desk: a tall video keeps its whole frame and transport on screen, so it is sized by the
-   window's height (the width follows from 9:16) instead of filling the column. 430 px = title bar, timeline, the
-   monitor's caption strip and transport rows. */
-@media (min-width: 1180px) {
-  .desk-stage .monitor-frame[data-shape="tall"] {
-    height: max(280px, calc(100dvh - 430px));
-    max-width: 100%;
-    margin-inline: auto;
-  }
+/* The light behind a page: the open video's own picture, blown up and blurred, fading out to the right and down. */
+.glow {
+  height: 760px;
+  opacity: 0.3;
+  transition: opacity 0.4s;
+  mask-image: radial-gradient(78% 96% at 30% 6%, #000 0, rgb(0 0 0 / 0.78) 26%, rgb(0 0 0 / 0.42) 50%, rgb(0 0 0 / 0.14) 74%, transparent);
+}
+[data-scrolled] .glow {
+  opacity: 0.12;
+}
+/* Drawn small, then scaled: blurring a quarter-size picture costs a sixteenth of the work. */
+.glow > img {
+  position: absolute;
+  top: -45%;
+  left: -15%;
+  width: 32.5%;
+  height: 47.5%;
+  max-width: none;
+  transform: scale(4);
+  transform-origin: 0 0;
+  object-fit: cover;
+  object-position: 50% 35%;
+  filter: blur(20px) saturate(1.5) brightness(0.8);
+}
+.glow-viewer > img {
+  position: absolute;
+  top: -15%;
+  left: -15%;
+  width: 32.5%;
+  height: 32.5%;
+  max-width: none;
+  transform: scale(4);
+  transform-origin: 0 0;
+  object-fit: cover;
+  filter: blur(24px) saturate(1.6) brightness(0.5);
+}
+
+/* The page's head sticks to the top; its glass only shows once something scrolls under it. */
+.page-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(21 22 29 / 0.93); /* readable where the blur is not drawn */
+  backdrop-filter: blur(22px);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+[data-scrolled] .page-head::before {
+  opacity: 1;
+}
+
+/* The video grid counts its columns from its own width (a page may have a column beside it), many small covers a row
+   (owner, 2026-12-29). A hero takes three columns and two rows. */
+.video-grid-box {
+  container: video-grid / inline-size;
+}
+.video-grid {
+  --cols: 4;
+  --cols-tall: 5;
+  --hero-cols: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 22px 14px;
+}
+.video-grid[data-shape="tall"] {
+  grid-template-columns: repeat(var(--cols-tall), minmax(0, 1fr));
+}
+.video-grid > [data-hero] {
+  grid-column: span var(--hero-cols);
+  grid-row: span 2;
+}
+@container video-grid (min-width: 900px) {
+  .video-grid { --cols: 5; --cols-tall: 6; --hero-cols: 3; }
+}
+@container video-grid (min-width: 1064px) {
+  .video-grid { --cols: 6; --cols-tall: 7; }
+}
+@container video-grid (min-width: 1324px) {
+  .video-grid { --cols: 7; --cols-tall: 8; }
+}
+@container video-grid (min-width: 1584px) {
+  .video-grid { --cols: 8; --cols-tall: 10; }
+}
+@container video-grid (min-width: 1784px) {
+  .video-grid { --cols: 9; --cols-tall: 11; }
+}
+@container video-grid (min-width: 1984px) {
+  .video-grid { --cols: 10; --cols-tall: 12; }
+}
+
+/* A row that scrolls sideways fades out where it goes on. */
+.fade-right {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+}
+/* The lower part of a big picture melts into its text. */
+.melt {
+  backdrop-filter: blur(9px);
+  mask-image: linear-gradient(transparent, #000 60%);
 }
 
 /* Reduced motion: no transitions and no enter / exit animations; spinners stay, they are feedback. */
@@ -223,7 +262,9 @@
     transition-duration: 0.01ms !important;
     }
   [class*="animate-in"],
-  [class*="animate-out"] {
+  [class*="animate-out"],
+  [class*="animate-rise-in"],
+  [class*="animate-fade"] {
     animation-duration: 0.01ms !important;
     }
 }

@@ -89,14 +89,14 @@ cd app && pnpm install && cd ..              # only if touching the app
 | AcFun, Pear Video, Haokan, Xiaohongshu links (Kuaishou, Weibo dropped 2026-12-28) | `motio/feeds.py`, `motio/platforms.py`, `motio/haokan.py`; docs `docs/CN_PLATFORMS.md` |
 | Accounts and the Scan screen | `motio/accounts.py`, `motio/scan.py`, `/api/scan/*`, `app/src/pages/scan.tsx`; tests `tests/test_accounts.py` |
 | One source video downloaded (yt-dlp, cookies) | `motio/search.py` (`download`, `site_cookies`, `_own_cookie_copy`), `motio/bilibili_dl.py`; tests `tests/test_search.py` |
-| Connector for Claude (MCP, OAuth, signed `/dl` links) | `motio/connector.py`, `motio/connector_auth.py`, `CONNECTOR_*` settings, `ConnectorCard` in `app/src/pages/settings.tsx`; docs `docs/CONNECTOR.md`; tests `tests/test_connector.py`. SDK tools returning a dict give JSON text only (no structured content) |
+| Connector for Claude (MCP, OAuth, signed `/dl` links) | `motio/connector.py`, `motio/connector_auth.py`, `CONNECTOR_*` settings, `Connector` in `app/src/pages/settings.tsx`; docs `docs/CONNECTOR.md`; tests `tests/test_connector.py`. SDK tools returning a dict give JSON text only (no structured content) |
 | Settings layer | `motio/settings.py` (`KEYS`, `SECRETS`; `data/settings.json` over `.env`, read at call time) |
 | Paths, binaries, OS checks | `motio/config.py` (`which()`, `env()`, `flag()`, `IS_MAC`/`IS_WIN`) |
 | JSON API, the scheduled check | `motio/api.py` (`create_app(token, headless)`; `REFRESH_EVERY_MIN`) |
 | CLI / engine entrypoint | `motio/__main__.py` (`watch`, `check`, `clips`, `engine`) |
 | Engine messages the app shows | `motio/i18n.py` (`tr`, Vietnamese in `VI`, `UI_LANG`); `tests/test_i18n.py` |
-| Screens | `app/src/pages/{clips,account,scan,settings}.tsx`; Feed views `components/{clip-card,clip-views,trending-sources}.tsx` |
-| Menu (Discover = Feed / Scan as tabs) | `app/src/components/app-menu.tsx`, `app/src/components/section-tabs.tsx` |
+| Screens | `app/src/pages/{market,clips,account,scan,picked,dubs,dub,settings}.tsx` (`clips` = Following); what they share: `components/page.tsx` (head, tabs, chips, filters, search box), `video-grid.tsx`, `viewer.tsx`, `use-browse.ts` (cursor and keys), `endless.tsx`, `pick-bar.tsx`; the look: `app/src/index.css`, `docs/DESIGN.md` |
+| Menu (the column on the left) | `app/src/components/app-menu.tsx`, the shell in `app/src/App.tsx` |
 | UI API client + types | `app/src/lib/api.ts` |
 | UI strings | `app/src/i18n.ts` (`en` + `vi` catalogs, `t`, `setLang`, `useLang`) |
 | Engine connection (local/remote) | `app/src/lib/engine.tsx`, `app/src-tauri/src/engine.rs` |
@@ -114,7 +114,7 @@ cd app && pnpm install && cd ..              # only if touching the app
 - **No model call to judge ideas** (owner, 2026-12-28): the Content project judges them. How hot a video is comes from
   its own figures. The French dub (`motio/dub.py`, owner 2026-12-29) is the one place Motio calls Whisper, Claude and
   ElevenLabs, and only when the owner starts a dub in the app.
-- **Language.** The UI is English (default) or Vietnamese (Settings → Language). Every new UI string goes into **both**
+- **Language.** The UI is English (default) or Vietnamese (Settings → General). Every new UI string goes into **both**
   catalogs in `app/src/i18n.ts` (`vi: Messages`, so a missing one fails `pnpm build`); read `t.…` while rendering, never
   in a module-level constant. Every new engine message the app shows is English inside `tr("… {field}", field=…)` with
   its Vietnamese added to `i18n.VI` (`tests/test_i18n.py` fails otherwise). CLI help stays English. Code, identifiers,
@@ -167,6 +167,10 @@ cd app/src-tauri && cargo clippy --locked --all-targets -- -D warnings && cd ../
 - UI in a plain browser (no Tauri, e.g. cloud sessions with Playwright): run the engine as above, then
   `cd app && VITE_ENGINE_URL=http://127.0.0.1:<port> VITE_ENGINE_TOKEN=t pnpm dev` and open `http://localhost:1420`
   (already allowed by the engine's CORS). The updater card needs Tauri.
+- The real app on Linux (a cloud session too): with the packages of gate 3 and `mkdir -p
+  app/src-tauri/resources/motio-engine`, `pnpm tauri dev` or `pnpm tauri build --debug --no-bundle` opens it in
+  WebKitGTK, the closest there is to the Mac's WebKit (`xvfb-run` when there is no screen). `backdrop-filter` is not
+  drawn there and videos need GStreamer's codecs.
 - Say plainly what was not run (e.g. "not tested on Windows").
 
 ## 7. Ship fallback: commit → PR → CI → merge
@@ -211,7 +215,7 @@ Watch any run with `gh run list --workflow <file> --limit 3` and `gh run watch <
 ## 8. Release + in-app updates
 
 1. Bump the same number in `app/src-tauri/tauri.conf.json`, `app/package.json`, `app/src-tauri/Cargo.toml` (and the
-   `motio` entry of `Cargo.lock`) **and** `motio/__init__.py` (the engine reports it: Settings → Engine status shows it,
+   `motio` entry of `Cargo.lock`) **and** `motio/__init__.py` (the engine reports it: Settings → App & engine shows it,
    which is how an out-of-date remote engine shows; `tests/test_version.py` fails when they differ), add
    `docs/releases/vX.Y.Z.md`, PR, merge. The in-app update replaces only the engine inside the app: a remote engine
    (Hetzner, the Windows PC) is updated separately, and the notes say so.
@@ -225,9 +229,9 @@ Watch any run with `gh run list --workflow <file> --limit 3` and `gh run watch <
 3. The workflow leaves a **draft** Release with installers and `latest.json`. Installed apps only see an
    update once the owner **publishes** the draft.
 4. Installers are unsigned (Gatekeeper "Open Anyway" / SmartScreen "Run anyway") and **bundle the engine**
-   (PyInstaller onedir + static ffmpeg; Whisper, mlx on a Mac, came back with the dub on 2026-12-29). Settings → "Remote engine" (URL + token)
-   points the app at an engine on another machine, such as the Hetzner server.
-5. Updater: the app checks the latest published release on launch and from Settings → "Update app".
+   (PyInstaller onedir + static ffmpeg; Whisper, mlx on a Mac, came back with the dub on 2026-12-29). Settings → App & engine → "Another
+   computer" (address + token) points the app at an engine on another machine, such as the Hetzner server.
+5. Updater: the app checks the latest published release on launch and from Settings → App & engine.
    From 0.3.1 (PR #8, repo public) it reads `releases/latest/download/latest.json` with no token, and
    `latest.json` points at the tag's public download links. Publish a release only while the repo is public.
    (0.3.0 used a per-machine read-only token and API asset URLs; it still updates without one once public.)

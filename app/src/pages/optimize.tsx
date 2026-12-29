@@ -1,16 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Eye, Loader2, Plus, RotateCcw, Sparkles, Square, Trash2, Upload, X } from "lucide-react";
+import {
+  ArrowCounterClockwiseIcon as RotateCcw, CircleNotchIcon as Loader2, DownloadSimpleIcon as Download, EyeIcon as Eye,
+  PlusIcon as Plus, SparkleIcon as Sparkles, SquareIcon as Square, TrashIcon as Trash2, UploadSimpleIcon as Upload, XIcon as X,
+} from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Choice, Field } from "@/components/form";
-import { Section } from "@/components/section";
-import { LedLabel, PageTitle, TopBar, type ProjectStatus } from "@/components/studio";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge, Button, LedLabel, PageTitle, Section, Skeleton, Switch, TopBar, type ProjectStatus } from "@/components/optimize-parts";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useApi, type Api, type OptimizeJob, type OptimizeOptions, type OptimizeStatus, type OptimizeText } from "@/lib/api";
 import { clock } from "@/lib/timecode";

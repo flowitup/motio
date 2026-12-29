@@ -396,6 +396,8 @@ def test_app_pick_with_note_and_language(client):
     assert c["pick_note"] == "góc nhìn Pháp" and c["target_lang"] == "de" and c["pick_state"] == "waiting"
     c = client.post("/api/clips/bilibili:BV1aa/pick", headers=head).json()  # again: the note stays
     assert c["pick_note"] == "góc nhìn Pháp" and c["target_lang"] == "de"
+    c = client.post("/api/clips/bilibili:BV1aa/pick", json={"note": " "}, headers=head).json()  # emptied: gone
+    assert c["pick_note"] is None and c["target_lang"] == "de" and c["pick_state"] == "waiting"
 
 
 def test_trending_lists_are_listed_apart(client):

@@ -2,31 +2,27 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
+/* Every button is a pill. White is the one thing to do; the rest is a quiet fill, `glass` sits on a picture. */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-[13px] leading-4 font-semibold tracking-[0.005em] whitespace-nowrap transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan disabled:cursor-not-allowed disabled:border-dashed disabled:border-field disabled:bg-transparent disabled:text-muted-foreground aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-full text-sm font-semibold whitespace-nowrap transition-colors select-none disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed disabled:bg-lift",
-        outline:
-          "border-hairline-strong bg-raised text-foreground hover:bg-lift active:bg-pressed aria-expanded:bg-lift",
-        secondary:
-          "border-hairline-strong bg-raised text-foreground hover:bg-lift active:bg-pressed aria-expanded:bg-lift",
-        ghost: "text-foreground hover:bg-raised aria-expanded:bg-raised",
-        destructive:
-          "border-coral/50 bg-transparent text-destructive hover:bg-coral/12 active:bg-coral/18",
-        link: "text-cyan hover:text-cyan-hover",
+        default: "bg-primary text-on-primary not-disabled:hover:bg-[#E9EAEE]",
+        secondary: "bg-fill text-ink not-disabled:hover:bg-fill-2 aria-expanded:bg-fill-2",
+        glass: "bg-white/17 text-white backdrop-blur-md not-disabled:hover:bg-white/27",
+        ghost: "text-ink-2 not-disabled:hover:bg-fill not-disabled:hover:text-ink aria-expanded:bg-fill aria-expanded:text-ink",
+        destructive: "bg-danger/12 text-danger not-disabled:hover:bg-danger/20",
+        link: "rounded-md text-ink underline decoration-ink-3 underline-offset-4 not-disabled:hover:decoration-ink",
       },
       size: {
-        default:
-          "h-10 gap-2 px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
-        xs: "h-7 gap-1 px-2 text-xs [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 px-3 text-xs [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-11 gap-2 px-[18px]",
-        icon: "size-10",
-        "icon-xs": "size-7 [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8",
-        "icon-lg": "size-11",
+        default: "h-[38px] gap-[7px] px-4 has-[>svg:first-child]:pl-3.5",
+        xs: "h-7 gap-1 px-2.5 text-[12.5px] [&_svg:not([class*='size-'])]:size-3.5",
+        sm: "h-[34px] gap-1.5 px-3.5 text-[13.5px] has-[>svg:first-child]:pl-3",
+        icon: "size-[38px]",
+        "icon-sm": "size-[34px]",
+        "icon-xs": "size-[30px]",
+        text: "h-auto gap-1 p-0",
       },
     },
     defaultVariants: {
