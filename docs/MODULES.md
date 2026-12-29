@@ -98,7 +98,8 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     and only the batch is read video by video; Facebook shows a visitor about 30 and no more. Since 2026-12-29 (owner: "Phần quét phải chọn
     platform rồi tìm, không tìm cùng 1 lúc như vậy, nếu ở platform trung quốc thì phải dịch sang tiếng trung rồi hẵng
     quét") the app scans one platform at a time, as a table with a # column, up to 1000 videos in one go (`LIMITS`;
-    Bilibili is read 100 at a time, `PAGED`, the others in one read); a Douyin or Bilibili keyword is first put into
+    Bilibili is read 100 at a time, `PAGED`, until its search gives fewer hits than asked: `trending.Batch.hits` counts
+    them before `usable` drops reposts and paid videos; the others in one read); a Douyin or Bilibili keyword is first put into
     Chinese by `zh.py` unless the scan says `translate: false` (the owner's switch, for English words that Douyin uses
     as they are), and the job keeps `translated` (word → Chinese words searched). YouTube / Bilibili go through yt-dlp and `trending.py`; Douyin
     keyword and hashtag through its own search, f2-signed with a douyin.com login, or its public `so.douyin.com` search
@@ -113,12 +114,13 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     time, read at most every 30 min, the last good read kept on an error, the rank at the read before: Douyin's hot
     board (f2), Bilibili's hot words (`s.search.bilibili.com/main/hotword`), Baidu's realtime board, Toutiao's hot board,
     Google Trends for a country (YouTube has no list since its Trending page closed) and TikTok's hashtags from Creative
-    Center (`tiktok.trending_tags`: a visitor sees 3 a country; with the owner's TikTok For Business cookies the page's
-    "View more" is pressed to show more, untested on the owner's PC). A word opens a scan of it (`SCAN_SITE`: Baidu and
-    Toutiao on Douyin, Google on YouTube). `scan_history.py` keeps the last 200 finished scans (`scan_run`), reopens one
+    Center (`tiktok.trending_tags`: a visitor sees 3 a country, and the page's "View more" button sends a visitor to
+    the login page, so it is pressed only with the owner's TikTok For Business cookies, `tiktok.signed_in`). A word opens a scan of it (`SCAN_SITE`: Baidu and
+    Toutiao on Douyin, Google on YouTube). `scan_history.py` keeps the last 200 finished or failed scans (`scan_run`; `GET /api/scan/{id}` falls back to it
+    after a restart), reopens one
     and compares a scan with the same scan before it (gain and gain per hour of each video, `fresh` for a new one).
-    `batch.py` many links (or Scan rows) downloaded under a batch name; `connector._download` writes `batch` into the
-    file's state and `drive.copy_in` puts the video in `Motio/<batch>/`. `jobs.py` one board of downloads, Drive copies,
+    `batch.py` many links (or Scan rows) downloaded under a batch name; `connector._download` gives a video known only by its link the
+    title, account and length of its download (`db.fill_clip`) and writes `batch` into the file's state and `drive.copy_in` puts the video in `Motio/<batch>/`. `jobs.py` one board of downloads, Drive copies,
     dubs and their parts, optimize jobs and scans, counted by status; a failed download can be tried again.
     `tools.py` Settings → Tools: FFmpeg, ffprobe, JavaScript runtime, Chrome, Whisper and separation models on disk,
     the GPU, and "Download models now" in a thread. `db.set_clip_saved` / `list_saved_clips` "Save for later" (`clip.saved_at`),

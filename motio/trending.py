@@ -224,6 +224,11 @@ def _tag(client: httpx.Client, word: str, take: int) -> list[dict]:
     return found[:take]
 
 
+class Batch(list):
+    """A batch of rows that also says how many hits the site gave before `usable` dropped some (`hits`)."""
+    hits = 0
+
+
 def search_tag(word: str, offset: int = 0, take: int = 50) -> list[dict]:
     """One batch of a keyword search for the Scan screen: hits `offset` to `offset + take` of the most played of the
     last week (pages of SCAN_PAGE), the usable ones as `clip` rows. TrendingError if Bilibili says no."""
@@ -240,7 +245,9 @@ def search_tag(word: str, offset: int = 0, take: int = 50) -> list[dict]:
         hits = hits[skip:skip + take]
         with ThreadPoolExecutor(max_workers=4) as ex:
             found = [v for v in ex.map(lambda h: _detail(client, h), hits) if v and usable(v)]
-    return [clip(v, offset + i + 1) for i, v in enumerate(found)]
+    out = Batch(clip(v, offset + i + 1) for i, v in enumerate(found))
+    out.hits = len(hits)  # Scan pages on while Bilibili gives hits, even when most were reposts or paid (PC test 29/12)
+    return out
 
 
 def _new_client() -> httpx.Client:

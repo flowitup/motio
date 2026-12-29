@@ -15,7 +15,7 @@ H = {"Authorization": f"Bearer {TOKEN}"}
 def _wait(job_id, saved=True):
     for _ in range(300):
         v = scan.view(job_id)
-        if v["status"] != "running" and (not saved or v["status"] != "done" or v.get("saved")):
+        if v["status"] != "running" and (not saved or v["status"] not in ("done", "failed") or v.get("saved")):
             return v
         time.sleep(0.02)
     raise AssertionError("scan did not finish")
@@ -247,3 +247,73 @@ def test_scan_history_api_opens_a_run_and_scans_it_again(client, monkeypatch):
     again = client.post(f"/api/scan/history/{first['id']}/again", headers=H)
     assert again.status_code == 202 and _wait(again.json()["id"])["versus"]["run_id"] == first["id"]
     assert client.get("/api/scan/history/nope", headers=H).status_code == 404
+
+
+# ---------- fixes from the test on the owner's PC (2026-12-29) ----------
+def test_bilibili_pages_on_while_the_site_gives_hits_even_if_most_are_dropped(monkeypatch):
+    from motio import trending
+    calls = []
+
+    def read(site, mode, line, limit, offset=0):
+        calls.append(offset)
+        out = trending.Batch(_clip(offset + i) for i in range(23))  # 100 hits, 23 usable
+        out.hits = limit if offset < 300 else 0
+        return out
+
+    monkeypatch.setattr(scan, "_read", read)
+    v = _wait(scan.start("bilibili", "keyword", "猫", 200)["id"])
+    assert calls == [0, 100] and len(v["rows"]) == 46
+    calls.clear()
+    v = _wait(scan.start("bilibili", "keyword", "狗", 1000)["id"])
+    assert calls == [0, 100, 200, 300] and v["status"] == "done"
+
+
+def test_tiktok_presses_view_more_only_with_a_login(monkeypatch):
+    from motio import chrome, search
+    seen = []
+
+    def evaluate(url, script, **kw):
+        seen.append(("SIGNED && " in script, "for (let i = 0; true &&" in script))
+        return {"tags": ["doumbe"], "href": url}
+
+    monkeypatch.setattr(chrome, "evaluate", evaluate)
+    monkeypatch.setattr(search, "site_cookies", lambda d: {})
+    assert tiktok.trending_tags("fr") == ["doumbe"]
+    monkeypatch.setattr(search, "site_cookies", lambda d: {"sessionid_ads": "x"})
+    tiktok.trending_tags("fr")
+    assert seen == [(False, False), (False, True)]
+    assert tiktok.signed_in({"sid_tt": "1"}) and not tiktok.signed_in({"tt_csrf": "1"}) and not tiktok.signed_in(None)
+
+
+def test_a_bulk_download_takes_the_videos_own_title(monkeypatch, tmp_path):
+    from motio import search
+    row = batch.clip_of("https://www.bilibili.com/video/BV1R3STzQEhZ")
+    db.insert_clips([row])
+    out = tmp_path / "v.mp4"
+    out.write_bytes(b"x")
+    monkeypatch.setattr(search, "download", lambda url, d, cookies=True: {"path": str(out), "title": "猫的一天",
+                                                                         "uploader": "up主", "duration": 61})
+    monkeypatch.setattr(connector, "_subtitles", lambda url, d: [])
+    monkeypatch.setattr(connector, "folder", lambda cid: tmp_path)
+    monkeypatch.setattr(connector.drive, "enabled", lambda: False)
+    connector._download(row["id"])
+    c = db.get_clip(row["id"])
+    assert (c["title"], c["uploader"], c["duration"]) == ("猫的一天", "up主", 61)
+    db.fill_clip(row["id"], "other", None, None)  # a known title stays
+    assert db.get_clip(row["id"])["title"] == "猫的一天"
+
+
+def test_a_failed_scan_shows_in_history_and_jobs_and_a_kept_scan_reopens(client, monkeypatch):
+    def read(site, mode, line, limit, offset=0):
+        raise RuntimeError("Douyin no longer shows a visitor search results")
+
+    monkeypatch.setattr(scan, "_read", read)
+    v = _wait(scan.start("douyin", "keyword", "funny cat", 50, translate=False)["id"])
+    assert v["status"] == "failed"
+    assert any(r["id"] == v["id"] and r["status"] == "failed" for r in scan_history.runs("douyin"))
+    assert any(j["id"] == v["id"] and j["status"] == "failed" for j in jobs.collect("scan")["jobs"])
+    with scan._lock:
+        scan._jobs.pop(v["id"])  # as after a restart of the engine
+    got = client.get(f"/api/scan/{v['id']}", headers=H)
+    assert got.status_code == 200 and got.json()["status"] == "failed"
+    assert client.get("/api/scan/nope", headers=H).status_code == 404

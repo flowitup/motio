@@ -501,6 +501,10 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         try:
             return scan.view(job_id)
         except KeyError:
+            pass
+        try:  # the engine restarted since: the scan as the history kept it
+            return scan_history.get(job_id)
+        except KeyError:
             raise HTTPException(404, tr("Scan not found")) from None
 
     @app.post("/api/scan/{job_id}/stop", dependencies=[Depends(auth)])

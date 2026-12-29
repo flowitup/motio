@@ -235,16 +235,22 @@ TRENDING_SCRIPT = r"""
     return out;
   };
   for (let i = 0; i < 20 && !names().length; i++) await new Promise((r) => setTimeout(r, 500));
-  // signed in, the page lists 20 and a "View more" button adds 20 more, up to 100; a visitor gets 3 and no button
-  for (let i = 0; i < 4; i++) {
+  const href = location.href, seen = names();
+  // signed in, the page lists 20 and a "View more" button adds 20 more, up to 100. A visitor sees 3 and the same
+  // button, which sends it to the login page (PC test 2026-12-29), so it is pressed only with a login.
+  for (let i = 0; SIGNED && i < 4; i++) {
     const more = [...document.querySelectorAll("button, div[role=button]")]
       .find((b) => /^\s*(view more|xem thêm|voir plus|mehr anzeigen)\s*$/i.test(b.textContent || ""));
     if (!more) break;
-    const before = names().length;
+    const before = seen.length;
     more.click();
-    for (let j = 0; j < 10 && names().length === before; j++) await new Promise((r) => setTimeout(r, 500));
+    for (let j = 0; j < 10 && names().length <= before && location.href === href; j++)
+      await new Promise((r) => setTimeout(r, 500));
+    if (location.href !== href) break;
+    for (const n of names()) if (!seen.includes(n)) seen.push(n);
+    if (seen.length === before) break;
   }
-  return {tags: names(), href: location.href};
+  return {tags: seen, href};
 })()
 """
 TRENDING_PER_TAG = 60  # read per hashtag: most are dropped by the checks below
@@ -263,6 +269,14 @@ def _keep(card: dict | None, lang: str | None, since: float) -> bool:
     return not lang or str(card.get("lang") or "").lower() == lang
 
 
+LOGIN_COOKIES = ("sessionid", "sessionid_ss", "sid_tt", "sessionid_ads")
+
+
+def signed_in(cookies: dict | None) -> bool:
+    """Whether the owner's tiktok.com cookies (name → value) hold a login of TikTok or TikTok For Business."""
+    return any((cookies or {}).get(k) for k in LOGIN_COOKIES)
+
+
 def trending_tags(country: str) -> list[str]:
     """The hashtags Creative Center shows as trending in `country` (ISO code) over 7 days, in its order.
 
@@ -272,8 +286,9 @@ def trending_tags(country: str) -> list[str]:
     cookie được không")."""
     country = country.upper()
     cookies = search.site_cookies("tiktok.com")
+    script = TRENDING_SCRIPT.replace("SIGNED", "true" if signed_in(cookies) else "false")
     try:
-        answer = chrome.evaluate(TRENDING_PAGE.format(country=country), TRENDING_SCRIPT, timeout=120,
+        answer = chrome.evaluate(TRENDING_PAGE.format(country=country), script, timeout=120,
                                  cookies=cookies or None, cookie_domain="tiktok.com")
     except chrome.Missing as e:
         raise FeedError(tr("TikTok trending needs Google Chrome, Chromium or Edge installed")) from e
