@@ -45,10 +45,6 @@ _stops: dict[str, threading.Event] = {}
 _lock = threading.Lock()
 
 
-class Stopped(RuntimeError):
-    pass
-
-
 def options() -> dict:
     return {"platforms": [{"site": s, "modes": list(MODES[s])} for s in PLATFORMS], "limits": list(LIMITS),
             "default_limit": DEFAULT_LIMIT, "max_lines": MAX_LINES, "languages": list(language.LANGUAGES),
@@ -189,32 +185,30 @@ def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keywor
     words = _words(keyword)
     since = time.time() - days * 86400 if days else 0
     errors: list[str] = []
-    try:
-        for i, line in enumerate(lines):
-            if stop.is_set():
-                raise Stopped
-            _set(job_id, message=tr("Reading {n} of {total}: {line}", n=i + 1, total=len(lines), line=line[:60]))
-            try:
-                batch = (_youtube_in(country, line, limit, offset, days) if by_api
-                         else _read(site, mode, line, limit, offset))
-                more = more or bool(batch)
-                for c in batch:
-                    read.add(c["id"])
-                    if _matches(c, words, lang, since):
-                        rows.setdefault(c["id"], _row(c, line))
-            except Exception as e:  # one bad line does not stop the others
-                errors.append(f"{line[:60]}: {watch._short(e, site)[:240]}")
-            _set(job_id, rows=list(rows.values()), errors=list(errors), read=carry_read + len(read))
-        status = "done" if rows or read or not errors else "failed"
-    except Stopped:
-        status = "stopped"
+    for i, line in enumerate(lines):
+        if stop.is_set():
+            return
+        _set(job_id, message=tr("Reading {n} of {total}: {line}", n=i + 1, total=len(lines), line=line[:60]))
+        try:
+            batch = (_youtube_in(country, line, limit, offset, days) if by_api
+                     else _read(site, mode, line, limit, offset))
+            more = more or bool(batch)
+            for c in batch:
+                read.add(c["id"])
+                if _matches(c, words, lang, since):
+                    rows.setdefault(c["id"], _row(c, line))
+        except Exception as e:  # one bad line does not stop the others
+            errors.append(f"{line[:60]}: {watch._short(e, site)[:240]}")
+        _set(job_id, rows=list(rows.values()), errors=list(errors), read=carry_read + len(read))
+    status = "done" if rows or read or not errors else "failed"
     _set(job_id, status=status, message=None, finished_at=time.time(),
          more=more and status == "done" and offset + limit <= MAX_OFFSET)
 
 
 def _set(job_id: str, **fields) -> None:
+    """Write what the scan's thread read, unless the scan was stopped meanwhile."""
     with _lock:
-        if job_id in _jobs:
+        if job_id in _jobs and _jobs[job_id]["status"] == "running":
             _jobs[job_id].update(fields)
 
 
@@ -265,8 +259,12 @@ def more(job_id: str) -> dict:
         raise ValueError(tr("Wait for this scan to finish"))
     if not job.get("more"):
         raise ValueError(tr("These lines have no more videos to read"))
-    return start(job["site"], job["mode"], "\n".join(job["lines"]), job["limit"], job["keyword"], job["lang"],
-                 job["days"], job["offset"] + job["limit"], job["rows"], job["read"], job.get("country", ""))
+    new = start(job["site"], job["mode"], "\n".join(job["lines"]), job["limit"], job["keyword"], job["lang"],
+                job["days"], job["offset"] + job["limit"], job["rows"], job["read"], job.get("country", ""))
+    with _lock:  # its rows are in the new one: KEEP_JOBS is for the other platforms' scans, not for old batches
+        _jobs.pop(job_id, None)
+        _stops.pop(job_id, None)
+    return new
 
 
 def view(job_id: str) -> dict:
@@ -278,9 +276,12 @@ def view(job_id: str) -> dict:
 
 
 def stop(job_id: str) -> dict:
-    event = _stops.get(job_id)
-    if event:
-        event.set()
+    """End a scan now, with the rows it has. A read under way cannot be cut short: what it still brings is dropped."""
+    with _lock:
+        job = _jobs.get(job_id)
+        if job and job["status"] == "running":
+            _stops[job_id].set()
+            job.update(status="stopped", message=None, finished_at=time.time())
     return view(job_id)
 
 

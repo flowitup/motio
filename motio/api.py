@@ -80,7 +80,7 @@ class WatchPatch(BaseModel):
 
 class PickIn(BaseModel):
     row: dict | None = None  # a Scan row that is not saved yet: stored (status "old") so it can be picked
-    note: str | None = None  # the owner's note for Content (what to keep, the angle…)
+    note: str | None = None  # the owner's note for Content (what to keep, the angle…); "" takes it away
     lang: str | None = None  # fr | de: the language Content makes the video in (default fr)
 
 
@@ -486,7 +486,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             if row.get("id") != cid or not str(row.get("url") or "").startswith(("https://", "http://")):
                 raise HTTPException(404, tr("Video not found"))
             db.insert_clips([{**row, "watch_id": None, "status": "old"}])
-        note = ((body.note if body else None) or "").strip()[:500] or None
+        note = body.note.strip()[:500] if body and body.note is not None else None  # "" takes the note away
         db.set_clip_picked(cid, True, note=note, lang=lang)
         if drive.enabled():  # signed in to Google Drive: the pick goes straight into the owner's Drive
             connector.start_download(cid, fetch.submit)
@@ -552,7 +552,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     def dv(d: dict, lines: bool = False) -> dict:
         """dub.view with a signed link for each file."""
         v = dub.view(d, lines)
-        v["urls"] = {k: media_url(v.get(k)) for k in ("film", "srt", "source_file")}
+        v["urls"] = {k: media_url(v.get(k)) for k in ("film", "srt", "source_file", "cover")}
         v["parts"] = [{**p, "url": media_url(p.get("file")), "srt_url": media_url(p.get("srt"))} for p in v["parts"]]
         return v
 
