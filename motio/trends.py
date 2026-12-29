@@ -174,9 +174,8 @@ def view(board: str, country: str = "FR", force: bool = False, now: float | None
 
 
 def _tiktok_login() -> bool:
-    from . import search
-    jar = search.site_cookies("tiktok.com")
-    return any(jar.get(k) for k in ("sessionid", "sessionid_ss", "sid_tt", "sessionid_ads"))
+    from . import search, tiktok
+    return tiktok.signed_in(search.site_cookies("tiktok.com"))
 
 
 def translate(board: str, country: str = "FR") -> dict:

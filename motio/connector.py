@@ -236,6 +236,10 @@ def _download(cid: str) -> None:
         info = search.download(clip["url"], d / "video", cookies=True)
         video = Path(info["path"])
         subs = _subtitles(info.get("url") or clip["url"], d / "subtitles")
+        if info.get("title") and (not clip.get("title") or clip.get("title") == clip.get("url")):
+            # a bulk download knew only the link: its Drive folder and the lists take the video's own name
+            db.fill_clip(cid, info["title"], info.get("uploader"), info.get("duration"))
+            clip = db.get_clip(cid) or clip
         st = {"status": "ready", "at": time.time(), "cid": cid, "url": clip["url"], "site": clip.get("site"),
               "batch": _batch_of.get(cid) or prior.get("batch"), "video": video.relative_to(d).as_posix(),
               "size_mb": round(video.stat().st_size / 1e6, 1),

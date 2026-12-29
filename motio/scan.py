@@ -140,7 +140,9 @@ def _tag(site: str, mode: str, line: str, limit: int, offset: int = 0) -> list[d
         return tiktok.tag_videos(word, limit, offset=offset)
     if site == "bilibili":  # its search, the most played of the last 7 days
         rows = trending.search_tag(word, offset, limit)
-        return [{**c, "watch_id": None} for c in rows]
+        out = trending.Batch({**c, "watch_id": None} for c in rows)
+        out.hits = getattr(rows, "hits", len(rows))
+        return out
     w = {"id": None, "site": "youtube", "kind": "search", "target": word}
     url = f"https://www.youtube.com/hashtag/{quote(word)}" if mode == "hashtag" else f"ytsearch{offset + limit}:{word}"
     return _ytdlp("youtube", url, limit, w, offset)
@@ -220,7 +222,8 @@ def _batches(site: str, mode: str, line: str, limit: int, offset: int, by_api: b
         batch = _read(site, mode, line, n, offset + got)
         yield batch
         got += n
-        if len(batch) < n // 2 or not batch:  # the site gave what it has (some give a few less than asked)
+        # the site gave what it has (some give a few less than asked); Bilibili's count is before its filter
+        if getattr(batch, "hits", len(batch)) < n // 2:
             return
 
 
@@ -271,7 +274,7 @@ def _keep(job_id: str) -> None:
     """Save the finished scan in the history, and put its comparison with the run before on its rows."""
     try:
         job = view(job_id)
-        if job["status"] != "done":
+        if job["status"] not in ("done", "failed"):  # a failed scan shows in Jobs and History with its error
             return
         got = scan_history.save(job)
     except Exception:  # the table on screen matters more than its copy

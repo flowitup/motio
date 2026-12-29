@@ -274,6 +274,14 @@ def set_clip_picked(cid: str, picked: bool, note: str | None = None, lang: str |
                       "done_url=NULL WHERE id=?", (cid,))
 
 
+def fill_clip(cid: str, title: str | None, uploader: str | None, duration: float | None) -> None:
+    """A video known only by its link (a bulk download) takes the title, account and length its download gave."""
+    with _lock, conn() as c:
+        c.execute("UPDATE clip SET title=?, uploader=COALESCE(NULLIF(uploader, ''), ?), "
+                  "duration=COALESCE(duration, ?) WHERE id=? AND (title IS NULL OR title='' OR title=url)",
+                  (title, uploader, duration, cid))
+
+
 def set_clip_saved(cid: str, saved: bool) -> None:
     """Saved for later (the Saved tab), or not any more: nothing is handed to Content."""
     with _lock, conn() as c:
