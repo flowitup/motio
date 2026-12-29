@@ -18,6 +18,9 @@ import MarketPage from "@/pages/market";
 import OptimizePage from "@/pages/optimize";
 import PickedPage from "@/pages/picked";
 import ScanPage from "@/pages/scan";
+import TrendsPage from "@/pages/trends";
+import DownloadsPage from "@/pages/downloads";
+import JobsPage from "@/pages/jobs";
 import SettingsPage from "@/pages/settings";
 
 /** Trang cần engine: hiện trạng thái khởi động / lỗi thay vì nội dung. */
@@ -126,6 +129,9 @@ export default function App() {
           <Route path="/" element={<Navigate to="/market" replace />} />
           <Route path="/market" element={<EngineGate><MarketPage /></EngineGate>} />
           <Route path="/scan" element={<EngineGate><ScanPage /></EngineGate>} />
+          <Route path="/trends" element={<EngineGate><TrendsPage /></EngineGate>} />
+          <Route path="/downloads" element={<EngineGate><DownloadsPage /></EngineGate>} />
+          <Route path="/jobs" element={<EngineGate><JobsPage /></EngineGate>} />
           <Route path="/clips" element={<EngineGate><ClipsPage /></EngineGate>} />
           <Route path="/clips/:id" element={<EngineGate><AccountPage /></EngineGate>} />
           <Route path="/picked" element={<EngineGate><PickedPage /></EngineGate>} />

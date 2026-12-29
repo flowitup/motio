@@ -6,7 +6,7 @@ import { Cover } from "@/components/video-cover";
 import type { Clip } from "@/lib/api";
 import { isSeen } from "@/lib/seen";
 import { cn } from "@/lib/utils";
-import { BEATS_CHANNEL, isTall, length, rising, sentence } from "@/lib/video";
+import { BEATS_CHANNEL, isTall, length, rising, sentence, tagsOf } from "@/lib/video";
 import { t } from "@/i18n";
 
 /** "↗ 4,4x": how much faster than its own average, in green. The only colour on a card. */
@@ -42,6 +42,21 @@ export function CardLine({ clip, className }: { clip: Clip; className?: string }
         {count && when && <span aria-hidden>·</span>}
         {when && <span className="truncate">{t.since(when)}</span>}
       </span>
+    </p>
+  );
+}
+
+/** Short, vertical, high engagement: quiet labels under a card's numbers. */
+export function Tags({ clip, className }: { clip: Clip; className?: string }) {
+  const tags = tagsOf(clip);
+  if (!tags.length) return null;
+  return (
+    <p className={cn("mt-1 flex flex-wrap gap-1", className)}>
+      {tags.map(({ tag, pct }) => (
+        <span key={tag} title={tag === "engaging" ? t.saved.tagHints.engaging(String(pct)) : t.saved.tagHints[tag]} className="rounded-full bg-white/8 px-1.5 text-[11.5px] leading-[18px] text-ink-2">
+          {t.saved.tags[tag]}
+        </span>
+      ))}
     </p>
   );
 }
@@ -85,6 +100,7 @@ export function VideoCard({ clip, browse, tall, byline, heading }: { clip: Clip;
         </button>
         {byline && clip.uploader && <p className="mt-[3px] truncate text-[12.5px] leading-[17px] text-ink-3">{clip.uploader}</p>}
         <CardLine clip={clip} className={cn(byline && clip.uploader && "mt-0")} />
+        <Tags clip={clip} />
         <span
           className={cn(
             "absolute top-[7px] right-[7px] z-2 flex -translate-y-[3px] gap-1.5 opacity-0 transition group-focus-within/card:translate-y-0 group-focus-within/card:opacity-100 group-hover/card:translate-y-0 group-hover/card:opacity-100",

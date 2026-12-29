@@ -60,7 +60,8 @@ def _work(kind: str, rows: list[dict]) -> list[dict]:
         out.append({"kind": kind, "id": str(r["id"]), "title": r.get("title") or r.get("link") or f"#{r['id']}",
                     "status": _MAP.get(r.get("status") or "", "waiting"), "step": r.get("step"), "pct": r.get("pct"),
                     "message": r.get("message"), "error": r.get("error"), "at": r.get("updated_at") or
-                    r.get("created_at"), "link": None, "batch": None, "retry": False})
+                    r.get("created_at"), "link": f"/{'dubs' if kind == 'dub' else kind}/{r['id']}", "batch": None,
+                    "retry": False})
         if kind == "dub":
             for p in meta.get("parts") or []:
                 if not isinstance(p, dict) or not p.get("status"):
@@ -68,8 +69,8 @@ def _work(kind: str, rows: list[dict]) -> list[dict]:
                 out.append({"kind": "parts", "id": f"{r['id']}:{p.get('id')}",
                             "title": f"{r.get('title') or '#' + str(r['id'])} · {p.get('title') or p.get('id')}",
                             "status": _MAP.get(p["status"], "waiting"), "step": None, "pct": p.get("pct"),
-                            "message": None, "error": p.get("error"), "at": r.get("updated_at"), "link": None,
-                            "batch": None, "retry": False, "dub": r["id"]})
+                            "message": None, "error": p.get("error"), "at": r.get("updated_at"),
+                            "link": f"/dubs/{r['id']}", "batch": None, "retry": False, "dub": r["id"]})
     return out
 
 

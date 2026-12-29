@@ -66,3 +66,17 @@ export function movement(c: Clip): string | null {
   const moved = prev - c.rank;
   return moved > 0 ? t.market.rankUp(moved) : moved < 0 ? t.market.rankDown(-moved) : null;
 }
+
+export type Tag = "short" | "vertical" | "engaging";
+export const SHORT_SECONDS = 60;
+export const ENGAGING = 0.08; // likes + comments ÷ views: 8% and more is well above what most videos get
+
+/** Quick labels for a card (owner, 2026-12-29, from Poiiky): short, vertical when it is known, high engagement. */
+export function tagsOf(c: Clip): { tag: Tag; pct?: number }[] {
+  const out: { tag: Tag; pct?: number }[] = [];
+  if (c.duration && c.duration <= SHORT_SECONDS) out.push({ tag: "short" });
+  if (c.site === "tiktok" || (c.site === "youtube" && c.url.includes("/shorts/")) || (c.site === "facebook" && c.url.includes("/reel"))) out.push({ tag: "vertical" });
+  const talk = (c.likes ?? 0) + (c.comments ?? 0);
+  if (c.views && c.views >= 1000 && talk / c.views >= ENGAGING) out.push({ tag: "engaging", pct: Math.round((talk / c.views) * 100) });
+  return out;
+}

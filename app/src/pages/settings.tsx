@@ -498,6 +498,70 @@ function HealthSection({ api }: { api: Api }) {
   );
 }
 
+const TOOLS = ["ffmpeg", "ffprobe", "js_runtime", "chrome", "whisper", "separation", "gpu"] as const;
+
+/**
+ * Tools: is everything a dub and a download need on the engine's machine, and the models on disk (owner, 2026-12-29,
+ * from Poiiky). Check again reads it afresh; Download models now fetches Whisper and the separation model ahead of time.
+ */
+function ToolsSection({ api }: { api: Api }) {
+  const qc = useQueryClient();
+  const tools = useQuery({
+    queryKey: ["tools"],
+    queryFn: () => api.tools(),
+    refetchInterval: (q) => (q.state.data?.download.status === "running" ? 3_000 : false),
+  });
+  const models = useMutation({ mutationFn: () => api.downloadModels(), onSettled: () => qc.invalidateQueries({ queryKey: ["tools"] }) });
+  const d = tools.data;
+  const said = (name: (typeof TOOLS)[number]) => {
+    const x = d![name];
+    if (name === "gpu") return x.ok ? x.name || x.kind : t.tools.noGpu;
+    if (!x.ok) return name === "whisper" || name === "separation" ? t.tools.notDownloaded : t.tools.missing;
+    return [x.version?.split(" Copyright")[0] || x.model || x.name || t.tools.ok, x.size_mb ? `${x.size_mb} MB` : null, x.path].filter(Boolean).join(" · ");
+  };
+  const missing = d ? TOOLS.filter((n) => n !== "gpu" && !d[n].ok).map((n) => t.tools.names[n]).join(", ") : "";
+  const busy = d?.download.status === "running" || models.isPending;
+  return (
+    <Section id="tools" title={t.tools.title} aside={d && (missing ? <span className="text-danger">{t.settings.missing(missing)}</span> : t.tools.ok)} bodyClassName="py-3.5">
+      <p className="pb-3 text-[13px] text-ink-3">{t.tools.hint}</p>
+      {tools.error && <Notice tone="danger">{tools.error.message}</Notice>}
+      {d && (
+        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-2 text-[13.5px]">
+          {TOOLS.map((n) => (
+            <div key={n} className="contents">
+              <dt className="flex items-center gap-2 text-ink-3">
+                {n === "gpu" || d[n].ok ? <CheckIcon weight="bold" className={cn("size-3.5", d[n].ok ? "text-rise" : "text-ink-3")} /> : <WarningIcon weight="bold" className="size-3.5 text-danger" />}
+                {t.tools.names[n]}
+              </dt>
+              <dd className={cn("break-all select-text", !d[n].ok && n !== "gpu" && "text-danger")}>{said(n)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div className="flex flex-wrap items-center gap-2 pt-4">
+        <Button size="sm" variant="secondary" onClick={() => tools.refetch()} disabled={tools.isFetching}>
+          {tools.isFetching ? <CircleNotchIcon className="animate-spin" /> : <ArrowsClockwiseIcon />}
+          {t.tools.check}
+        </Button>
+        {d && (!d.whisper.ok || !d.separation.ok) && (
+          <Button size="sm" variant="secondary" onClick={() => models.mutate()} disabled={busy}>
+            {busy ? <CircleNotchIcon className="animate-spin" /> : <DownloadSimpleIcon />}
+            {t.tools.models}
+          </Button>
+        )}
+        <span className="text-[12.5px] text-ink-3">
+          {d?.download.status === "running" ? d.download.message ?? t.tools.downloading("") : d?.download.status === "done" ? t.tools.downloaded : d && (!d.whisper.ok || !d.separation.ok) ? t.tools.modelsHint : null}
+        </span>
+      </div>
+      {(models.error || d?.download.error) && (
+        <div className="pt-3">
+          <Notice tone="danger">{models.error?.message ?? d?.download.error}</Notice>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 /** A path in the style of the engine's computer (the app's own OS is the best guess for a local engine). */
 const cookieExample = () => (navigator.userAgent.includes("Windows") ? "C:\\Motio\\cookies.txt" : "/Users/me/cookies.txt");
 
@@ -626,6 +690,7 @@ export default function SettingsPage() {
             <>
               <EngineSection />
               <UpdateSection />
+              {api && <ToolsSection api={api} />}
               {api && <HealthSection api={api} />}
             </>
           )}

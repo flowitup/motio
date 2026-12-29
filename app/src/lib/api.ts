@@ -45,12 +45,13 @@ export type Watch = {
 
 export type ScanMode = "account" | "keyword" | "hashtag";
 export type ScanOptions = {
-  platforms: { site: Site; modes: ScanMode[] }[];
+  platforms: { site: Site; modes: ScanMode[]; translate: boolean }[]; // translate: a keyword goes into Chinese first
   limits: number[];
   default_limit: number;
   max_lines: number;
   languages: string[]; // title languages a scan can keep (motio/language.py)
   days: number[]; // "posted within" choices, 0 = any time
+  translate_ready: boolean; // an Anthropic key is set (keywords can be put into Chinese)
 };
 /** One video of a scan: the table's columns. views / likes are null when the site does not say. */
 export type ScanRow = {
@@ -68,6 +69,10 @@ export type ScanRow = {
   source: string; // the input line it came from
   language: string; // the title's language (motio/language.py): vi, fr, de, en, zh, or "" when unsure
   hot: number | null; // 0-100 from views per hour, likes and comments (motio/hot.py)
+  comments?: number | null;
+  gain?: number | null; // views gained since the same scan last time (null: unknown or new)
+  gain_h?: number | null; // the same, per hour
+  fresh?: boolean; // not in the same scan last time
 };
 export type ScanJob = {
   id: string;
@@ -88,7 +93,76 @@ export type ScanJob = {
   errors: string[]; // one per input line that could not be read
   created_at: number;
   finished_at: number | null;
+  translate?: boolean; // Douyin, Bilibili: keywords searched in Chinese
+  translated?: Record<string, string>; // line → the Chinese words searched
+  run_id?: string; // the history run it is kept as
+  versus?: { run_id: string; at: number } | null; // the run before, that gain / gain_h compare with
+  saved?: boolean; // kept in the history
 };
+export type ScanRun = {
+  id: string;
+  site: Site;
+  mode: ScanMode;
+  lines: string[];
+  status: ScanJob["status"];
+  total: number;
+  read: number;
+  created_at: number;
+  finished_at: number | null;
+  translated: Record<string, string>;
+  keyword: string;
+};
+
+/** Trending keywords of one board (motio/trends.py). */
+export type TrendBoard = "douyin" | "bilibili" | "baidu" | "toutiao" | "google" | "tiktok";
+export type TrendItem = { word: string; heat: number | null; rank: number; prev_rank?: number | null; note?: string | null; vi: string | null };
+export type Trends = {
+  board: TrendBoard;
+  country: string;
+  checked_at: number | null;
+  error: string | null;
+  items: TrendItem[];
+  scan_site: Site;
+  scan_mode: ScanMode;
+  logged_in: boolean | null; // TikTok: the owner's own TikTok For Business cookies are set
+};
+
+/** The Jobs screen (motio/jobs.py). */
+export type JobStatus = "waiting" | "running" | "done" | "failed" | "stopped";
+export type JobKind = "download" | "drive" | "dub" | "parts" | "optimize" | "scan";
+export type Job = {
+  kind: JobKind;
+  id: string;
+  title: string;
+  status: JobStatus;
+  step: string | null;
+  pct: number | null;
+  message: string | null;
+  error: string | null;
+  at: number | null;
+  link: string | null;
+  batch: string | null;
+  retry: boolean;
+  count?: number;
+  size_mb?: number;
+  dub?: number;
+};
+export type Jobs = { jobs: Job[]; counts: Record<JobStatus | "total", number>; kinds: Record<JobKind, number>; at: number };
+
+/** Settings → Tools (motio/tools.py). */
+export type ToolState = { ok: boolean; path?: string | null; version?: string | null; name?: string | null; engine?: string; model?: string; kind?: string | null; size_mb?: number };
+export type Tools = {
+  ffmpeg: ToolState;
+  ffprobe: ToolState;
+  js_runtime: ToolState;
+  chrome: ToolState;
+  whisper: ToolState;
+  separation: ToolState;
+  gpu: ToolState;
+  download: { status: "idle" | "running" | "done" | "failed"; message: string | null; error: string | null; at: number | null };
+  checked_at: number;
+};
+export type BatchResult = { batch: string; count: number; states: Record<string, string>; bad: string[]; drive: boolean };
 
 /** Market: a country's trending lists (motio/market.py). */
 export type MarketClip = Clip & { prev_rank?: number | null }; // prev_rank null: new on the list since the read before
@@ -178,6 +252,7 @@ export type Clip = {
   /** Only in the Picked list: the upload to the owner's Google Drive (folder = its name under Motio/, link = the folder). */
   drive?: { status: "copied" | "failed"; folder?: string; link?: string; error?: string } | null;
   seen_at?: number | null; // the owner opened its preview in the app
+  saved_at?: number | null; // saved for later (the Saved tab), not handed to Content
   /** Growth (motio/growth.py), on Market videos: views per hour over its life and now (between the last reads), now ÷
    * life, views ÷ its channel's median (outlier_n: the videos that median came from), views ÷ followers. */
   vph?: number | null;
@@ -472,8 +547,25 @@ export function makeApi(url: string, token: string) {
     market: (country: string, category = "0", force = false) =>
       call<Market>("GET", `/api/market?country=${country}&category=${category}${force ? "&force=true" : ""}`),
     seenClip: (id: string) => call<{ ok: boolean }>("POST", `/api/clips/${encodeURIComponent(id)}/seen`),
-    startScan: (body: { site: Site; mode: ScanMode; text: string; limit: number; keyword: string; lang: string; days: number; country?: string }) =>
+    startScan: (body: { site: Site; mode: ScanMode; text: string; limit: number; keyword: string; lang: string; days: number; country?: string; translate?: boolean }) =>
       call<ScanJob>("POST", "/api/scan", body),
+    scanRuns: (site?: Site) => call<{ runs: ScanRun[]; counts: Record<string, number> }>("GET", `/api/scan/history${site ? `?site=${site}` : ""}`),
+    scanRun: (id: string) => call<ScanJob>("GET", `/api/scan/history/${id}`),
+    scanAgain: (id: string) => call<ScanJob>("POST", `/api/scan/history/${id}/again`),
+    toChinese: (words: string[]) => call<{ words: Record<string, string> }>("POST", "/api/translate/zh", { words }),
+    trends: (board: TrendBoard, country: string, force = false) =>
+      call<Trends>("GET", `/api/keywords?board=${board}&country=${country}${force ? "&force=true" : ""}`),
+    trendsTranslate: (board: TrendBoard, country: string) =>
+      call<Trends>("POST", `/api/keywords/translate?board=${board}&country=${country}`),
+    saved: () => call<Clip[]>("GET", "/api/saved"),
+    saveClip: (id: string, row?: object) => call<Clip>("POST", `/api/clips/${encodeURIComponent(id)}/save`, row ? { row } : undefined),
+    unsaveClip: (id: string) => call<Clip>("DELETE", `/api/clips/${encodeURIComponent(id)}/save`),
+    startBatch: (body: { links?: string; rows?: object[]; name?: string }) => call<BatchResult>("POST", "/api/batch", body),
+    jobs: (kind?: JobKind, status?: JobStatus) =>
+      call<Jobs>("GET", `/api/jobs?kind=${kind ?? ""}&status=${status ?? ""}`),
+    retryDownload: (id: string) => call<{ download: string }>("POST", `/api/jobs/download/${encodeURIComponent(id)}/retry`),
+    tools: () => call<Tools>("GET", "/api/tools"),
+    downloadModels: () => call<Tools["download"]>("POST", "/api/tools/models"),
     scan: (id: string) => call<ScanJob>("GET", `/api/scan/${id}`),
     /** The last scan the engine still holds (the page shows it again after a restart of the app). */
     latestScan: () => call<ScanJob | null>("GET", "/api/scan/latest"),

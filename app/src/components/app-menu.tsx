@@ -1,7 +1,10 @@
 import {
   BookmarkSimpleIcon,
+  CloudArrowDownIcon,
   DownloadSimpleIcon,
+  FireIcon,
   GearSixIcon,
+  ListChecksIcon,
   MagnifyingGlassIcon,
   MicrophoneIcon,
   PaperPlaneTiltIcon,
@@ -22,10 +25,13 @@ import { t, type Messages } from "@/i18n";
 const NAV: { to: string; label: keyof Messages["nav"]; icon: Icon; weight?: "bold" }[] = [
   { to: "/market", label: "market", icon: TrendUpIcon, weight: "bold" },
   { to: "/clips", label: "clips", icon: UsersThreeIcon },
+  { to: "/trends", label: "trends", icon: FireIcon },
   { to: "/scan", label: "scan", icon: MagnifyingGlassIcon },
   { to: "/picked", label: "picked", icon: BookmarkSimpleIcon },
   { to: "/dubs", label: "dubs", icon: MicrophoneIcon },
   { to: "/optimize", label: "optimize", icon: SparkleIcon },
+  { to: "/downloads", label: "downloads", icon: CloudArrowDownIcon },
+  { to: "/jobs", label: "jobs", icon: ListChecksIcon },
 ];
 
 function Item({ to, label, icon: Icon, weight = "regular", title, children }: { to: string; label: string; icon: Icon; weight?: "regular" | "bold"; title?: string; children?: ReactNode }) {
