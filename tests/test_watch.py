@@ -223,13 +223,23 @@ def test_check_all_counts_new_videos_without_calling_claude(monkeypatch):
     wid = watch.add("street food")
     FakeYDL.pages = {f"https://www.youtube.com/results?search_query=street+food&sp={watch.YT_THIS_MONTH}":
                      {"entries": _yt(["a", "b"])}}
-    out = watch.check_all()
+    assert watch.check_all()["checked"] == 0  # a saved search is not part of Following's round (accounts only)
+    out = watch.check_all([wid])
     assert {**out, "fresh": sorted(out["fresh"])} == {"checked": 1, "new": 2, "errors": {},
                                                       "fresh": ["youtube:a", "youtube:b"]}
     a, b = db.list_clips()
     assert a["watch_name"] == "street food" and a["score"] is None and "hot" in a
-    db.update_watch(wid, enabled=False)
-    assert watch.check_all()["checked"] == 0
+
+
+def test_following_checks_accounts_only_and_skips_lists_and_searches(monkeypatch):
+    seen = []
+    monkeypatch.setattr(watch, "check", lambda w: seen.append(w["kind"]) or {"new": [], "error": None})
+    db.add_watch("channel", "youtube", "https://www.youtube.com/@a", None)
+    db.add_watch("search", "youtube", "street food", None)
+    db.add_watch("trending", "bilibili", "bilibili:popular", None)
+    off = db.add_watch("channel", "youtube", "https://www.youtube.com/@b", None)
+    db.update_watch(off, enabled=False)
+    assert watch.check_all()["checked"] == 1 and seen == ["channel"]
 
 
 @pytest.fixture

@@ -138,12 +138,12 @@ def test_a_facebook_keyword_is_followed_and_rests_three_hours_on_scheduled_round
          "title": "Món ngon", "uploader": "Bếp", "duration": 30, "views": 100, "likes": 5, "comments": None,
          "thumbnail": None, "pubdate": time.time()}])
     wid = watch.add("nấu ăn", "facebook")
-    first = watch.check_all(auto=True)
+    first = watch.check_all([wid], auto=True)  # a saved search is read only when asked for (Following is accounts)
     assert first["new"] == 1 and reads == ["nấu ăn"]
-    assert watch.check_all(auto=True)["checked"] == 0  # read less than 3 h ago: skipped by the schedule
-    assert watch.check_all()["checked"] == 1  # "Check now" reads it at once
+    assert watch.check_all([wid], auto=True)["checked"] == 0  # read less than 3 h ago: skipped by the schedule
+    assert watch.check_all([wid])["checked"] == 1  # "Check now" reads it at once
     db.update_watch(wid, last_checked=time.time() - facebook.SEARCH_REST - 1)
-    assert watch.check_all(auto=True)["checked"] == 1 and len(reads) == 3
+    assert watch.check_all([wid], auto=True)["checked"] == 1 and len(reads) == 3
 
 
 def test_scan_offers_tiktok_accounts_and_hashtags_facebook_pages_and_keywords():
@@ -222,6 +222,6 @@ def test_a_tiktok_hashtag_is_followed_and_rests_like_facebook(monkeypatch):
         {"id": "tiktok:7300000000000000009", "watch_id": watch_id, "site": "tiktok", "url": "https://t/9",
          "title": "Món", "uploader": "Bếp", "duration": 30, "views": 100, "likes": 5, "comments": 1,
          "thumbnail": None, "pubdate": time.time()}])
-    watch.add("#nauan", "tiktok")
-    assert watch.check_all(auto=True)["new"] == 1
-    assert watch.check_all(auto=True)["checked"] == 0
+    wid = watch.add("#nauan", "tiktok")
+    assert watch.check_all([wid], auto=True)["new"] == 1
+    assert watch.check_all([wid], auto=True)["checked"] == 0

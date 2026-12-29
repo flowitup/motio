@@ -369,11 +369,19 @@ def _resting(w: dict, now: float) -> bool:
             and now - w["last_checked"] < facebook.SEARCH_REST)
 
 
+ACCOUNT_KINDS = ("account", "channel", "space", "playlist")  # what Following follows; "search" and "trending" are not
+
+
 def check_all(ids: list[int] | None = None, auto: bool = False) -> dict:
     """Kiểm tra mọi nguồn đang bật (hoặc các nguồn `ids`). Trả số liệu; "fresh" = id các video mới.
-    `auto`: lượt theo lịch, bỏ qua nguồn đang nghỉ (nguồn đọc bằng Chrome: tối đa 3 giờ một lần)."""
+    `auto`: lượt theo lịch, bỏ qua nguồn đang nghỉ (nguồn đọc bằng Chrome: tối đa 3 giờ một lần).
+    Without `ids` only followed accounts are checked (`ACCOUNT_KINDS`): Following is accounts only (owner, 2026-12-29:
+    "phần đang theo dõi bây giờ tập trung là theo dõi account trên các nền tảng, vì nó duplicate với douyin và bilibili
+    ở phần thị trường", then "Chỉ còn tài khoản" on the card about saved keywords and hashtags). A saved list or search
+    stays in the database and is still read when asked for by id."""
     now = time.time()
-    watches = [w for w in db.list_watches() if (w["id"] in ids if ids is not None else w["enabled"])]
+    watches = [w for w in db.list_watches()
+               if (w["id"] in ids if ids is not None else w["enabled"] and w["kind"] in ACCOUNT_KINDS)]
     if auto:
         watches = [w for w in watches if not _resting(w, now)]
     new, errors = [], {}

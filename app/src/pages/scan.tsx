@@ -19,7 +19,6 @@ import { t } from "@/i18n";
 const COUNTRY_LANGUAGE: Record<string, string> = { FR: "fr", DE: "de", VN: "vi", US: "en", CN: "zh" };
 const COUNTRY_SITES: Record<string, Site[]> = { CN: ["bilibili", "douyin"] };
 const DEFAULT_SITES: Site[] = ["youtube", "tiktok", "facebook"];
-const FOLLOWABLE: Site[] = ["youtube", "bilibili", "facebook", "tiktok"]; // a keyword (a hashtag on TikTok) can be followed
 const COUNTRY_LANG = "__country__";
 const ANY_LANG = "__any__";
 
@@ -249,12 +248,8 @@ export default function ScanPage() {
   });
   const follow = useMutation({
     mutationFn: async () => {
-      const targets = current.flatMap((j) => {
-        const line = j.lines[0] ?? "";
-        if (j.mode === "account") return [{ target: line, site: j.site }];
-        if (!FOLLOWABLE.includes(j.site)) return [];
-        return [{ target: j.site === "tiktok" ? `#${line.replace(/^#/, "")}` : line, site: j.site }];
-      });
+      // Following is accounts only (owner, 2026-12-29): a keyword or hashtag scan is not followed
+      const targets = current.flatMap((j) => (j.mode === "account" ? [{ target: j.lines[0] ?? "", site: j.site }] : []));
       const done = await Promise.allSettled(targets.map((x) => api.addWatch(x)));
       const failed = done.flatMap((x) => (x.status === "rejected" ? [(x.reason as Error).message] : []));
       return { ok: done.length - failed.length, failed };
@@ -293,7 +288,7 @@ export default function ScanPage() {
     ),
     clips: [...j.rows].sort((a, b) => (b.hot ?? -1) - (a.hot ?? -1)).map((r) => asClip(r, pickedMap)),
   }));
-  const canFollow = current.some((j) => j.mode === "account" || FOLLOWABLE.includes(j.site));
+  const canFollow = current.some((j) => j.mode === "account");
   const hasMore = current.some((j) => j.status === "done" && j.more);
   const batch = current.find((j) => j.more);
   const countries = ["FR", "DE", "VN", "US", "CN"];

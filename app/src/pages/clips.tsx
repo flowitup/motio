@@ -12,12 +12,11 @@ import { PageTitle, Segmented, TopBar } from "@/components/studio";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { TrendingSources } from "@/components/trending-sources";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { VideoBrowser } from "@/components/video-browser";
-import { useApi, type Api, type Clip, type ClipStatus, type Site, type Watch } from "@/lib/api";
+import { useApi, type Api, type Clip, type ClipStatus, type Site, type Watch, type WatchKind } from "@/lib/api";
 import { languageOptions } from "@/lib/language";
 import { listName } from "@/lib/watch-name";
 import { cn } from "@/lib/utils";
@@ -117,6 +116,9 @@ function FilterBar({ list, value, onChange }: { list: Clip[]; value: Filters; on
   );
 }
 
+/** Following is accounts only (owner, 2026-12-29): saved searches and the Douyin / Bilibili lists stay in the database,
+ * unshown and unchecked; the Market shows those lists and Scan searches keywords. Same list as `watch.ACCOUNT_KINDS`. */
+const ACCOUNT_KINDS: WatchKind[] = ["account", "channel", "space", "playlist"];
 const watchName = (w: Watch) => (w.kind === "trending" ? listName(w.target) : undefined) ?? (w.name || w.target);
 
 /** Danh sách nguồn theo dõi + ô thêm nguồn. */
@@ -320,7 +322,8 @@ export default function ClipsPage() {
     queryKey: ["clips", tab, watchId, filters.sort],
     queryFn: () => api.clips(tab, watchId === ALL ? undefined : Number(watchId), filters.sort),
   });
-  const shown = clips.data ? applyFilters(clips.data, filters) : undefined;
+  const followed = clips.data?.filter((c) => !c.watch_kind || ACCOUNT_KINDS.includes(c.watch_kind as WatchKind));
+  const shown = followed ? applyFilters(followed, filters) : undefined;
 
   // Kiểm tra xong → tải lại nguồn và video.
   useEffect(() => {
@@ -335,7 +338,7 @@ export default function ClipsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["state"] }),
   });
 
-  const list = watches.data ?? [];
+  const list = (watches.data ?? []).filter((w) => ACCOUNT_KINDS.includes(w.kind));
   const open = showWatches ?? (watches.isSuccess && list.length === 0);
   const last = state.data?.last_watch_result;
   const errors = Object.keys(last?.errors ?? {}).length;
@@ -401,7 +404,6 @@ export default function ClipsPage() {
           </CardHeader>
           {open && (
             <>
-              <TrendingSources api={api} watches={list} />
               <WatchesCard api={api} watches={list} />
             </>
           )}
@@ -432,12 +434,12 @@ export default function ClipsPage() {
         </div>
 
         {clips.error && <p className="text-sm text-destructive">{clips.error.message}</p>}
-        {!!clips.data?.length && <FilterBar list={clips.data} value={filters} onChange={setFilters} />}
+        {!!followed?.length && <FilterBar list={followed} value={filters} onChange={setFilters} />}
         {!!shown?.length && <BulkBar key={tab} api={api} tab={tab} list={shown} />}
         <div className={cn(layout === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4" : "space-y-3")}>
           {clips.isLoading && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28 w-full rounded-xl" />)}
-          {clips.data?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.clips.empty[tab]}</p>}
-          {!!clips.data?.length && shown?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.feed.noMatch}</p>}
+          {followed?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.clips.empty[tab]}</p>}
+          {!!followed?.length && shown?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.feed.noMatch}</p>}
           {layout === "list" && shown?.map((c) => <ClipCard key={c.id} api={api} clip={c} />)}
           {layout === "grid" && tab === "hidden" && shown?.map((c) => <ClipTile key={c.id} api={api} clip={c} />)}
         </div>

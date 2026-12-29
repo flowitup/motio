@@ -273,6 +273,9 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     def add_watch(body: WatchIn):
         """Thêm nguồn rồi kiểm tra ngay trong nền: lần đầu hiện 10 video mới nhất (danh sách trending Bilibili: 20)."""
         try:
+            if watch.classify(body.target, body.site)["kind"] not in watch.ACCOUNT_KINDS:  # owner, 2026-12-29
+                raise ValueError(tr("Following is for accounts: paste an account, channel or playlist link. "
+                                    "Search keywords in Scan."))
             wid = watch.add(body.target, body.site)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e

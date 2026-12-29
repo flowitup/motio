@@ -18,6 +18,7 @@ export const FLAGS: Record<string, string> = { FR: "🇫🇷", DE: "🇩🇪", V
 const ALL = "all";
 const OVERVIEW = 12; // videos of each list on the "All" view
 const COUNTRY_STORE = "motio.market.country";
+const BY_COUNTRY = new Set(["youtube", "tiktok"]); // the lists that change with the country; Douyin and Bilibili are China's
 const store = {
   get: (k: string, fallback: string) => {
     try {
@@ -36,6 +37,8 @@ const store = {
 };
 /** The country last chosen on the Market (Scan starts from it too). */
 export const savedCountry = () => store.get(COUNTRY_STORE, "FR");
+/** The Market's own country: China is not one, its Douyin and Bilibili lists are shown with every country. */
+const marketCountry = () => (savedCountry() === "CN" ? "FR" : savedCountry());
 
 /** What a list's header says when it could not be read: the engine's message, and where to fix it when we know. */
 function ListProblem({ list, youtubeKey, facebookCookies }: { list: MarketList; youtubeKey: boolean; facebookCookies: boolean }) {
@@ -85,14 +88,13 @@ function ListHeader({ list, onAll }: { list: MarketList; onAll?: () => void }) {
 export default function MarketPage() {
   const api = useApi()!;
   const qc = useQueryClient();
-  const [country, setCountryState] = useState(savedCountry);
+  const [country, setCountryState] = useState(marketCountry);
   const [category, setCategory] = useState("0");
   const [site, setSite] = useState(ALL);
   const [mode, setModeState] = useState<BrowseMode>(savedMode);
   const [hideSeen, setHideSeenState] = useState(() => store.get("motio.market.hideSeen", "1") === "1");
   const setCountry = (c: string) => {
     setCountryState(c);
-    setSite(ALL);
     store.set(COUNTRY_STORE, c);
   };
   const setMode = (m: BrowseMode) => {
@@ -116,7 +118,7 @@ export default function MarketPage() {
     qc.invalidateQueries({ queryKey: ["market", country, category] });
   };
 
-  const countries = options.data?.countries ?? ["FR", "DE", "VN", "US", "CN"];
+  const countries = (options.data?.countries ?? ["FR", "DE", "VN", "US"]).filter((c) => c !== "CN");
   const lists = market.data?.lists ?? [];
   const reading = !!market.data?.reading;
   const one = lists.find((l) => l.key.split(":")[0] === site);
@@ -147,28 +149,6 @@ export default function MarketPage() {
       </TopBar>
       <div className="mx-auto max-w-[1920px] space-y-5 p-6">
         <p className="text-sm text-muted-foreground">{t.market.hint}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <div role="group" aria-label={t.market.country} className="flex flex-wrap gap-2">
-            {countries.map((c) => (
-              <FilterChip key={c} on={country === c} onClick={() => setCountry(c)}>
-                <span aria-hidden>{FLAGS[c]}</span>
-                {t.market.countries[c] ?? c}
-              </FilterChip>
-            ))}
-          </div>
-          {country !== "CN" && (
-            <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
-              {t.market.category}
-              <Choice
-              label={t.market.category}
-              value={category}
-              onChange={setCategory}
-              options={Object.keys(options.data?.youtube_categories ?? { "0": "" }).map((id): [string, string] => [id, t.market.categories[id] ?? options.data?.youtube_categories[id] ?? id])}
-              className="h-10 w-52"
-              />
-            </label>
-          )}
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           <FilterChip on={site === ALL} onClick={() => setSite(ALL)}>
             {t.market.all}
@@ -178,6 +158,24 @@ export default function MarketPage() {
               {t.clips.sites[l.site] ?? l.site}
             </FilterChip>
           ))}
+          {(site === ALL || BY_COUNTRY.has(site)) && (
+            <Choice
+              label={t.market.countryFor}
+              value={country}
+              onChange={setCountry}
+              options={countries.map((c): [string, string] => [c, `${FLAGS[c] ?? ""} ${t.market.countries[c] ?? c}`.trim()])}
+              className="h-9 w-40"
+            />
+          )}
+          {(site === ALL || site === "youtube") && (
+            <Choice
+              label={t.market.category}
+              value={category}
+              onChange={setCategory}
+              options={Object.keys(options.data?.youtube_categories ?? { "0": "" }).map((id): [string, string] => [id, t.market.categories[id] ?? options.data?.youtube_categories[id] ?? id])}
+              className="h-9 w-44"
+            />
+          )}
           <div className="ml-auto flex items-center gap-4">
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <Switch checked={hideSeen} onCheckedChange={setHideSeen} />

@@ -131,7 +131,11 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     or Page, TikTok hashtag) less than 3 h ago, "Check now" reads it at once) → `clip` rows ("New videos"); an account's page (`/clips/:id`,
     `GET /api/watches/{id}/videos`, `account.tsx`) lists every video seen from it by upload day: YouTube upload times come
     from the channel's / playlist's RSS feed (a flat list has none), Bilibili's from the video page, a video with no time
-    goes last under "Date unknown"
+    goes last under "Date unknown". Following is accounts only (`ACCOUNT_KINDS`: account, channel, space, playlist;
+    owner, 2026-12-29: "phần đang theo dõi bây giờ tập trung là theo dõi account trên các nền tảng, vì nó duplicate với
+    douyin và bilibili ở phần thị trường", and on the card "Chỉ còn tài khoản"): a followed list (kind `trending`) and a
+    saved search (kind `search`) are no longer in the round nor shown, the Market shows the lists and Scan searches
+    keywords; `POST /api/watches` refuses them; saved rows stay in the database and `check_all([id])` still reads one
   - `market.py` + `youtube_api.py` the Feed's Market (owner, 2026-12-28: "phải lấy các video trending, xu hướng từ các
     nguồn như Youtube, bilibili, Tiktok, Facebook reels để đánh giá được thị trường", "phải chia theo quốc gia nữa nhá"):
     one country at a time (`COUNTRIES` FR, DE, VN, US, CN), each a few lists keyed `<site>:<country>[:<category>]`:
