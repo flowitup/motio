@@ -785,7 +785,7 @@ const vi: Messages = {
     checkNow: "Kiểm tra ngay",
     checking: "Đang kiểm tra…",
     next: (at: string) => `lần tới lúc ${at}`,
-    failed: "Kiểm tra lỗi",
+    failed: "Không đọc được",
     failedCount: (n: number) => `${n} lỗi`,
     notChecked: "chưa kiểm tra",
     paused: "Đang tạm dừng",

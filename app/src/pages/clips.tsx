@@ -63,7 +63,7 @@ function narrow(list: Clip[], f: Narrow, now = Date.now() / 1000): Clip[] {
 function Face({ name, picture }: { name: string; picture?: string | null }) {
   const [gone, setGone] = useState<string | null>(null);
   return (
-    <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-fill text-[13px] font-semibold text-ink-2">
+    <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-fill text-[13px] font-semibold text-ink-2 min-[1140px]:size-9">
       {picture && gone !== picture ? (
         <img src={picture} alt="" referrerPolicy="no-referrer" onError={() => setGone(picture)} className="size-full object-cover" />
       ) : (
@@ -89,14 +89,14 @@ function AccountRow({ face, name, line, count, on, dim, onClick, menu }: {
         type="button"
         aria-pressed={on}
         onClick={onClick}
-        className={cn("flex w-full items-center gap-2.5 rounded-xl p-2 text-left transition-colors focus-visible:-outline-offset-2", on ? "bg-fill" : "hover:bg-white/5", dim && "opacity-55")}
+        className={cn("flex w-full items-center gap-1.5 rounded-xl py-2 pr-1.5 pl-2 text-left transition-colors focus-visible:-outline-offset-2 min-[1140px]:gap-2.5 min-[1140px]:pr-2", on ? "bg-fill" : "hover:bg-white/5", dim && "opacity-55")}
       >
         {face}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{name}</span>
           <span className="block truncate text-[12.5px] leading-[17px] text-ink-3">{line}</span>
         </span>
-        <span className={cn("w-7 shrink-0 text-right text-[12.5px] font-semibold", menu && "group-focus-within/row:opacity-0 group-hover/row:opacity-0")}>{count > 0 && count}</span>
+        {count > 0 && <span className={cn("shrink-0 text-right text-[12.5px] font-semibold", menu && "group-focus-within/row:opacity-0 group-hover/row:opacity-0")}>{count}</span>}
       </button>
       {menu && <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100">{menu}</span>}
     </li>
@@ -135,19 +135,22 @@ function Accounts({ api, watches, pictures, selected, onSelect, onError }: {
   const total = watches.reduce((n, w) => n + (w.enabled ? w.new_count : 0), 0);
   const broken = watches.filter((w) => w.enabled && w.last_error).length;
   return (
-    <aside aria-label={t.following.accounts} className="sticky top-28 max-h-[calc(100dvh-112px)] self-start overflow-y-auto pb-6 pl-2.5 [scrollbar-width:none] min-[1140px]:pl-3.5">
+    <aside aria-label={t.following.accounts} className="sticky top-28 max-h-[calc(100dvh-112px)] self-start overflow-y-auto pb-6 pl-2 [scrollbar-width:none] min-[1140px]:pl-3.5">
       <ul className="grid grid-cols-1 gap-0.5">
         <AccountRow
           face={
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-fill text-ink-2">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-fill text-ink-2 min-[1140px]:size-9">
               <UsersThreeIcon className="size-5" />
             </span>
           }
           name={t.following.all}
           line={
             <>
-              {t.following.accountsCount(watches.length)}
-              {broken > 0 && <span className="text-danger"> · {t.following.failedCount(broken)}</span>}
+              <span className={cn(broken > 0 && "max-[1139px]:hidden")}>
+                {t.following.accountsCount(watches.length)}
+                {broken > 0 && " · "}
+              </span>
+              {broken > 0 && <span className="text-danger">{t.following.failedCount(broken)}</span>}
             </>
           }
           count={total}
@@ -169,7 +172,11 @@ function Accounts({ api, watches, pictures, selected, onSelect, onError }: {
                     {t.following.failed}
                   </span>
                 ) : (
-                  `${t.clips.sites[w.site] ?? w.site} · ${w.last_checked ? t.age(w.last_checked) : t.following.notChecked}`
+                  <>
+                    {/* the narrowest window keeps the age; the platform is on the chips above */}
+                    <span className="max-[1139px]:hidden">{t.clips.sites[w.site] ?? w.site} · </span>
+                    {w.last_checked ? t.age(w.last_checked) : t.following.notChecked}
+                  </>
                 )
               }
               count={w.enabled ? w.new_count : 0}
@@ -205,9 +212,9 @@ function Accounts({ api, watches, pictures, selected, onSelect, onError }: {
       <button
         type="button"
         onClick={() => document.getElementById(SEARCH)?.focus()}
-        className="mt-1 flex w-full items-center gap-2.5 rounded-xl p-2 text-left text-sm font-medium text-ink-2 transition-colors hover:bg-white/5 hover:text-white focus-visible:-outline-offset-2"
+        className="mt-1 flex w-full items-center gap-1.5 rounded-xl p-2 text-left text-sm font-medium text-ink-2 transition-colors hover:bg-white/5 hover:text-white focus-visible:-outline-offset-2 min-[1140px]:gap-2.5"
       >
-        <span className="grid size-9 place-items-center rounded-full bg-fill">
+        <span className="grid size-8 place-items-center rounded-full bg-fill min-[1140px]:size-9">
           <PlusIcon weight="bold" className="size-4" />
         </span>
         {t.following.add}
@@ -510,7 +517,7 @@ export default function ClipsPage() {
           </Empty>
         </>
       ) : (
-        <div className="grid grid-cols-[200px_minmax(0,1fr)] min-[1140px]:grid-cols-[252px_minmax(0,1fr)]">
+        <div className="grid grid-cols-[208px_minmax(0,1fr)] min-[1140px]:grid-cols-[252px_minmax(0,1fr)]">
           <Accounts api={api} watches={listed} pictures={pictures.current} selected={watchId} onSelect={choose} onError={setFailed} />
           <section aria-label={current ? watchName(current) : t.following.all} className="min-w-0">
             {problem && <Problem>{problem}</Problem>}
