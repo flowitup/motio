@@ -88,10 +88,15 @@ class ClipPatch(BaseModel):
     status: str  # new | hidden
 
 
+class FindIn(BaseModel):
+    what: str = "subtitles"  # or "logos"
+
+
 class DubIn(BaseModel):
     link: str = ""  # a link to the film
     clip_id: str = ""  # or a video Motio found (Market, Following, Scan, Picked)
     review: bool = True  # stop after the translation, before ElevenLabs reads anything
+    style: list[str] = []  # tones for the translation (dub.STYLES)
 
 
 class DubRun(BaseModel):
@@ -553,6 +558,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         """dub.view with a signed link for each file."""
         v = dub.view(d, lines)
         v["urls"] = {k: media_url(v.get(k)) for k in ("film", "srt", "source_file", "cover")}
+        v["urls"]["logo"] = _logo_url()
         v["parts"] = [{**p, "url": media_url(p.get("file")), "srt_url": media_url(p.get("srt"))} for p in v["parts"]]
         return v
 
@@ -562,8 +568,24 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
 
     @app.post("/api/dubs", status_code=201, dependencies=[Depends(auth)])
     def create_dub(body: DubIn):
-        did = _call(dub.create, body.link, body.clip_id, body.review)
+        did = _call(dub.create, body.link, body.clip_id, body.review, body.style)
         return dv(_call(dub.start, did))
+
+    def _logo_url() -> str | None:
+        f = dub.logo_file()
+        return media_url(f"dubs/{f.name}") + f"&v={int(f.stat().st_mtime)}" if f.is_file() else None
+
+    # the owner's logo, one picture for every dubbed film (before /api/dubs/{did}: "logo" is not an id)
+    @app.post("/api/dubs/logo", dependencies=[Depends(auth)])
+    async def upload_dub_logo(logo: UploadFile = File(...)):  # noqa: B008
+        data = await logo.read(dub.LOGO_UPLOAD_MAX + 1)
+        _call(dub.save_logo, data)
+        return {"url": _logo_url()}
+
+    @app.delete("/api/dubs/logo", dependencies=[Depends(auth)])
+    def delete_dub_logo():
+        dub.delete_logo()
+        return {"url": None}
 
     @app.get("/api/dubs/{did}", dependencies=[Depends(auth)])
     def get_dub(did: int):
@@ -617,6 +639,12 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         except llm.LLMError as e:
             raise HTTPException(502, str(e)) from e
         return {"parts": [{**p, "format": body.format} for p in parts]}
+
+    @app.post("/api/dubs/{did}/find", dependencies=[Depends(auth)])
+    def find_on_dub(did: int, body: FindIn):
+        """Boxes proposed over the film's old subtitles or its logo (not saved: the app shows them first)."""
+        _dub(did)
+        return _call(dub.suggest, did, body.what)
 
     @app.post("/api/dubs/{did}/parts/render", status_code=202, dependencies=[Depends(auth)])
     def render_parts(did: int, body: RenderPartsIn | None = None):

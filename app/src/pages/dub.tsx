@@ -14,10 +14,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { DubCaptions, type Band } from "@/components/dub-captions";
+import { DubCaptions, type Band, type Boxes } from "@/components/dub-captions";
 import { DubLines } from "@/components/dub-lines";
 import { DubParts } from "@/components/dub-parts";
 import { DubState, dubFacts, isBusy, isWorking, KeysNotice, OriginalInDrive, StepBar } from "@/components/dub-state";
+import { DubStyleTab } from "@/components/dub-style";
 import { DubVoices } from "@/components/dub-voices";
 import { ActionItem, ActionMenu, Chip, ChipRow, FilterButton, HeadRow, HeadTitle, Notice, PageHead } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ import { useGlow } from "@/lib/shell";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
-const TABS = ["lines", "voices", "look", "parts", "log"] as const;
+const TABS = ["lines", "voices", "style", "look", "parts", "log"] as const;
 type Tab = (typeof TABS)[number];
 type Which = "film" | "original";
 
@@ -37,14 +38,45 @@ type Which = "film" | "original";
 const GRID = "grid grid-cols-[minmax(280px,38%)_minmax(0,1fr)] gap-x-6 min-[1140px]:gap-x-8";
 const PAD = "px-4 min-[1140px]:pr-6 min-[1140px]:pl-5";
 
-/** The film in its own frame, so the box over the old subtitles sits where it will be drawn. */
-function Player({ api, dub, which, video, at, band }: {
+/** A box dragged over the picture, as parts of it. */
+function Drawer({ onBox }: { onBox: (b: { x: number; y: number; w: number; h: number }) => void }) {
+  const [from, setFrom] = useState<{ x: number; y: number } | null>(null);
+  const [to, setTo] = useState<{ x: number; y: number } | null>(null);
+  const where = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) };
+  };
+  const box = from && to ? { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w: Math.abs(to.x - from.x), h: Math.abs(to.y - from.y) } : null;
+  return (
+    <div
+      className="absolute inset-0 cursor-crosshair touch-none"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setFrom(where(e));
+        setTo(where(e));
+      }}
+      onPointerMove={(e) => from && setTo(where(e))}
+      onPointerUp={() => {
+        if (box && box.w > 0.01 && box.h > 0.01) onBox({ x: box.x, y: box.y, w: Math.min(box.w, 0.6), h: Math.min(box.h, 0.4) });
+        setFrom(null);
+        setTo(null);
+      }}
+    >
+      {box && <span className="absolute border-2 border-dashed border-white bg-white/15" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} />}
+    </div>
+  );
+}
+
+/** The film in its own frame, so the boxes over the old subtitles and the logo sit where they will be drawn. */
+function Player({ api, dub, which, video, at, band, boxes = [], onBox }: {
   api: Api;
   dub: Dub;
   which: Which;
   video: RefObject<HTMLVideoElement | null>;
   at: RefObject<number>; // where to start: the dubbed film and the original open at the same moment
   band: Band;
+  boxes?: Boxes;
+  onBox?: (b: Boxes[number]) => void; // drawing a box over the source's logo
 }) {
   const src = api.media(which === "film" ? dub.urls.film : dub.urls.source_file);
   const w = dub.source.width || 16;
@@ -68,9 +100,20 @@ function Player({ api, dub, which, video, at, band }: {
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 border-y-2 border-dashed border-white/80 bg-black/70"
-          style={{ top: `${band.top * 100}%`, height: `${band.height * 100}%` }}
+          style={{ top: `${band.top * 100}%`, height: `${band.height * 100}%`, ...(band.mode === "solid" ? { background: band.color } : {}) }}
         />
       )}
+      {boxes.map((b, k) => (
+        <span
+          key={k}
+          aria-hidden
+          className="pointer-events-none absolute grid place-items-center border-2 border-dashed border-white/90 bg-black/45 text-[11px] font-semibold text-white"
+          style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` }}
+        >
+          {k + 1}
+        </span>
+      ))}
+      {onBox && <Drawer onBox={onBox} />}
     </div>
   );
 }
@@ -194,6 +237,8 @@ export default function DubPage() {
   };
 
   const [band, setBand] = useState<Band | undefined>(undefined); // undefined: as saved
+  const [boxes, setBoxes] = useState<Boxes | undefined>(undefined);
+  const [drawing, setDrawing] = useState(false);
   const [asking, setAsking] = useState(false);
   const del = useMutation({
     mutationFn: () => api.deleteDub(id),
@@ -286,7 +331,23 @@ export default function DubPage() {
       {dub && (
         <div className={cn(GRID, PAD)}>
           <aside className="sticky top-[112px] self-start pb-6">
-            <Player api={api} dub={dub} which={which} video={video} at={at} band={tab === "look" ? (band === undefined ? dub.band : band) : null} />
+            <Player
+              api={api}
+              dub={dub}
+              which={which}
+              video={video}
+              at={at}
+              band={tab === "look" ? (band === undefined ? dub.band : band) : null}
+              boxes={tab === "look" ? (boxes ?? dub.delogo ?? []) : []}
+              onBox={
+                tab === "look" && drawing
+                  ? (b) => {
+                      setBoxes([...(boxes ?? dub.delogo ?? []), b].slice(0, 4));
+                      setDrawing(false);
+                    }
+                  : undefined
+              }
+            />
             <p className="mt-3 text-[12.5px] leading-[18px] text-ink-3">{dubFacts(dub)}</p>
             <OriginalInDrive drive={dub.drive} className="mt-1" />
             <Status api={api} dub={dub} />
@@ -300,8 +361,20 @@ export default function DubPage() {
                   <DubLines api={api} dub={dub} onSeek={seek} setDirty={mark.lines} />
                 ) : k === "voices" ? (
                   <DubVoices api={api} dub={dub} setDirty={mark.voices} />
+                ) : k === "style" ? (
+                  <DubStyleTab api={api} dub={dub} setDirty={mark.style} />
                 ) : k === "look" ? (
-                  <DubCaptions api={api} dub={dub} band={band === undefined ? dub.band : band} setBand={setBand} setDirty={mark.look} />
+                  <DubCaptions
+                    api={api}
+                    dub={dub}
+                    band={band === undefined ? dub.band : band}
+                    setBand={setBand}
+                    boxes={boxes ?? dub.delogo ?? []}
+                    setBoxes={setBoxes}
+                    drawing={drawing}
+                    setDrawing={setDrawing}
+                    setDirty={mark.look}
+                  />
                 ) : k === "parts" ? (
                   <DubParts api={api} dub={dub} video={video} setDirty={mark.parts} />
                 ) : (

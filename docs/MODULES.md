@@ -18,7 +18,8 @@ change.
 One exception came back (owner, 2026-12-29: "Revert lại cho mình phần lồng tiếng phim và xử lý phim lồng tiếng, Content
 Project sẽ phụ trách phần phim AI 3D", then "lồng tiếng nguyên phim rồi cắt phim ra sau"): the French dub of a whole
 film, and the parts cut from the dubbed film. It is its own small feature (`dub.py`, the Dub screen), not the old
-projects and pipeline; the other video modes, AI films and the masking, mirror and colour filters stay deleted.
+projects and pipeline; the other video modes, AI films and the masking pages, mirror and colour filters stay deleted
+(the dub covers old subtitles and a logo only where the owner saves boxes on one film).
 
 ## Files
 
@@ -206,8 +207,16 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     voices) → `mix` (numpy, in windows; a line too long is read up to 1.25× faster, the background ducked under it) →
     `render` (libx264, French captions burned in through `captions.py` or not, `.srt` always, `subtitles.py`). The
     download also keeps a still of the film (`cover.jpg`) for the app's list; a dub made before 2026-12-29 has none. `edit()`
-    marks the first step a change makes stale, and Make again starts there. The box over the film's own subtitles is
-    applied only where the owner set it on that one film (a blurred, darkened band; never automatic). Parts are cut
+    marks the first step a change makes stale, and Make again starts there. Covering the source: a band over its own
+    subtitles (blurred and darkened, or a flat colour) and up to 4 boxes over a logo that stands still (FFmpeg
+    `delogo`), applied only where the owner saved them on that one film, never carried to the next; "Find"
+    (`findbox.py`, `POST /api/dubs/{id}/find`, owner 2026-12-29, brought back from the old "Xoá logo" tool deleted in
+    97cc225) proposes them and saves nothing. What the owner sets per film after Poiiky's "Việt hoá 1-Click"
+    (2026-12-29): the tone of the translation (`style`), the sound (voice and background volume, ElevenLabs speed,
+    pitch, loudness -14 LUFS), caption colours and outline, the original line above the French (`bilingual`) and his
+    own logo in a corner (`logo`, one picture `data/dubs/logo.png`); a new dub starts with the last dub's sound,
+    captions and logo (`CARRY`). Left out on purpose: removing music "to dodge copyright", automatic or batch covering,
+    voice cloning, several languages at once. Parts are cut
     from the dubbed film afterwards ("lồng tiếng nguyên phim rồi cắt phim ra sau"): split every N s, or Claude suggests
     62-90 s moments, or the owner adds them; each part ends on a French line end, 5 s to 15 min, `wide` (the film's
     own frame) or `tall` (1080×1920, the film centred on a blurred copy, an optional title). API under `/api/dubs`;

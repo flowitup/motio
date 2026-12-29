@@ -251,6 +251,14 @@ export type DubPart = {
   url?: string | null; // signed /media link
   srt_url?: string | null;
 };
+export const DUB_STYLES = ["funny", "viral", "dramatic", "emotional", "casual", "literary", "short"] as const;
+export type DubStyle = (typeof DUB_STYLES)[number];
+export type DubSound = { voice: number; background: number; speed: number; pitch: number; enhance: boolean };
+export type DubCaptionLook = { color: string; outline: string; width: "none" | "thin" | "normal" | "thick" };
+export type DubLogo = { corner: "tl" | "tr" | "bl" | "br"; size: number; opacity: number };
+/** A box as parts of the frame (0-1). */
+export type DubBox = { x: number; y: number; w: number; h: number };
+export type DubBand = { top: number; height: number; mode?: "blur" | "solid"; color?: string };
 export type Dub = {
   id: number;
   link: string;
@@ -273,10 +281,16 @@ export type Dub = {
   assigned: Record<string, string>; // what the last voice step used
   main_voice: string | null;
   voice_names: Record<string, string>;
-  band: { top: number; height: number } | null;
+  band: DubBand | null;
   caption_size: "small" | "medium" | "large";
   burn: boolean;
   review: boolean;
+  style: DubStyle[];
+  sound: DubSound;
+  caption_look: DubCaptionLook;
+  bilingual: boolean;
+  logo: DubLogo | null; // the owner's own logo on this film
+  delogo: DubBox[] | null; // boxes over the source's logo, filled when the film is drawn
   stale: DubStep | null; // a change since the last render: the film must be made again from this step
   length: number | null;
   film_mb: number | null;
@@ -285,7 +299,7 @@ export type Dub = {
   parts: DubPart[];
   log: { at: number; text: string }[];
   /** Signed links; `cover` is a still of the film. */
-  urls: { film: string | null; srt: string | null; source_file: string | null; cover: string | null };
+  urls: { film: string | null; srt: string | null; source_file: string | null; cover: string | null; logo: string | null };
   /** The original film's copy in the owner's Google Drive ("off": Drive not signed in when the dub ran). */
   drive: { status: "copied" | "failed" | "off"; folder?: string; link?: string; error?: string } | null;
   script?: DubLine[];
@@ -297,10 +311,16 @@ export type DubEdit = Partial<{
   speakers_of: Record<string, string>;
   voices: Record<string, string>;
   main_voice: string;
-  band: { top: number; height: number } | null;
+  band: DubBand | null;
   caption_size: Dub["caption_size"];
   burn: boolean;
   review: boolean;
+  style: DubStyle[];
+  sound: Partial<DubSound>;
+  caption_look: Partial<DubCaptionLook>;
+  bilingual: boolean;
+  logo: DubLogo | null;
+  delogo: DubBox[] | null;
 }>;
 export type PartDraft = Pick<DubPart, "start" | "end" | "format" | "title"> & { id?: string };
 
@@ -483,7 +503,16 @@ export function makeApi(url: string, token: string) {
     saveSettings: (changes: Record<string, string | boolean | null>) => call<Settings>("PUT", "/api/settings", changes),
     dubs: () => call<Dub[]>("GET", "/api/dubs"),
     dub: (id: number) => call<Dub>("GET", `/api/dubs/${id}`),
-    createDub: (body: { link?: string; clip_id?: string; review?: boolean }) => call<Dub>("POST", "/api/dubs", body),
+    createDub: (body: { link?: string; clip_id?: string; review?: boolean; style?: DubStyle[] }) => call<Dub>("POST", "/api/dubs", body),
+    /** Boxes proposed over the film's old subtitles or its still logo; nothing is saved. */
+    findOnDub: (id: number, what: "subtitles" | "logos") =>
+      call<{ band?: DubBand | null; boxes?: DubBox[]; note: string | null }>("POST", `/api/dubs/${id}/find`, { what }),
+    uploadDubLogo: (file: File) => {
+      const fd = new FormData();
+      fd.append("logo", file);
+      return upload<{ url: string | null }>("/api/dubs/logo", fd);
+    },
+    deleteDubLogo: () => call<{ url: null }>("DELETE", "/api/dubs/logo"),
     editDub: (id: number, body: DubEdit) => call<Dub>("PATCH", `/api/dubs/${id}`, body),
     /** Continues the dub (after the review: reads the voice), or makes it again from `step`. */
     runDub: (id: number, step?: DubStep) => call<Dub>("POST", `/api/dubs/${id}/run`, step ? { step } : undefined),

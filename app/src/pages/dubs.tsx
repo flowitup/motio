@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { DubState, dubFacts, isBusy, isWorking, KeysNotice, Still } from "@/components/dub-state";
+import { StyleChips } from "@/components/dub-style";
 import { Empty, HeadRow, Notice, PageHead, SearchBox } from "@/components/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Cover } from "@/components/video-cover";
-import { useApi, type Api, type Clip, type Dub } from "@/lib/api";
+import { useApi, type Api, type Clip, type Dub, type DubStyle } from "@/lib/api";
 import { filmOf } from "@/lib/dub";
 import { useGlow } from "@/lib/shell";
 import { clock } from "@/lib/timecode";
@@ -96,13 +97,14 @@ export default function DubsPage() {
   const film = filmOf(state);
   const [link, setLink] = useState((state as { link?: string } | null)?.link ?? "");
   const [review, setReview] = useState(true);
+  const [style, setStyle] = useState<DubStyle[]>([]);
   const dubs = useQuery({
     queryKey: ["dubs"],
     queryFn: () => api.dubs(),
     refetchInterval: (q) => (q.state.data?.some(isBusy) ? 3_000 : 20_000),
   });
   const create = useMutation({
-    mutationFn: (what: { link?: string; clip_id?: string }) => api.createDub({ ...what, review }),
+    mutationFn: (what: { link?: string; clip_id?: string }) => api.createDub({ ...what, review, style }),
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ["dubs"] });
       navigate(`/dubs/${d.id}`);
@@ -125,11 +127,15 @@ export default function DubsPage() {
             {t.video.dub}
           </Button>
         </HeadRow>
-        <HeadRow>
+        <HeadRow className="flex-wrap gap-x-6 gap-y-2">
           <label className="flex h-[34px] items-center gap-3 text-[13.5px] text-ink-2" title={t.dub.reviewHint}>
             <Switch checked={review} onCheckedChange={setReview} />
             {t.dub.review}
           </label>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2" title={t.dub.styleHint}>
+            <span className="text-[13.5px] text-ink-2">{t.dub.style}</span>
+            <StyleChips value={style} onChange={setStyle} />
+          </div>
         </HeadRow>
       </PageHead>
       <div className={cn("grid max-w-[1180px] gap-3 pb-3 empty:hidden", PAD)}>

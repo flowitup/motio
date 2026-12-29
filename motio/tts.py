@@ -79,8 +79,20 @@ def default_voice() -> str:
     raise RuntimeError(tr("The ElevenLabs account has no voices"))
 
 
-def cache_name(text: str, voice: str, model_id: str) -> str:
-    return hashlib.sha256(f"{voice}\n{model_id}\n{text.strip()}".encode()).hexdigest()[:24] + ".mp3"
+SPEED_RANGE = (0.7, 1.2)  # what ElevenLabs accepts as voice_settings.speed
+
+
+def clamp_speed(speed: float) -> float:
+    lo, hi = SPEED_RANGE
+    return round(min(max(float(speed), lo), hi), 2)
+
+
+def cache_name(text: str, voice: str, model_id: str, speed: float = 1.0) -> str:
+    """The file a read line is kept in: its text, voice, model and (when not 1) its speed."""
+    key = f"{voice}\n{model_id}\n{text.strip()}"
+    if abs(speed - 1.0) > 1e-3:
+        key += f"\n{speed:.2f}"
+    return hashlib.sha256(key.encode()).hexdigest()[:24] + ".mp3"
 
 
 def _post(url: str, body: dict) -> httpx.Response:
@@ -99,16 +111,18 @@ def _post(url: str, body: dict) -> httpx.Response:
     raise AssertionError("unreachable")
 
 
-def read_line(text: str, voice: str, out_dir: Path, before: str = "", after: str = "") -> Path:
-    """One French line read by `voice` → an mp3 in out_dir, kept: the same text, voice and model are not read again.
-    `before` / `after`: the lines around it, so the voice keeps the flow of the scene (not read, not billed)."""
+def read_line(text: str, voice: str, out_dir: Path, before: str = "", after: str = "", speed: float = 1.0) -> Path:
+    """One French line read by `voice` → an mp3 in out_dir, kept: the same text, voice, model and speed are not read
+    again. `before` / `after`: the lines around it, so the voice keeps the flow of the scene (not read, not billed).
+    `speed`: ElevenLabs' own reading speed, 0.7-1.2 (the owner's "speed" in the dub's sound)."""
     m = model()
-    f = out_dir / cache_name(text, voice, m)
+    speed = clamp_speed(speed)
+    f = out_dir / cache_name(text, voice, m, speed)
     if f.is_file() and f.stat().st_size > 0:
         return f
     out_dir.mkdir(parents=True, exist_ok=True)
     body: dict = {"text": text.strip(), "model_id": m,
-                  "voice_settings": {"stability": 0.5, "similarity_boost": 0.75, "style": 0.2, "speed": 1.0}}
+                  "voice_settings": {"stability": 0.5, "similarity_boost": 0.75, "style": 0.2, "speed": speed}}
     if before:
         body["previous_text"] = before.strip()[-300:]
     if after:
