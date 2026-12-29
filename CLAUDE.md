@@ -49,14 +49,6 @@ head -8 motio/__main__.py                                      # every command: 
 - The connector lists, picks, downloads and records where a pick stands (taken, done); it never posts, deletes, changes
   a setting or spends money.
 - Sources are never credited by Motio; the Content project decides what a video says.
-- The video rules (lengths, AI labels, what a video may be) belong to the Content project: a copy is in the project
-  files as `motio/content/luat-video.md`.
-
-**Never build**
-- Anything that evades duplicate or Content ID detection. Motio has no logo removal, masks, mirror or colour filters any
-  more; if one comes back, it is applied only where a person set it, on one source: never automatic, per channel or in
-  batch.
-- A captcha solver, a fake session, or a copy of f2's signing code (f2 is a pinned dependency and does the signing).
 
 **Browsers**
 - Use the owner's own Chrome through the Claude in Chrome extension, not a throwaway profile. Never read or print its
