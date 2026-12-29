@@ -34,7 +34,7 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     it, because no site lets a visitor choose a country (owner, 2026-12-28, picked "filter by language" over a
     YouTube API key for a real country); a scan row carries it too
   - `search.py` yt-dlp download of one source video (cookies: `YTDLP_COOKIES_FILE` per-thread copy, else browser;
-    Douyin through `douyin.py` first, Bilibili through `bilibili_dl.py` when yt-dlp fails, Haokan through `haokan.py`) · `qa.py` only `probe` (ffprobe of a downloaded file)
+    Douyin through `douyin.py` first, Bilibili through `bilibili_dl.py` when yt-dlp fails, Haokan through `haokan.py`; yt-dlp's temp files go next to the video, `paths`) · `qa.py` only `probe` (ffprobe of a downloaded file)
   - `douyin.py` public Douyin videos without a login through the `f2` package (it does Douyin's request signing; Motio only
     calls it): `search.download` tries it first for Douyin links and falls back to yt-dlp when f2 cannot
   - `trending.py` Bilibili's own ranking (16 categories or all), popular and weekly lists as followed sources in `watch.py`
@@ -221,7 +221,8 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     followed sources. One page needs no token: `/embed/youtube/<id>`, YouTube's player in an http page, because the
     player answers "Error 153" with no Referer and the macOS app's page (tauri://localhost) sends none (checked
     2026-12-28 in Chromium)
-  - `__main__.py` CLI: `watch`, `check`, `clips`, `engine` (the default)
+  - `__main__.py` CLI: `watch`, `check`, `clips`, `engine` (the default; the engine moves into its data folder first, since the
+    desktop app starts it in `C:\Windows\system32` or `/`, where a temp file cannot be written)
 - `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Market by country, Following, Scan), Picked, Dub (a
   list and one page per film: player with the original or dubbed sound, lines, voices, captions and band, parts, log),
   a followed account's page, Settings, the in-app updater. Market, Following and Scan share one video browser

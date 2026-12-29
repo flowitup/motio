@@ -456,3 +456,11 @@ def test_other_sites_never_reach_the_bilibili_api(monkeypatch, tmp_path):
     FakeYDL.fail = DownloadError("Unable to extract initial state")
     with pytest.raises(DownloadError):
         search.download("https://www.youtube.com/watch?v=abc", tmp_path)
+
+
+def test_yt_dlp_writes_its_temp_files_next_to_the_video(tmp_path):
+    """yt-dlp's format check writes a temp file in paths["temp"], else in the working directory: C:\\Windows\\system32
+    for the Windows app, where CPython's tempfile retries for ever (the download stood at "downloading")."""
+    out = tmp_path / "video"
+    search.download("https://www.youtube.com/watch?v=ZcnzP7AUke4", out)
+    assert FakeYDL.opts[-1]["paths"] == {"home": str(out), "temp": str(out)}

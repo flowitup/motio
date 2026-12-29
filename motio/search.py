@@ -264,6 +264,9 @@ def download(url: str, out_dir: Path, max_height: int | None = None, cookies: bo
             "merge_output_format": "mp4",
             "outtmpl": str(out_dir / "%(extractor_key)s_%(id)s.%(ext)s"),
             "noplaylist": True, "max_filesize": max_mb * 1024 * 1024,
+            # yt-dlp checks formats through a temp file in paths["temp"], else in the working directory, which is
+            # C:\Windows\system32 for the Windows app: there CPython's tempfile retries for ever (2026-12-29)
+            "paths": {"home": str(out_dir), "temp": str(out_dir)},
             "ffmpeg_location": config.ffmpeg(), **cookie,
             **({"progress_hooks": hooks} if hooks else {})}
     try:
