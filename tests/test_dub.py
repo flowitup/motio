@@ -303,6 +303,7 @@ def test_a_failed_step_is_kept_and_the_dub_continues_from_it(monkeypatch):
 
 
 # ---------- the owner's settings per film (after Poiiky's "Việt hoá 1-Click") ----------
+@needs_ffmpeg
 def test_the_tone_goes_into_claudes_prompt_and_a_new_tone_translates_again(fakes):
     with pytest.raises(ValueError):
         dub.create("https://example.com/v/1", style=["spicy"])
