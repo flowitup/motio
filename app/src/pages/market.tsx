@@ -16,7 +16,7 @@ import { t } from "@/i18n";
 
 export const FLAGS: Record<string, string> = { FR: "🇫🇷", DE: "🇩🇪", VN: "🇻🇳", US: "🇺🇸", CN: "🇨🇳" };
 const ALL = "all";
-const OVERVIEW = 8; // videos of each list on the "All" view
+const OVERVIEW = 12; // videos of each list on the "All" view
 const COUNTRY_STORE = "motio.market.country";
 const store = {
   get: (k: string, fallback: string) => {
@@ -109,6 +109,7 @@ export default function MarketPage() {
     queryKey: ["market", country, category],
     queryFn: () => api.market(country, category),
     refetchInterval: (q) => (q.state.data?.reading ? 2_000 : 60_000),
+    refetchIntervalInBackground: true, // a read ends while the window is behind another one: show it when it is back
   });
   const refresh = async () => {
     await api.market(country, category, true);
@@ -144,7 +145,7 @@ export default function MarketPage() {
           </Button>
         </div>
       </TopBar>
-      <div className="mx-auto max-w-7xl space-y-5 p-6">
+      <div className="mx-auto max-w-[1920px] space-y-5 p-6">
         <p className="text-sm text-muted-foreground">{t.market.hint}</p>
         <div className="flex flex-wrap items-center gap-3">
           <div role="group" aria-label={t.market.country} className="flex flex-wrap gap-2">
@@ -195,7 +196,7 @@ export default function MarketPage() {
           </div>
         </div>
         {market.isLoading ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
             {Array.from({ length: 8 }, (_, i) => (
               <Skeleton key={i} className="aspect-[4/5] rounded-xl" />
             ))}

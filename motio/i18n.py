@@ -89,6 +89,8 @@ VI = {
     "TikTok hashtag failed: {error}": "Đọc hashtag TikTok lỗi: {error}",
     "TikTok showed no video for this hashtag (it may have changed its page)":
         "TikTok không trả video nào cho hashtag này (có thể TikTok đã đổi trang)",
+    "TikTok's trending hashtags for {country} ({tags}) had no recent video in its language":
+        "Các hashtag TikTok đang hot ở {country} ({tags}) không có video mới nào bằng tiếng của nước đó",
     "Facebook search needs Google Chrome, Chromium or Edge installed":
         "Tìm trên Facebook cần cài Google Chrome, Chromium hoặc Edge",
     "Facebook search failed: {error}": "Tìm trên Facebook lỗi: {error}",

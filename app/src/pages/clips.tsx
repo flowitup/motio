@@ -313,6 +313,7 @@ export default function ClipsPage() {
     queryKey: ["state"],
     queryFn: () => api.state(),
     refetchInterval: (q) => (q.state.data?.watching ? 1_500 : 30_000),
+    refetchIntervalInBackground: true,
   });
   const watching = !!state.data?.watching;
   const clips = useQuery({

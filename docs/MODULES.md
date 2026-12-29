@@ -114,7 +114,11 @@ change.
     answered every yt-dlp video page with "Unexpected response" while the tag page gave 30 videos with numbers. The owner's tiktok.com
     cookies are set if they exist, never needed. Followed as kind `search`, site `tiktok` (`#tag` or the tag link); the Market's `trending_videos(country)` reads the 3 hashtags TikTok
     Creative Center's hashtag tab shows a visitor for a country (its video tab falls back to the US and asks for a login
-    since 12/2026, checked from a home connection), then each hashtag's tag page the same way, the hashtags taking turns in the list
+    since 12/2026, checked from a home connection), then each hashtag's tag page the same way (60 videos each). A tag page is the same in every country and TikTok gives a visitor no country per video (`locationCreated` empty), so the
+    Market keeps only videos of the last 30 days whose text TikTok detected as the country's language (`textLanguage`,
+    `market.LANGUAGE`), drops TikTok's LIVE paid-partnership ads (`_PROMO`), and sorts by views; when nothing is left it
+    says so with the hashtags, never fills the list with other videos (owner, 2026-12-28: Vietnam showed French LIVE ads
+    152 days old, because the visitor's top hashtags there were #liveiseasy and #justgolive)
   - `watch.py` followed YouTube channels/playlists, Bilibili spaces, TikTok accounts (`tiktok.com/@name` or a bare
     handle, kind `channel`, yt-dlp's flat list with views, likes, comments and date, no login; owner 2026-12-28: TikTok by
     account only, its search and hashtag pages show a visitor nothing), saved searches (YouTube, Bilibili, Facebook;
@@ -162,7 +166,9 @@ change.
     a message has no Vietnamese or a Vietnamese entry is no longer used
   - `api.py` the JSON API the app calls (token in the `Authorization` header): health, state, settings, followed sources,
     clips (pick with note and language / unpick / hide / seen, `sort=hot|new`), picked videos by state (`/api/picked`),
-    the Market (`/api/market`), Scan jobs, connector status; the scheduled check of followed sources
+    the Market (`/api/market`), Scan jobs, connector status; the scheduled check of followed sources. One page needs
+    no token: `/embed/youtube/<id>`, YouTube's player in an http page, because the player answers "Error 153" with no
+    Referer and the macOS app's page (tauri://localhost) sends none (checked 2026-12-28 in Chromium)
   - `__main__.py` CLI: `watch`, `check`, `clips`, `engine` (the default)
 - `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Market by country, Following, Scan), Picked, a
   followed account's page, Settings, the in-app updater. Market, Following and Scan share one video browser

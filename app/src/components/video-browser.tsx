@@ -134,8 +134,8 @@ function Tile({ api, clip, on, onOpen, onSkip, tileRef }: {
         </span>
         {!!clip.duration && <span className="absolute right-2 bottom-2 rounded bg-black/75 px-1.5 text-xs text-white">{mmss(clip.duration)}</span>}
       </button>
-      <div className="flex flex-1 flex-col gap-2 p-3">
-        <div className="card-headline line-clamp-2 text-[13px] leading-[18px] font-semibold" title={clip.title}>
+      <div className="flex flex-1 flex-col gap-1.5 p-2.5">
+        <div className="card-headline line-clamp-2 text-xs leading-4 font-semibold" title={clip.title}>
           {clip.title || clip.url}
         </div>
         {clip.uploader && <div className="truncate text-xs text-muted-foreground">{clip.uploader}</div>}
@@ -351,7 +351,7 @@ export function VideoBrowser({ api, groups, mode, hideSeen, empty }: {
           <section key={g.key} className="space-y-3">
             {g.header}
             {!!g.clips.length && (
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
                 {g.clips.map((c) => (
                   <Tile
                     key={c.id}

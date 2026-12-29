@@ -4,6 +4,7 @@ Xác thực: `Authorization: Bearer <token>`. Motio chỉ tìm và theo dõi vid
 qua connector (motio/connector.py).
 """
 import platform
+import re
 import secrets
 import threading
 import time
@@ -12,6 +13,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from . import (
@@ -32,6 +34,7 @@ from . import (
 )
 from .i18n import tr
 
+YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 CORS_ORIGINS = ["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost", "http://localhost:1420"]
 SCHED_TICK = 15.0  # giây giữa hai lần bộ hẹn giờ kiểm tra lịch
 FIRST_DELAY = 60.0  # lần tự kiểm tra đầu tiên: 1 phút sau khi engine khởi động
@@ -144,6 +147,24 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         if not w:
             raise HTTPException(404, tr("Source not found"))
         return w
+
+    # ---------- YouTube's player, from an http page ----------
+    # YouTube's embedded player answers "Error 153" when it gets no Referer. The macOS app's page is tauri://localhost,
+    # which sends none, so the app frames this page (http://127.0.0.1:<port>) and it frames the player. No token: it
+    # holds nothing but the video id, checked to be one (11 letters, digits, - or _), and lets nothing else load.
+    @app.get("/embed/youtube/{vid}", response_class=HTMLResponse)
+    def youtube_embed(vid: str, autoplay: int = 0):
+        if not YOUTUBE_ID.fullmatch(vid):
+            raise HTTPException(404, tr("Video not found"))
+        src = f"https://www.youtube-nocookie.com/embed/{vid}?autoplay={1 if autoplay else 0}&rel=0&playsinline=1"
+        page = ("<!doctype html><html><head><meta charset=\"utf-8\"><title>YouTube</title>"
+                "<style>html,body,iframe{margin:0;width:100%;height:100%;border:0;background:#000;overflow:hidden}</style></head><body>"
+                f"<iframe src=\"{src}\" allow=\"autoplay; encrypted-media; fullscreen; picture-in-picture\" "
+                "allowfullscreen referrerpolicy=\"strict-origin-when-cross-origin\"></iframe></body></html>")
+        return HTMLResponse(page, headers={
+            "Content-Security-Policy": "default-src 'none'; frame-src https://www.youtube-nocookie.com; "
+                                       "style-src 'unsafe-inline'",
+            "Referrer-Policy": "strict-origin-when-cross-origin", "Cache-Control": "no-store"})
 
     # ---------- hệ thống ----------
     @app.get("/api/health", dependencies=[Depends(auth)])

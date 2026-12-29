@@ -35,7 +35,8 @@ Titles, descriptions, subtitles, comments, file names and pages.
 ## The engine
 
 - Every `/api` route needs the token in the `Authorization` header (`dependencies=[Depends(auth)]`); no route takes it
-  in the address.
+  in the address. The one page outside `/api`, `/embed/youtube/<id>`, needs none: it holds only an 11-character video
+  id and a YouTube player frame, with a CSP that lets nothing else load and no script of its own.
 - It listens on this computer only. Any other `--host` needs a token. The home PC is reached through Tailscale only, the
   server through Caddy with https. Never open the engine's port to the internet.
 

@@ -5,10 +5,11 @@ A list is a key `<site>:<country>[:<category>]`:
 - `youtube:FR:0`: YouTube's most popular videos in France (YouTube Data API, the owner's key: youtube_api.py), for one
   YouTube category ("0" = all);
 - `tiktok:FR`: the videos of the hashtags TikTok Creative Center shows as trending in France over 7 days (3 for a
-  visitor), read in a headless Chrome (tiktok.py);
+  visitor), read in a headless Chrome (tiktok.py), only those of the last 30 days in French, most viewed first;
 - `facebook:reels`: the Reels Facebook's Reels tab suggests to the owner's account (their cookies.txt): Facebook's pick
   for that account, not a country's chart, shown with every country but China;
-- `bilibili:CN` and `douyin:CN`: Bilibili's popular list and Douyin's hot board, China's market.
+- `douyin:featured` and `bilibili:popular`: Douyin's 精选 tab ("Topick", owner 2026-12-28: "phần douyin tôi muốn
+  fetching phần top pick") and Bilibili's popular list: China's market, shown with every country as ideas to remake.
 
 Each read keeps the list (ranked) and the rank every video had at the read before, so the app shows what climbs. A list
 is read again when it is older than `REST` and someone looks at it, one background read per list at a time.
@@ -24,6 +25,7 @@ LANGUAGE = {"FR": "fr", "DE": "de", "VN": "vi", "US": "en", "CN": "zh"}  # a sca
 REST = 3 * 3600
 TAKE = 50
 FACEBOOK = "facebook:reels"
+CHINA = ["douyin:featured", "bilibili:popular"]  # the same lists whatever the country
 
 _lock = threading.Lock()
 _reading: set[str] = set()
@@ -40,10 +42,10 @@ def keys(country: str, category: str = "0") -> list[str]:
     """The lists shown for a country, in the order the app shows them."""
     country = check_country(country)
     if country == "CN":
-        return [f"bilibili:{country}", f"douyin:{country}"]
+        return list(CHINA)
     if category not in youtube_api.CATEGORIES:
         raise ValueError(tr("Unknown YouTube category: {category}", category=str(category)[:8]))
-    return [f"youtube:{country}:{category}", f"tiktok:{country}", FACEBOOK]
+    return [f"youtube:{country}:{category}", f"tiktok:{country}", FACEBOOK, *CHINA]
 
 
 def read(key: str) -> list[dict]:
@@ -53,13 +55,14 @@ def read(key: str) -> list[dict]:
     if site == "youtube":
         return youtube_api.most_popular(country, category or "0", TAKE)
     if site == "tiktok":
-        return tiktok.trending_videos(country, 30)
+        return tiktok.trending_videos(country, 30, LANGUAGE.get(country))
     if key == FACEBOOK:
         return facebook.reels_videos(20)
-    if site == "bilibili":
+    if key == "bilibili:popular":
         return trending.fetch(f"{trending.PREFIX}{trending.POPULAR}", TAKE)
-    if site == "douyin":
-        return [{**c, "rank": c.get("rank") or i} for i, c in enumerate(douyin_feed.fetch(douyin_feed.HOT, TAKE), 1)]
+    if key == "douyin:featured":
+        return [{**c, "rank": c.get("rank") or i}
+                for i, c in enumerate(douyin_feed.fetch(douyin_feed.FEATURED, TAKE), 1)]
     raise ValueError(key)
 
 
