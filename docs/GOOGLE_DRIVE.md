@@ -48,7 +48,9 @@ anywhere else.
 
 ## Limits
 
-- Not yet tried against the real Google: tested with a fake Drive (`tests/test_drive.py`). Try one short video first.
+- Tried against the real Google on the Windows PC with 0.7.37 (2026-12-29): a 1:32 YouTube video (30 MB) and its
+  subtitles reached Drive about 25 s after **Download to Drive**. 0.7.36 and older hang at "downloading" in the Windows
+  app (yt-dlp temp file in `C:\Windows\system32`): update first.
 - Signed out (password changed, access removed at myaccount.google.com/permissions, or the app left in *Testing*):
   Settings shows the error; sign in again.
 - Google allows about 750 GB of uploads a day per account.
