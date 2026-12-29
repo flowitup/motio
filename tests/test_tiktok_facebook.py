@@ -257,8 +257,9 @@ def test_a_tiktok_hashtag_is_followed_and_rests_like_facebook(monkeypatch):
 def test_a_known_youtube_video_without_a_date_gets_the_lists_approximate_date(monkeypatch):
     yt = "https://www.youtube.com/@cook"
     wid = watch.add(yt)
-    db.insert_clips([{"id": "youtube:abc", "watch_id": wid, "site": "youtube", "url": "https://www.youtube.com/watch?v=abc",
-                      "title": "Old", "uploader": "Cook", "duration": 60, "views": 10, "thumbnail": None, "status": "new"}])
+    db.insert_clips([{"id": "youtube:abc", "watch_id": wid, "site": "youtube",
+                      "url": "https://www.youtube.com/watch?v=abc", "title": "Old", "uploader": "Cook",
+                      "duration": 60, "views": 10, "thumbnail": None, "status": "new"}])
     entry = {"id": "abc", "ie_key": "Youtube", "url": "https://www.youtube.com/watch?v=abc", "title": "Old",
              "view_count": 10, "timestamp": 1_790_000_000}
     FakeYDL.pages = {f"{yt}/{tab}": {"channel": "Cook", "entries": [entry]} for tab in watch.YT_TABS}
