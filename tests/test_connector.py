@@ -170,7 +170,7 @@ def test_full_flow_tools_refresh_and_revoke(client):
     call = _mcp(client, t["access_token"])
     names = {x["name"] for x in call("tools/list")["tools"]}
     assert names == {"list_new_videos", "list_trending", "list_sources", "check_sources", "pick_video", "get_idea",
-                     "get_video", "list_picked", "mark_done"}
+                     "get_video", "list_picked", "mark_done", "list_dubs", "get_dub"}
     vids = _tool(call, "list_new_videos", hours=24)["videos"]
     assert [v["id"] for v in vids] == ["bilibili:BV1aa"]  # the "old" one is not new
     assert vids[0]["title"] == "为什么凌晨3点没有高铁" and vids[0]["picked"] is False
@@ -445,3 +445,37 @@ def test_transcript_of_srt_vtt_and_ass(tmp_path):
                    encoding="utf-8")
     assert connector.transcript(ass) == "dòng một dòng hai"
     assert connector._sub_lang("subtitles.ai-zh.srt") == "ai-zh"
+
+
+def test_dubbed_films_and_parts_are_handed_over_by_link(client):
+    from motio import dub
+    did = dub.create("https://www.bilibili.com/video/BV1dub")
+    (dub.folder(did) / "parts").mkdir(parents=True, exist_ok=True)
+    (dub.folder(did) / "film.mp4").write_bytes(b"film" * 512)
+    (dub.folder(did) / "film.fr.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nSalut\n", encoding="utf-8",
+                                                newline="")  # the same bytes on Windows
+    (dub.folder(did) / "parts" / "part-a1.mp4").write_bytes(b"part" * 256)
+    dub.update(did, status="done", title="Le repas", meta={
+        "film": f"dubs/{did}/film.mp4", "srt": f"dubs/{did}/film.fr.srt", "length": 300.0, "lines": 80,
+        "parts": [{"id": "a1", "start": 0, "end": 75, "format": "tall", "title": "Début", "status": "done",
+                   "file": f"dubs/{did}/parts/part-a1.mp4"},
+                  {"id": "b2", "start": 75, "end": 150, "format": "wide", "title": ""}]})
+    call = _mcp(client, _sign_in(client)["access_token"])
+    listed = _tool(call, "list_dubs")["dubs"]
+    card = next(x for x in listed if x["id"] == did)
+    assert card["title"] == "Le repas" and [p["ready"] for p in card["parts"]] == [True, False]
+    assert "error" in _tool(call, "get_dub", dub_id=999999)
+    out = _tool(call, "get_dub", dub_id=did)
+    r = client.get(urlsplit(out["film"]["url"]).path)
+    assert r.status_code == 200 and r.content == b"film" * 512
+    assert client.get(urlsplit(out["film"]["subtitles_fr"]).path).text.endswith("Salut\n")
+    assert client.get(urlsplit(out["parts"][0]["url"]).path).content == b"part" * 256
+    assert "url" not in out["parts"][1] and out["parts"][0]["subtitles_fr"] is None
+    # a new render (a new file) is handed over again, not the old one
+    new = dub.folder(did) / "film.part.mp4"
+    new.write_bytes(b"new!" * 100)
+    new.replace(dub.folder(did) / "film.mp4")
+    out = _tool(call, "get_dub", dub_id=did)
+    assert client.get(urlsplit(out["film"]["url"]).path).content == b"new!" * 100
+    dub.delete(did)
+    assert not connector.dub_folder(did).exists()

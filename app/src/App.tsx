@@ -9,6 +9,8 @@ import { useEngine } from "@/lib/engine";
 import { t, useLang, type Messages } from "@/i18n";
 import AccountPage from "@/pages/account";
 import ClipsPage from "@/pages/clips";
+import DubPage from "@/pages/dub";
+import DubsPage from "@/pages/dubs";
 import MarketPage from "@/pages/market";
 import PickedPage from "@/pages/picked";
 import ScanPage from "@/pages/scan";
@@ -96,6 +98,8 @@ export default function App() {
           <Route path="/clips" element={<EngineGate><ClipsPage /></EngineGate>} />
           <Route path="/clips/:id" element={<EngineGate><AccountPage /></EngineGate>} />
           <Route path="/picked" element={<EngineGate><PickedPage /></EngineGate>} />
+          <Route path="/dubs" element={<EngineGate><DubsPage /></EngineGate>} />
+          <Route path="/dubs/:id" element={<EngineGate><DubPage /></EngineGate>} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/market" replace />} /> {/* old links (projects, tools…) */}
         </Routes>

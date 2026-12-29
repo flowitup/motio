@@ -112,8 +112,9 @@ cd app && pnpm install && cd ..              # only if touching the app
 - **Cross-platform engine.** Guard OS code with `platform.system()` (via `config.IS_MAC` / `IS_WIN`), use `pathlib`,
   find binaries through `config.which()` (honours `MOTIO_FFMPEG`, `MOTIO_FFPROBE`, bundled `bin/`). No `/opt/homebrew`
   or `C:\` outside that lookup helper.
-- **No model call in Motio** (owner, 2026-12-28): the Content project judges the ideas. How hot a video is comes from
-  its own figures.
+- **No model call to judge ideas** (owner, 2026-12-28): the Content project judges them. How hot a video is comes from
+  its own figures. The French dub (`motio/dub.py`, owner 2026-12-29) is the one place Motio calls Whisper, Claude and
+  ElevenLabs, and only when the owner starts a dub in the app.
 - **Language.** The UI is English (default) or Vietnamese (Settings → Language). Every new UI string goes into **both**
   catalogs in `app/src/i18n.ts` (`vi: Messages`, so a missing one fails `pnpm build`); read `t.…` while rendering, never
   in a module-level constant. Every new engine message the app shows is English inside `tr("… {field}", field=…)` with
@@ -224,7 +225,7 @@ Watch any run with `gh run list --workflow <file> --limit 3` and `gh run watch <
 3. The workflow leaves a **draft** Release with installers and `latest.json`. Installed apps only see an
    update once the owner **publishes** the draft.
 4. Installers are unsigned (Gatekeeper "Open Anyway" / SmartScreen "Run anyway") and **bundle the engine**
-   (PyInstaller onedir + static ffmpeg; much smaller since the video modes and Whisper left on 2026-12-28). Settings → "Remote engine" (URL + token)
+   (PyInstaller onedir + static ffmpeg; Whisper, mlx on a Mac, came back with the dub on 2026-12-29). Settings → "Remote engine" (URL + token)
    points the app at an engine on another machine, such as the Hetzner server.
 5. Updater: the app checks the latest published release on launch and from Settings → "Update app".
    From 0.3.1 (PR #8, repo public) it reads `releases/latest/download/latest.json` with no token, and

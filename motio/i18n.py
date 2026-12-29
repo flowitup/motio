@@ -23,6 +23,113 @@ def tr(msg: str, **fields) -> str:
 
 
 VI = {
+    # dubbing a film (dub.py, asr.py, separate.py, tts.py, llm.py)
+    "Dub not found": "Không thấy bản lồng tiếng",
+    "Each part lasts 10 s to {n} min": "Mỗi đoạn dài từ 10 giây đến {n} phút",
+    "File not found": "Không có file",
+    "Could not reach ElevenLabs: {error}": "Không kết nối được ElevenLabs: {error}",
+    "Transcription did not finish after {minutes} min: restart Motio, then continue the dub":
+        "Bóc lời chưa xong sau {minutes} phút: hãy khởi động lại Motio rồi chạy tiếp bản lồng tiếng",
+    "Listening to the film with Whisper ({engine}): a long film takes a while":
+        "Whisper ({engine}) đang nghe lời thoại của phim: phim dài thì mất một lúc",
+    "ElevenLabs is reading {n} French lines": "ElevenLabs đang đọc {n} câu tiếng Pháp",
+    "Placing the French lines": "Đặt các câu tiếng Pháp vào đúng chỗ",
+    "Making the dubbed film: {length}": "Đang dựng phim đã lồng tiếng: {length}",
+    "Paste one link to the film (https://…)": "Dán một link tới bộ phim (https://…)",
+    "Unknown step: {step}": "Không có bước này: {step}",
+    "Waiting for its turn": "Đang chờ tới lượt",
+    "Stop the dub before deleting it": "Dừng bản lồng tiếng trước khi xoá",
+    "Stopped": "Đã dừng",
+    "The film's file is missing: run the dub again from Download": "Không còn file phim: chạy lại từ bước Tải",
+    "Downloading the film": "Đang tải phim",
+    "The downloaded file has no picture": "File tải về không có hình",
+    "Downloaded: {w}×{h}, {length}": "Đã tải: {w}×{h}, {length}",
+    "Google Drive is not signed in: the original film stays only on this computer":
+        "Chưa đăng nhập Google Drive: bản gốc chỉ nằm trên máy này",
+    "The original is already in Google Drive: {folder}": "Bản gốc đã có trên Google Drive: {folder}",
+    "Sending the original film to Google Drive": "Đang đưa bản gốc lên Google Drive",
+    "Original film in Google Drive: {folder}": "Bản gốc đã lên Google Drive: {folder}",
+    "The film has no sound: there is nothing to dub": "Phim không có tiếng: không có gì để lồng",
+    "No speech found in this film: there is nothing to dub":
+        "Không nghe thấy lời thoại nào trong phim: không có gì để lồng",
+    "Transcribed: {n} lines in {lang}": "Đã bóc lời: {n} câu tiếng {lang}",
+    "Claude is translating lines {a}–{b} of {n}": "Claude đang dịch câu {a}–{b} trên {n} câu",
+    "Claude returned no French lines": "Claude không trả dòng tiếng Pháp nào",
+    "The dub has no French line to read": "Bản lồng tiếng không có dòng tiếng Pháp nào để đọc",
+    "Voice read: {n} lines, {voices} voices": "Đã đọc giọng: {n} câu, {voices} giọng",
+    "Separating the original voices from the music and sound effects": "Tách giọng gốc khỏi nhạc nền và tiếng động",
+    "ffmpeg could not read the audio: {error}": "ffmpeg không đọc được âm thanh: {error}",
+    "{n} French lines have no voice yet: run the dub again from Voice":
+        "{n} câu tiếng Pháp chưa có giọng: chạy lại từ bước Giọng",
+    "Mixed: {n} lines placed, {fast} read faster, {late} start late":
+        "Đã ghép: {n} câu đặt vào chỗ, {fast} câu đọc nhanh hơn, {late} câu vào trễ",
+    "The subtitle box must be inside the picture, 2 to 50 % of its height":
+        "Khung che phụ đề phải nằm trong hình, cao 2 đến 50 % chiều cao",
+    "ffmpeg failed: {error}": "ffmpeg lỗi: {error}",
+    "Drawing {n} French captions": "Đang vẽ {n} phụ đề tiếng Pháp",
+    "Wait for the dub to stop before changing it": "Chờ bản lồng tiếng dừng rồi mới sửa",
+    "A part lasts {lo} s to {hi} min": "Một đoạn dài từ {lo} giây đến {hi} phút",
+    "Part format must be one of {choices}": "Khổ của đoạn phải là một trong {choices}",
+    "At most {n} parts": "Tối đa {n} đoạn",
+    "The dub has no French line yet": "Bản lồng tiếng chưa có câu tiếng Pháp nào",
+    "Make the dubbed film first, then cut it": "Dựng xong phim lồng tiếng trước, rồi mới cắt",
+    "Add a part first": "Thêm một đoạn trước đã",
+    "This dub is already running": "Bản lồng tiếng này đang chạy",
+    "Motio stopped while this dub was running: continue it": "Motio đã tắt khi bản lồng tiếng đang chạy: hãy chạy tiếp",
+    "Dubbed": "Đã lồng tiếng",
+    "Film dubbed": "Đã lồng tiếng xong cả phim",
+    "The French lines are missing: run the dub again from Translate":
+        "Không còn các câu tiếng Pháp: chạy lại từ bước Dịch",
+    "Downloading the voice separation AI model (67 MB, first dub only)":
+        "Tải mô hình AI tách giọng (67 MB, chỉ lần lồng tiếng đầu tiên)",
+    "The voice is not mixed yet: run the dub again from Mix": "Giọng chưa được ghép: chạy lại từ bước Ghép",
+    "The subtitle box needs a top and a height": "Khung che phụ đề cần vị trí trên và chiều cao",
+    "{n} lines changed": "Đã sửa {n} câu",
+    "Voices must map each speaker to a voice": "Giọng phải gán cho từng người nói",
+    "Voices changed": "Đã đổi giọng",
+    "Caption size must be one of {choices}": "Cỡ phụ đề phải là một trong {choices}",
+    "A part needs a start and an end": "Một đoạn cần điểm đầu và điểm cuối",
+    "Stopped at {step}": "Dừng ở bước {step}",
+    "Failed": "Lỗi",
+    "{step} failed: {error}": "Bước {step} lỗi: {error}",
+    "Could not separate the original voices ({error}): keeping the original sound quietly under the French voice":
+        "Không tách được giọng gốc ({error}): giữ tiếng gốc nhỏ dưới giọng Pháp",
+    "Mixing the voice and the background: {done} of {total}": "Đang ghép giọng với nền: {done} trên {total}",
+    "Unknown line: {i}": "Không có câu này: {i}",
+    "Box over the old subtitles: {where}": "Khung che phụ đề gốc: {where}",
+    "Box over the old subtitles turned off": "Đã tắt khung che phụ đề gốc",
+    "Check the French lines, then read the voice ({credits} ElevenLabs credits)":
+        "Xem lại các câu tiếng Pháp, rồi bấm đọc giọng ({credits} credit ElevenLabs)",
+    "Translated: {n} French lines, {chars} characters": "Đã dịch: {n} câu tiếng Pháp, {chars} ký tự",
+    "Read {done} of {n} French lines": "Đã đọc {done} trên {n} câu tiếng Pháp",
+    "Invalid JSON after {n} attempts: {error}": "JSON không hợp lệ sau {n} lần: {error}",
+    "No Anthropic API key: add ANTHROPIC_API_KEY in Settings":
+        "Chưa có khoá Anthropic API: nhập ANTHROPIC_API_KEY trong Cài đặt",
+    "Claude declined this request: change the topic or the source and try again":
+        "Claude từ chối yêu cầu này: đổi chủ đề hoặc nguồn rồi thử lại",
+    "Claude ran out of tokens before answering": "Claude hết token trước khi trả lời",
+    "No JSON found in the reply: {text}": "Không thấy JSON trong câu trả lời: {text}",
+    "The Anthropic API key was refused: check ANTHROPIC_API_KEY in Settings":
+        "Anthropic từ chối khoá API: kiểm tra ANTHROPIC_API_KEY trong Cài đặt",
+    "The Anthropic API key cannot use {model}": "Khoá Anthropic API không dùng được model {model}",
+    "Unknown Claude model: {model}": "Không có model Claude này: {model}",
+    "Anthropic API rate limit reached: try again in a minute":
+        "Anthropic API đang giới hạn tốc độ: thử lại sau một phút",
+    "Could not reach the Anthropic API: check the internet connection":
+        "Không kết nối được Anthropic API: kiểm tra mạng",
+    "Anthropic API error {code}: {error}": "Anthropic API lỗi {code}: {error}",
+    "The downloaded voice separation model is not the version Motio needs (sha256 mismatch)":
+        "Mô hình tách giọng tải về không đúng phiên bản Motio cần (sha256 không khớp)",
+    "The source has no audio in this part": "Đoạn nguồn này không có âm thanh",
+    "Could not download the voice separation AI model ({error})": "Không tải được mô hình AI tách giọng ({error})",
+    "The voice separation model was corrupt and has been deleted: {error}":
+        "Mô hình tách giọng bị hỏng và đã bị xoá: {error}",
+    "The ElevenLabs account has no voices": "Tài khoản ElevenLabs không có giọng nào",
+    "No ElevenLabs API key. Go to Settings → enter ELEVENLABS_API_KEY.":
+        "Chưa có ElevenLabs API key. Vào Cài đặt → nhập ELEVENLABS_API_KEY.",
+    "ElevenLabs refused the API key: check ELEVENLABS_API_KEY in Settings":
+        "ElevenLabs từ chối khoá API: kiểm tra ELEVENLABS_API_KEY trong Cài đặt",
+    "ElevenLabs could not read the line “{text}”: {error}": "ElevenLabs không đọc được câu “{text}”: {error}",
     # market (trending by country) and the YouTube API
     "Facebook showed no Reel (your cookies may have expired)":
         "Facebook không hiện Reel nào (cookie của anh có thể đã hết hạn)",

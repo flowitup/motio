@@ -28,7 +28,8 @@ DATA = Path(os.getenv("MOTIO_DATA") or (_user_data_dir() if FROZEN else ROOT / "
 load_dotenv(ROOT / ".env")
 load_dotenv(DATA / ".env")  # bản đóng gói: .env đặt cạnh dữ liệu (không bắt buộc, nên dùng Cài đặt)
 CACHE = DATA / "cache"
-for _d in (DATA, CACHE):
+DUBS = DATA / "dubs"  # one folder per dubbed film (motio/dub.py)
+for _d in (DATA, CACHE, DUBS):
     _d.mkdir(parents=True, exist_ok=True)
 
 IS_MAC = platform.system() == "Darwin"
@@ -121,6 +122,37 @@ def js_runtimes() -> dict:
 
 def ffprobe() -> str:
     return which("ffprobe")
+
+
+def put_ffmpeg_on_path() -> None:
+    """Thư viện gọi `ffmpeg` theo tên (mlx_whisper): thêm thư mục của ffmpeg đã tìm được vào PATH."""
+    d = str(Path(ffmpeg()).parent)
+    parts = os.environ.get("PATH", "").split(os.pathsep)
+    if d not in parts:
+        os.environ["PATH"] = os.pathsep.join([d, *parts])
+
+
+# ---------- font (phụ đề của bản lồng tiếng) ----------
+_FONTS = {
+    "Darwin": ["/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/Library/Fonts/Arial Bold.ttf"],
+    "Windows": ["arialbd.ttf", "segoeuib.ttf"],
+    "Linux": ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+              "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"],
+}
+
+
+def font_candidates() -> list[str]:
+    """Font đậm cho phụ đề, theo thứ tự ưu tiên: FONT_BOLD trong .env, rồi font hệ thống."""
+    out = [env("FONT_BOLD")]
+    system = platform.system()
+    for p in _FONTS.get(system, _FONTS["Linux"]):
+        if system == "Windows":
+            windir = Path(os.getenv("WINDIR") or "C:/Windows")
+            out += [str(windir / "Fonts" / p),
+                    str(Path(os.getenv("LOCALAPPDATA") or "") / "Microsoft/Windows/Fonts" / p)]
+        else:
+            out.append(p)
+    return [p for p in out if p]
 
 
 def _int(key: str) -> int:

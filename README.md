@@ -43,6 +43,10 @@ from published releases. No API key is needed.
   and can list new and picked videos, pick one, and get a download link. It never posts, deletes, changes a setting or
   spends money. Runbook: [docs/CONNECTOR.md](docs/CONNECTOR.md).
 - **Slack alerts** when a scheduled check finds new videos.
+- **French dub**: dub a whole film into French (Whisper listens, Claude translates, ElevenLabs reads, the film's own
+  music and sounds kept), check and change the lines before the voice is paid for, then cut the dubbed film into
+  parts (tall 1080×1920 or the film's own frame). A picked video has a Dub button; Content gets the films through the
+  connector.
 
 Details: [docs/FEATURES.md](docs/FEATURES.md).
 
@@ -67,9 +71,12 @@ Settings changed in the app go to `data/settings.json` and override `.env`; they
 | `YTDLP_COOKIES_FILE` / `YTDLP_COOKIES_FROM_BROWSER` | Cookies for sites that need them: a `cookies.txt` (for an engine without a browser) or `chrome` / `safari` / `firefox` / `edge` / `brave` |
 | `SLACK_WEBHOOK_URL` | Slack Incoming Webhook for alerts; empty = off |
 | `CONNECTOR_ENABLED`, `CONNECTOR_URL`, `CONNECTOR_PASSWORD` | Connector for Claude: on / off, the server's https address, the sign-in password |
+| `ANTHROPIC_API_KEY`, `LLM_MODEL` | Claude for the dub's translation and part suggestions (default `claude-opus-5-6`) |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL` | ElevenLabs for the dub's French voices |
+| `WHISPER_MODEL` | Whisper model for the dub (`small` by default) |
 | `MOTIO_FFMPEG`, `MOTIO_FFPROBE`, `MOTIO_DENO`, `MOTIO_CHROME` | Binary paths if not on PATH |
 
-Data (SQLite, cache, the connector's downloads) lives in `data/`; packaged builds use
+Data (SQLite, cache, the connector's downloads, dubs) lives in `data/`; packaged builds use
 `~/Library/Application Support/Motio` (macOS) or `%APPDATA%\Motio` (Windows).
 
 ## Engine API

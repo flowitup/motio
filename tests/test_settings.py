@@ -45,7 +45,7 @@ def test_update_rejects_unknown_and_bad_values():
     with pytest.raises(KeyError):
         settings.update({"NOPE": "1"})
     with pytest.raises(KeyError):  # the video-making settings are gone
-        settings.update({"ANTHROPIC_API_KEY": "sk-ant-x"})
+        settings.update({"FAL_KEY": "x"})
     with pytest.raises(ValueError):
         settings.update({"REFRESH_EVERY_MIN": "abc"})
     settings.update({"REFRESH_EVERY_MIN": 3})

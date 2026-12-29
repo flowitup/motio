@@ -40,7 +40,7 @@ def test_the_youtube_player_page_frames_only_that_video_and_needs_no_token(clien
 
 
 def test_video_making_routes_are_gone(client):
-    for method, path in (("get", "/api/projects"), ("post", "/api/projects"), ("post", "/api/dubs"),
+    for method, path in (("get", "/api/projects"), ("post", "/api/projects"),
                          ("get", "/api/trends"), ("get", "/api/stats"), ("get", "/api/templates"),
                          ("get", "/api/channels"), ("get", "/media/motio.sqlite3")):
         assert getattr(client, method)(path, headers=H).status_code in (404, 405), path
@@ -53,7 +53,7 @@ def test_settings_roundtrip(client, monkeypatch):
     r = client.put("/api/settings", headers=H, json={"REFRESH_EVERY_MIN": "30",
                                                      "SLACK_WEBHOOK_URL": "••••4321"})
     assert r.status_code == 200 and r.json()["REFRESH_EVERY_MIN"]["value"] == "30"
-    assert client.put("/api/settings", headers=H, json={"ANTHROPIC_API_KEY": "x"}).status_code == 400  # gone
+    assert client.put("/api/settings", headers=H, json={"FAL_KEY": "x"}).status_code == 400  # gone
     assert client.put("/api/settings", headers=H, json={"BAD": 1}).status_code == 400
 
 

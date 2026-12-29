@@ -222,13 +222,13 @@ def _format(short: int) -> str:
 
 
 def download(url: str, out_dir: Path, max_height: int | None = None, cookies: bool = False,
-             hooks: list | None = None) -> dict:
+             hooks: list | None = None, max_mb: int = 600) -> dict:
     """Tải 1 video (cạnh ngắn ≤ max_height, mp4; không nói thì cài đặt SOURCE_QUALITY, mặc định 1080).
     Trả metadata + đường dẫn file.
     cookies=True: link dán tay (cookie file hoặc trình duyệt); video Bilibili tự tìm được cũng dùng cookie file nếu
     có. Link Douyin: f2 trước (motio/douyin.py), yt-dlp sau.
     hooks: hàm gọi với tiến độ tải của yt-dlp (dict có status, downloaded_bytes, total_bytes…);
-    ném lỗi trong hàm thì dừng tải."""
+    ném lỗi trong hàm thì dừng tải. max_mb: file lớn hơn thì yt-dlp không tải (một bộ phim để lồng tiếng: lớn hơn)."""
     url = platforms.normalize(platforms.expand(url))  # short links, link shapes yt-dlp does not understand
     site = platforms.identify(url)
     if haokan.find_id(url):  # no yt-dlp extractor: the page of the video carries its address
@@ -263,7 +263,7 @@ def download(url: str, out_dir: Path, max_height: int | None = None, cookies: bo
             "format": _format(height),
             "merge_output_format": "mp4",
             "outtmpl": str(out_dir / "%(extractor_key)s_%(id)s.%(ext)s"),
-            "noplaylist": True, "max_filesize": 600 * 1024 * 1024,
+            "noplaylist": True, "max_filesize": max_mb * 1024 * 1024,
             "ffmpeg_location": config.ffmpeg(), **cookie,
             **({"progress_hooks": hooks} if hooks else {})}
     try:

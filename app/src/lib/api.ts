@@ -10,6 +10,7 @@ export type Health = {
   js_runtime: string | null;
   data_dir: string;
   disk: { free: number; total: number } | null; // ổ chứa thư mục dữ liệu của engine (byte)
+  dub?: { anthropic: boolean; elevenlabs: boolean; whisper: string }; // the French dub's keys and Whisper
 };
 
 export type RefreshState = {
@@ -183,6 +184,89 @@ export type ConnectorStatus = {
   sessions: number;
 };
 
+/** The French dub of a whole film (motio/dub.py): download → Whisper → Claude translates → review → ElevenLabs reads
+ * → background → mix → the dubbed film; then parts cut from it. */
+export type DubStatus = "queued" | "running" | "review" | "done" | "failed" | "stopped";
+export type DubStep = "download" | "drive" | "transcribe" | "translate" | "voice" | "background" | "mix" | "render";
+export const DUB_STEPS: DubStep[] = ["download", "drive", "transcribe", "translate", "voice", "background", "mix", "render"];
+export type DubSpeaker = { label: string; who: string; gender: string; lines: number };
+export type DubLine = {
+  i: number;
+  at: number; // the original line's start (s)
+  end: number;
+  src: string; // the original words
+  text: string; // the French line ("" = not spoken)
+  speaker: string;
+  max?: number; // characters that fit its time
+  placed?: { at: number; end: number; rate: number } | null; // where the French voice sits in the film
+};
+export type PartFormat = "wide" | "tall";
+export type DubPart = {
+  id: string;
+  start: number;
+  end: number;
+  format: PartFormat;
+  title: string;
+  status?: "queued" | "running" | "done" | "failed" | "stopped";
+  pct?: number;
+  error?: string;
+  file?: string;
+  mb?: number;
+  url?: string | null; // signed /media link
+  srt_url?: string | null;
+};
+export type Dub = {
+  id: number;
+  link: string;
+  clip_id: string | null;
+  title: string;
+  status: DubStatus;
+  step: DubStep;
+  pct: number;
+  message: string | null;
+  error: string | null;
+  created_at: number;
+  updated_at: number;
+  source: { title?: string; uploader?: string; platform?: string; url?: string; width?: number; height?: number; duration?: number };
+  language: string | null;
+  lines: number | null;
+  chars: number | null;
+  credits: number | null;
+  speakers: DubSpeaker[];
+  voices: Record<string, string>; // the owner's pick per speaker
+  assigned: Record<string, string>; // what the last voice step used
+  main_voice: string | null;
+  voice_names: Record<string, string>;
+  band: { top: number; height: number } | null;
+  caption_size: "small" | "medium" | "large";
+  burn: boolean;
+  review: boolean;
+  stale: DubStep | null; // a change since the last render: the film must be made again from this step
+  length: number | null;
+  film_mb: number | null;
+  rendered_at: number | null;
+  background: string | null;
+  parts: DubPart[];
+  log: { at: number; text: string }[];
+  urls: { film: string | null; srt: string | null; source_file: string | null };
+  /** The original film's copy in the owner's Google Drive ("off": Drive not signed in when the dub ran). */
+  drive: { status: "copied" | "failed" | "off"; folder?: string; link?: string; error?: string } | null;
+  script?: DubLine[];
+  register?: string;
+};
+export type Voice = { voice_id: string; name: string; labels: Record<string, string>; preview_url: string | null };
+export type DubEdit = Partial<{
+  lines: Record<string, string>;
+  speakers_of: Record<string, string>;
+  voices: Record<string, string>;
+  main_voice: string;
+  band: { top: number; height: number } | null;
+  caption_size: Dub["caption_size"];
+  burn: boolean;
+  review: boolean;
+}>;
+export type PartDraft = Pick<DubPart, "start" | "end" | "format" | "title"> & { id?: string };
+
 export type SettingValue = { value: string; secret: boolean; source: "settings" | "env" | "default" };
 export type Settings = Record<string, SettingValue>;
 export class ApiError extends Error {
@@ -257,6 +341,23 @@ export function makeApi(url: string, token: string) {
     settings: () => call<Settings>("GET", "/api/settings"),
     saveSettings: (changes: Record<string, string | boolean | null>) => call<Settings>("PUT", "/api/settings", changes),
     testSlack: () => call<{ sent: boolean }>("POST", "/api/notify/test"),
+    dubs: () => call<Dub[]>("GET", "/api/dubs"),
+    dub: (id: number) => call<Dub>("GET", `/api/dubs/${id}`),
+    createDub: (body: { link?: string; clip_id?: string; review?: boolean }) => call<Dub>("POST", "/api/dubs", body),
+    editDub: (id: number, body: DubEdit) => call<Dub>("PATCH", `/api/dubs/${id}`, body),
+    /** Continues the dub (after the review: reads the voice), or makes it again from `step`. */
+    runDub: (id: number, step?: DubStep) => call<Dub>("POST", `/api/dubs/${id}/run`, step ? { step } : undefined),
+    stopDub: (id: number) => call<Dub>("POST", `/api/dubs/${id}/stop`),
+    deleteDub: (id: number) => call<{ deleted: number }>("DELETE", `/api/dubs/${id}`),
+    saveParts: (id: number, parts: PartDraft[]) => call<Dub>("PUT", `/api/dubs/${id}/parts`, { parts }),
+    splitParts: (id: number, every: number, format: PartFormat) =>
+      call<{ parts: PartDraft[] }>("POST", `/api/dubs/${id}/parts/split`, { every, format }),
+    suggestParts: (id: number, body: { n: number; lo: number; hi: number; format: PartFormat }) =>
+      call<{ parts: PartDraft[] }>("POST", `/api/dubs/${id}/parts/suggest`, body),
+    renderParts: (id: number, ids?: string[]) => call<Dub>("POST", `/api/dubs/${id}/parts/render`, ids ? { ids } : undefined),
+    voices: () => call<Voice[]>("GET", "/api/voices"),
+    /** A signed /media link of the engine as a full address (for <video>, <a download>). */
+    media: (path: string | null | undefined) => (path ? url + path : null),
   };
 }
 

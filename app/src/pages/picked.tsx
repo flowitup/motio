@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CloudUpload, ExternalLink, Loader2 } from "lucide-react";
+import { CheckCircle2, CloudUpload, ExternalLink, Loader2, Mic } from "lucide-react";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { ExternalA } from "@/components/external-link";
 import { PickButton } from "@/components/pick-for-content";
 import { HUE_BORDER, HUE_TEXT, PageTitle, ScoreBadge, SITE_HUE, TopBar } from "@/components/studio";
@@ -30,6 +31,21 @@ function DriveButton({ api, clip }: { api: Api; clip: Clip }) {
         {clip.download === "ready" ? t.picked.toDriveAgain : t.picked.toDrive}
       </Button>
       {go.error && <span role="alert" className="max-w-56 text-right text-xs text-destructive">{go.error.message}</span>}
+    </div>
+  );
+}
+
+/** Dub the whole video into French in Motio: the dub opens and stops for the French lines before the voice is read. */
+function DubButton({ api, clip }: { api: Api; clip: Clip }) {
+  const navigate = useNavigate();
+  const start = useMutation({ mutationFn: () => api.createDub({ clip_id: clip.id }), onSuccess: (d) => navigate(`/dubs/${d.id}`) });
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Button variant="outline" size="sm" onClick={() => start.mutate()} disabled={start.isPending} title={t.dub.fromPickedHint}>
+        {start.isPending ? <Loader2 className="animate-spin" /> : <Mic />}
+        {t.dub.fromPicked}
+      </Button>
+      {start.error && <span role="alert" className="max-w-48 text-right text-xs text-destructive">{start.error.message}</span>}
     </div>
   );
 }
@@ -99,6 +115,7 @@ function PickedRow({ api, clip, driveOn }: { api: Api; clip: Clip; driveOn: bool
         <div className="flex shrink-0 flex-col items-end gap-2">
           <PickButton api={api} clip={clip} size="sm" />
           {driveOn && <DriveButton api={api} clip={clip} />}
+          <DubButton api={api} clip={clip} />
         </div>
       </div>
     </Card>
