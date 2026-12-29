@@ -21,7 +21,10 @@ also stays on the engine's computer, so the connector's download links keep work
    name, e.g. "Motio Drive"), or use the existing "Motio" project.
 2. **APIs & Services → Library** → **Google Drive API** → **Enable**.
 3. **Google Auth platform** (formerly "OAuth consent screen"): **Get started**, app name "Motio", your email, audience
-   **External**. Then **Audience → Publish app** so it says **In production**. This matters: in *Testing* Google signs
+   **External**. In **Branding** fill **Application home page** `https://github.com/flowitup/motio`, **privacy policy
+   link** `https://github.com/flowitup/motio/blob/master/docs/PRIVACY.md` and **Authorized domains** `github.com`,
+   then **Save**: Google keeps **Publish app** greyed out until both links are there. Then **Audience → Publish app**
+   so it says **In production**. This matters: in *Testing* Google signs
    Motio out after 7 days. `drive.file` needs no review by Google; when you sign in Google shows "Google hasn't verified
    this app": choose **Advanced → Go to Motio**, it is your own app.
 4. **Clients → Create client**, type **TVs and Limited Input devices**, name "Motio". Copy the **Client ID** and the
