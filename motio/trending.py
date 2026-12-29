@@ -58,6 +58,7 @@ CATEGORIES = {
     "travel": {"name": "Travel", "rankings": (), "tags": ("旅行", "旅游攻略", "citywalk")},
 }
 WINDOW_DAYS = 7  # a tag looks at what was posted in the last week
+WINDOWS = (7, 30)  # a Bilibili keyword on the Scan screen: the last week, or the last month (owner, 2026-12-29)
 RANKING_MAX_AGE_DAYS = 30  # a category's ranking part skips older videos (a ranking also lists year-old ones)
 TAG_TAKE = 20  # usable videos kept per tag
 TAG_POOL = 30  # search hits read (paid / film flags checked) per tag at most
@@ -192,12 +193,13 @@ def _signed(client: httpx.Client, params: dict) -> dict:
     return {**params, "w_rid": hashlib.md5((query + _wbi_key(client)).encode()).hexdigest()}
 
 
-def _search(client: httpx.Client, word: str, page: int = 1, size: int = TAG_POOL) -> list[dict]:
-    """The most played videos of the last week for one keyword, as Bilibili search hits."""
+def _search(client: httpx.Client, word: str, page: int = 1, size: int = TAG_POOL,
+            days: int = WINDOW_DAYS) -> list[dict]:
+    """The most played videos of the last `days` (a week by default) for one keyword, as Bilibili search hits."""
     now = int(time.time())
     data = _get(client, "/x/web-interface/wbi/search/type", _signed(client, {
         "search_type": "video", "keyword": word, "order": "click", "page": page, "page_size": size,
-        "pubtime_begin_s": now - WINDOW_DAYS * 86400, "pubtime_end_s": now}))
+        "pubtime_begin_s": now - days * 86400, "pubtime_end_s": now}))
     return [h for h in data.get("result") or [] if isinstance(h, dict) and h.get("bvid")]
 
 
@@ -229,7 +231,7 @@ class Batch(list):
     hits = 0
 
 
-def search_tag(word: str, offset: int = 0, take: int = 50) -> list[dict]:
+def search_tag(word: str, offset: int = 0, take: int = 50, days: int = WINDOW_DAYS) -> list[dict]:
     """One batch of a keyword search for the Scan screen: hits `offset` to `offset + take` of the most played of the
     last week (pages of SCAN_PAGE), the usable ones as `clip` rows. TrendingError if Bilibili says no."""
     with _new_client() as client:
@@ -238,7 +240,7 @@ def search_tag(word: str, offset: int = 0, take: int = 50) -> list[dict]:
         skip = offset - (first - 1) * SCAN_PAGE
         hits: list[dict] = []
         for page in range(first, first + take // SCAN_PAGE + 2):
-            batch = _search(client, word, page, SCAN_PAGE)
+            batch = _search(client, word, page, SCAN_PAGE, days)
             hits += batch
             if len(batch) < SCAN_PAGE or len(hits) >= skip + take:
                 break

@@ -66,6 +66,9 @@ Choose one platform, then search it: a keyword, a `#hashtag` or an account's lin
 
 - **Douyin and Bilibili:** a keyword is put into Chinese before the scan (Claude Haiku on the dubbing key). Turn
   *Translate to Chinese* off for English words that Douyin uses as they are.
+- **Bilibili:** a keyword or hashtag looks at videos posted in the last 7 days, or the last 30 with *Posted in*. Bilibili
+  answers with reposts and paid videos too, which Motio leaves out, so the scan reads on (up to five times the count)
+  until it has the number of videos asked for.
 - 20 to 1000 videos in one scan, shown as a table with a number on each row (or as a grid). Select rows one by one, all
   at once or by number (*Select #1 to 50*), then *Download* them under a batch name, *Save* them for later or *Pick*
   them for Content. *Stop* ends a scan at once and keeps what was read.
