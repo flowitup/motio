@@ -101,7 +101,7 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   as it is scrolled; a video opens in the page's place, in its site's own player; green only for what is picking up.
   Scan asks one question and filters what it read, so another filter needs no new scan. Gone: the ten themes and the
   font choice (one dark look), the list and one-video layouts, Scan's platform chips and its "Scan next" button. The
-  Optimize screen works as before in the new frame; it was not drawn again. Rules: `docs/DESIGN.md`. The app icon is
+  Optimize screen is drawn in the new look too. Rules: `docs/DESIGN.md`. The app icon is
   still the paper plane of 2026-11-23; a new logo is a separate choice.
 
 The sections below are the history of the video-making app. Their features were removed on 28/12/2026; the code is in
