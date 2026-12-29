@@ -381,7 +381,7 @@ def connector_counts() -> dict:
 _MARKET_KEYS = ("id", "watch_id", "site", "url", "title", "uploader", "duration", "views", "thumbnail", "likes",
                 "comments", "pubdate", "category", "rank", "channel_id", "followers", "tags")
 VIEWS_KEPT = 12  # view counts kept per video: enough for "now" against a few reads back
-VIEWS_GAP = 15 * 60  # a count read sooner than this after the last one kept replaces it (the endless scroll re-reads)
+VIEWS_GAP = 15 * 60  # a count read sooner than this after the last one replaces it (Refresh, the endless scroll)
 
 
 def _market_row(r: dict) -> dict:
@@ -399,9 +399,8 @@ def _record_views(c: sqlite3.Connection, rows: list[dict], now: float) -> None:
             continue
         last = c.execute("SELECT at, views FROM clip_views WHERE clip_id=? ORDER BY at DESC LIMIT 1",
                          (r["id"],)).fetchone()
-        if last and now - last["at"] < VIEWS_GAP:
-            if views >= last["views"]:
-                c.execute("UPDATE clip_views SET views=? WHERE clip_id=? AND at=?", (views, r["id"], last["at"]))
+        if last and now - last["at"] < VIEWS_GAP:  # the newer count, at its own time, replaces the last one
+            c.execute("UPDATE clip_views SET at=?, views=? WHERE clip_id=? AND at=?", (now, views, r["id"], last["at"]))
             continue
         c.execute("INSERT OR REPLACE INTO clip_views (clip_id, at, views) VALUES (?, ?, ?)", (r["id"], now, views))
         c.execute("DELETE FROM clip_views WHERE clip_id=? AND at NOT IN "

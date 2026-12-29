@@ -40,8 +40,8 @@ def test_views_are_kept_at_each_read_and_give_the_speed_now(monkeypatch):
     pub = t0 - 20 * HOUR
     _save_at(monkeypatch, t0, "bilibili:popular", [_row("bilibili:a", 20_000, pubdate=pub)])
     _save_at(monkeypatch, t0 + 60, "bilibili:popular", [_row("bilibili:a", 20_100, pubdate=pub)])  # too soon: replaces
-    assert db.views_history(["bilibili:a"])["bilibili:a"] == [(t0, 20_100)]
-    _save_at(monkeypatch, t0 + 2 * HOUR, "bilibili:popular", [_row("bilibili:a", 30_100, pubdate=pub)])
+    assert db.views_history(["bilibili:a"])["bilibili:a"] == [(t0 + 60, 20_100)]
+    _save_at(monkeypatch, t0 + 60 + 2 * HOUR, "bilibili:popular", [_row("bilibili:a", 30_100, pubdate=pub)])
     rows = growth.annotate(db.market_clips("bilibili:popular"), now=t0 + 2 * HOUR)
     r = rows[0]
     assert r["vph_now"] == 5000.0  # 10 000 views in 2 h
