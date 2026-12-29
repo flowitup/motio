@@ -252,12 +252,14 @@ def set_clip_status(cid: str, status: str, project_id: int | None = None) -> Non
 
 def set_clip_picked(cid: str, picked: bool, note: str | None = None, lang: str | None = None) -> None:
     """Chosen for Content (the connector's list_picked), or not any more. Picking again keeps the first pick time
-    and replaces the note / language when they are given; unpicking forgets the whole pick."""
+    and replaces the note / language when they are given (an empty note takes the note away); unpicking forgets the
+    whole pick."""
     with _lock, conn() as c:
         if picked:
-            c.execute("UPDATE clip SET picked_at=COALESCE(picked_at, ?), pick_note=COALESCE(?, pick_note), "
+            c.execute("UPDATE clip SET picked_at=COALESCE(picked_at, ?), "
+                      "pick_note=CASE WHEN ? IS NULL THEN pick_note ELSE NULLIF(?, '') END, "
                       "target_lang=COALESCE(?, target_lang, ?) WHERE id=?",
-                      (time.time(), note, lang, LANGS[0], cid))
+                      (time.time(), note, note, lang, LANGS[0], cid))
         else:
             c.execute("UPDATE clip SET picked_at=NULL, pick_note=NULL, target_lang=NULL, taken_at=NULL, done_at=NULL, "
                       "done_url=NULL WHERE id=?", (cid,))

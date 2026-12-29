@@ -398,6 +398,19 @@ def probe(f: Path) -> dict:
             "duration": float((data.get("format") or {}).get("duration") or 0)}
 
 
+def _cover(did: int, f: Path, duration: float) -> str | None:
+    """A still for the app's list: the most ordinary frame around a tenth of the film, past its titles. A film that
+    gives none simply shows no picture."""
+    out = folder(did) / "cover.jpg"
+    try:
+        subprocess.run([config.ffmpeg(), "-y", "-v", "error", "-nostdin", "-ss", f"{duration / 10:.2f}", "-i", str(f),
+                        "-vf", "thumbnail=60,scale=640:-2", "-frames:v", "1", "-q:v", "4", str(out)],
+                       capture_output=True, timeout=120, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return _rel(out) if out.is_file() else None
+
+
 def _download(did: int) -> None:
     d = get(did)
     src = (d["meta"].get("source") or {})
@@ -424,7 +437,8 @@ def _download(did: int) -> None:
         raise RuntimeError(tr("The downloaded file has no picture"))
     source = {"path": _rel(f), "title": info.get("title") or d.get("title") or "", "uploader": info.get("uploader"),
               "platform": info.get("platform") or "", "url": info.get("url") or d["link"], **p}
-    update(did, title=d.get("title") or source["title"], meta={"source": source},
+    update(did, title=d.get("title") or source["title"],
+           meta={"source": source, "cover": _cover(did, f, p["duration"])},
            log=tr("Downloaded: {w}×{h}, {length}", w=p["width"], h=p["height"], length=clock(p["duration"])))
 
 
@@ -1342,7 +1356,7 @@ def view(d: dict, lines: bool = False) -> dict:
                review=m.get("review", True), stale=m.get("stale"), length=m.get("length"),
                film=m.get("film"), srt=m.get("srt"), film_mb=m.get("film_mb"), rendered_at=m.get("rendered_at"),
                background=m.get("background"), parts=m.get("parts") or [], log=m.get("log") or [],
-               source_file=src.get("path"),
+               source_file=src.get("path"), cover=m.get("cover"),
                drive={k: v for k, v in (m.get("drive") or {}).items() if k in ("status", "folder", "link", "error")}
                or None)
     if lines:
