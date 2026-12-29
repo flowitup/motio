@@ -182,9 +182,18 @@ def find_static(frames: np.ndarray) -> tuple[list[dict], str | None]:
     for _, y0, x0, y1, x1 in found[:MAX_BOXES]:
         bx, by = max(x0 - pad, 0), max(y0 - pad, 0)
         bw, bh = min(x1 + pad, w) - bx, min(y1 + pad, h) - by
-        boxes.append({"x": round(bx / w, 4), "y": round(by / h, 4), "w": round(bw / w, 4), "h": round(bh / h, 4)})
+        boxes.append({"x": round(float(bx) / w, 4), "y": round(float(by) / h, 4), "w": round(float(bw) / w, 4),
+                      "h": round(float(bh) / h, 4)})
     return boxes, None if boxes else tr("No static logo found: draw a box by hand")
 
 
 def logos(src: Path, width: int, height: int, duration: float) -> tuple[list[dict], str | None]:
-    return find_static(sample_gray(src, width, height, duration))
+    """Still logos of the film. Subtitles that stay up for seconds can look still too: a box whose middle lies in the
+    rows where letters change is dropped."""
+    frames = sample_gray(src, width, height, duration)
+    boxes, note = find_static(frames)
+    sub = band(list(frames))
+    if sub and boxes:
+        boxes = [b for b in boxes if not sub["top"] <= b["y"] + b["h"] / 2 <= sub["top"] + sub["height"]]
+        note = None if boxes else tr("No static logo found: draw a box by hand")
+    return boxes, note
