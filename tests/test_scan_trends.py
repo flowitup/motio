@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from motio import api, batch, connector, db, jobs, scan, scan_history, tiktok, tools, trends, zh
+from motio import api, batch, connector, db, jobs, scan, scan_history, tiktok, tools, trending, trends, zh
 
 TOKEN = "t"
 H = {"Authorization": f"Bearer {TOKEN}"}
@@ -251,7 +251,6 @@ def test_scan_history_api_opens_a_run_and_scans_it_again(client, monkeypatch):
 
 # ---------- fixes from the test on the owner's PC (2026-12-29) ----------
 def test_bilibili_pages_on_while_the_site_gives_hits_even_if_most_are_dropped(monkeypatch):
-    from motio import trending
     calls = []
 
     def read(site, mode, line, limit, offset=0):
@@ -262,10 +261,27 @@ def test_bilibili_pages_on_while_the_site_gives_hits_even_if_most_are_dropped(mo
 
     monkeypatch.setattr(scan, "_read", read)
     v = _wait(scan.start("bilibili", "keyword", "猫", 200)["id"])
-    assert calls == [0, 100] and len(v["rows"]) == 46
+    assert calls == [0, 100, 200, 300] and len(v["rows"]) == 92 and v["next"] == 400
     calls.clear()
     v = _wait(scan.start("bilibili", "keyword", "狗", 1000)["id"])
     assert calls == [0, 100, 200, 300] and v["status"] == "done"
+
+
+def test_a_bilibili_scan_reads_on_until_it_has_the_count_asked_up_to_five_times_it(monkeypatch):
+    calls = []
+
+    def read(site, mode, line, limit, offset=0):
+        calls.append(offset)
+        out = trending.Batch(_clip(offset + i) for i in range(min(23, limit)))
+        out.hits = limit
+        return out
+
+    monkeypatch.setattr(scan, "_read", read)
+    v = _wait(scan.start("bilibili", "keyword", "猫", 50)["id"])
+    assert calls == [0, 50, 77] and len(v["rows"]) == 50  # 23 + 23 kept, then the 4 still missing
+    calls.clear()
+    v = _wait(scan.start("bilibili", "keyword", "狗", 500)["id"])
+    assert calls == list(range(0, 1000, 100)) and v["next"] == 1000 and not v["more"]
 
 
 def test_tiktok_presses_view_more_only_with_a_login(monkeypatch):
@@ -317,3 +333,22 @@ def test_a_failed_scan_shows_in_history_and_jobs_and_a_kept_scan_reopens(client,
     got = client.get(f"/api/scan/{v['id']}", headers=H)
     assert got.status_code == 200 and got.json()["status"] == "failed"
     assert client.get("/api/scan/nope", headers=H).status_code == 404
+
+
+def test_a_bilibili_keyword_can_search_the_last_30_days(monkeypatch, no_claude):
+    asked = []
+    monkeypatch.setattr(scan.trending, "search_tag", lambda word, offset, take, days: asked.append(days) or [])
+    _wait(scan.start("bilibili", "keyword", "猫", 50, translate=False, window=30)["id"])
+    _wait(scan.start("bilibili", "keyword", "狗", 50, translate=False)["id"])
+    assert asked == [30, 7]
+    assert next(p for p in scan.options()["platforms"] if p["site"] == "bilibili")["windows"] == [7, 30]
+    with pytest.raises(ValueError):
+        scan.start("bilibili", "keyword", "猫", 50, window=14)
+
+
+def test_bilibili_search_asks_for_the_chosen_window(monkeypatch):
+    sent = {}
+    monkeypatch.setattr(trending, "_signed", lambda client, q: q)
+    monkeypatch.setattr(trending, "_get", lambda client, path, q: sent.update(q) or {"result": []})
+    trending._search(None, "猫", days=30)
+    assert sent["pubtime_end_s"] - sent["pubtime_begin_s"] == 30 * 86400

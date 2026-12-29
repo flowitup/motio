@@ -219,6 +219,7 @@ VI = {
     "UI_LANG must be one of {choices}": "UI_LANG phải là một trong {choices}",
     "Language must be one of {choices}": "Ngôn ngữ phải là một trong {choices}",
     "Posted within must be one of {choices} days": "Khoảng ngày đăng phải là một trong {choices} ngày",
+    "Search within must be one of {choices} days": "Khoảng tìm phải là một trong {choices} ngày",
     "A scan reads at most {n} videos per line": "Mỗi dòng quét tối đa {n} video",
     "Wait for this scan to finish": "Đợi lượt quét này xong đã",
     "These lines have no more videos to read": "Các dòng này không còn video nào để đọc",

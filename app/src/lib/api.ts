@@ -45,7 +45,7 @@ export type Watch = {
 
 export type ScanMode = "account" | "keyword" | "hashtag";
 export type ScanOptions = {
-  platforms: { site: Site; modes: ScanMode[]; translate: boolean }[]; // translate: a keyword goes into Chinese first
+  platforms: { site: Site; modes: ScanMode[]; translate: boolean; windows?: number[] }[]; // translate: a keyword goes into Chinese first; windows: how many days back a keyword search can look (Bilibili)
   limits: number[];
   default_limit: number;
   max_lines: number;
@@ -94,6 +94,7 @@ export type ScanJob = {
   created_at: number;
   finished_at: number | null;
   translate?: boolean; // Douyin, Bilibili: keywords searched in Chinese
+  window?: number; // Bilibili keyword: days searched back (0 = the default week)
   translated?: Record<string, string>; // line → the Chinese words searched
   run_id?: string; // the history run it is kept as
   versus?: { run_id: string; at: number } | null; // the run before, that gain / gain_h compare with
@@ -547,7 +548,7 @@ export function makeApi(url: string, token: string) {
     market: (country: string, category = "0", force = false) =>
       call<Market>("GET", `/api/market?country=${country}&category=${category}${force ? "&force=true" : ""}`),
     seenClip: (id: string) => call<{ ok: boolean }>("POST", `/api/clips/${encodeURIComponent(id)}/seen`),
-    startScan: (body: { site: Site; mode: ScanMode; text: string; limit: number; keyword: string; lang: string; days: number; country?: string; translate?: boolean }) =>
+    startScan: (body: { site: Site; mode: ScanMode; text: string; limit: number; keyword: string; lang: string; days: number; country?: string; translate?: boolean; window?: number }) =>
       call<ScanJob>("POST", "/api/scan", body),
     scanRuns: (site?: Site) => call<{ runs: ScanRun[]; counts: Record<string, number> }>("GET", `/api/scan/history${site ? `?site=${site}` : ""}`),
     scanRun: (id: string) => call<ScanJob>("GET", `/api/scan/history/${id}`),

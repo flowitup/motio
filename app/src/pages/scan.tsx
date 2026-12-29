@@ -78,6 +78,7 @@ export default function ScanPage() {
   const [view, setViewState] = useState<View>(() => (saved("view", "table") === "grid" ? "grid" : "table"));
   const [limit, setLimitState] = useState(() => Number(saved("limit", String(LIMIT))));
   const [translateOff, setTranslateOff] = useState(() => saved("translateOff", "0") === "1");
+  const [within, setWithinState] = useState(() => Number(saved("window", "7")) || 7);
   const [days, setDays] = useState(0);
   const [language, setLanguage] = useState(ANY);
   const [title, setTitle] = useState("");
@@ -117,6 +118,10 @@ export default function ScanPage() {
     setViewState(v);
     save("view", v);
   };
+  const setWithin = (n: number) => {
+    setWithinState(n);
+    save("window", String(n));
+  };
   const setLimit = (n: number) => {
     setLimitState(n);
     save("limit", String(n));
@@ -138,7 +143,7 @@ export default function ScanPage() {
       const mode = modeOf(what, p?.modes ?? []);
       if (!mode) throw new Error(t.scan.unknownLink);
       const line = mode === "hashtag" ? what.replace(/\s+/g, "") : what;
-      return api.startScan({ site: on, mode, text: line, limit, keyword: "", lang: "", days: 0, translate: p?.translate ? !translateOff : undefined });
+      return api.startScan({ site: on, mode, text: line, limit, keyword: "", lang: "", days: 0, translate: p?.translate ? !translateOff : undefined, window: p?.windows?.length && mode !== "account" ? within : undefined });
     },
     onSuccess: (j) => {
       keep(j);
@@ -306,6 +311,9 @@ export default function ScanPage() {
               <TranslateIcon className="size-4 text-ink-3" />
               {t.scan.translate}
             </label>
+          )}
+          {!!platform?.windows?.length && mode !== "account" && (
+            <FilterMenu label={t.scan.window} value={String(within)} onChange={(v) => setWithin(Number(v))} options={platform.windows.map((n): [string, string] => [String(n), t.scan.windowOption(n)])} />
           )}
           <FilterMenu label={t.scan.count} value={String(limit)} onChange={(v) => setLimit(Number(v))} options={(options.data?.limits ?? [50, 100]).map((n): [string, string] => [String(n), t.scan.countOption(n)])} />
           {running ? (

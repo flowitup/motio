@@ -58,7 +58,7 @@ def save(job: dict) -> dict:
     query = query_of(job["lines"])
     now = job.get("finished_at") or time.time()
     rows, versus = compare(job["rows"], _previous(job["site"], job["mode"], query, run_id), now)
-    keys = ("limit", "keyword", "lang", "days", "country", "translate", "translated", "offset", "more")
+    keys = ("limit", "keyword", "lang", "days", "country", "translate", "translated", "offset", "more", "window")
     params = {k: job.get(k) for k in keys}
     params["versus"] = versus
     with db._lock, db.conn() as c:
@@ -111,6 +111,6 @@ def get(run_id: str) -> dict:
             "errors": json.loads(d["errors"] or "[]"), "read": d["read"], "created_at": d["created_at"],
             "finished_at": d["finished_at"], "message": None, "saved": True,
             **{k: params.get(k) for k in ("limit", "keyword", "lang", "days", "country", "offset", "versus",
-                                          "translate")},
+                                          "translate", "window")},
             "translated": params.get("translated") or {}, "more": False}
 

@@ -365,7 +365,7 @@ def test_scan_offset_reaches_each_reader(monkeypatch):
     for site in ("tiktok", "bilibili", "douyin"):
         scan._read(site, "hashtag", "#x", 100, 200)
     scan._read("facebook", "keyword", "x", 100, 200)
-    assert seen == {"tiktok": (100, 200), "fb": (100, 200), "bili": (200, 100), "douyin": (300,)}
+    assert seen == {"tiktok": (100, 200), "fb": (100, 200), "bili": (200, 100, 7), "douyin": (300,)}
 
 
 def test_tiktok_and_facebook_batches_read_only_their_window(monkeypatch):

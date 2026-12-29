@@ -51,6 +51,7 @@ LIMITS = (20, 50, 100, 200, 500, 1000)  # up to 1000 a scan, like Poiiky's Xư�
 DEFAULT_LIMIT = 100  # owner, 2026-12-28: "quét 100 video 1 lần"
 BATCH = 100  # a scan of more than this reads its lines BATCH at a time, so the table fills as it goes
 MAX_OFFSET = 900  # "Scan next" reads a line up to its 1000th video
+FILL = 5  # Bilibili keeps only original, free videos of its hits: a scan reads up to FILL × the count asked to fill it
 PAGED = ("bilibili",)  # its search and space pages start where asked; the other sites' lists are read from the top
 CHINA = ("douyin", "bilibili")  # a keyword is put into Chinese first, unless the owner turns it off
 KEEP_JOBS = 8
@@ -62,7 +63,8 @@ _lock = threading.Lock()
 
 
 def options() -> dict:
-    return {"platforms": [{"site": s, "modes": list(MODES[s]), "translate": s in CHINA} for s in PLATFORMS],
+    return {"platforms": [{"site": s, "modes": list(MODES[s]), "translate": s in CHINA,
+                           "windows": list(trending.WINDOWS) if s == "bilibili" else []} for s in PLATFORMS],
             "limits": list(LIMITS), "default_limit": DEFAULT_LIMIT, "max_lines": MAX_LINES,
             "languages": list(language.LANGUAGES), "days": list(DAYS), "translate_ready": zh.ready()}
 
@@ -128,7 +130,7 @@ def _account(site: str, line: str, limit: int, offset: int = 0) -> list[dict]:
     return rows
 
 
-def _tag(site: str, mode: str, line: str, limit: int, offset: int = 0) -> list[dict]:
+def _tag(site: str, mode: str, line: str, limit: int, offset: int = 0, window: int = 0) -> list[dict]:
     word = line.lstrip("#＃").strip()
     if not word:
         raise ValueError(tr("Enter a hashtag or keyword"))
@@ -139,7 +141,7 @@ def _tag(site: str, mode: str, line: str, limit: int, offset: int = 0) -> list[d
     if site == "tiktok":  # its tag page in a headless Chrome, then each video's own page
         return tiktok.tag_videos(word, limit, offset=offset)
     if site == "bilibili":  # its search, the most played of the last 7 days
-        rows = trending.search_tag(word, offset, limit)
+        rows = trending.search_tag(word, offset, limit, window or trending.WINDOW_DAYS)
         out = trending.Batch({**c, "watch_id": None} for c in rows)
         out.hits = getattr(rows, "hits", len(rows))
         return out
@@ -161,11 +163,11 @@ def _youtube_in(country: str, line: str, limit: int, offset: int, days: int) -> 
         raise RuntimeError(str(e)) from e
 
 
-def _read(site: str, mode: str, line: str, limit: int, offset: int = 0) -> list[dict]:
+def _read(site: str, mode: str, line: str, limit: int, offset: int = 0, window: int = 0) -> list[dict]:
     try:
         if mode == "account":
             return _account(site, line, limit, offset)
-        return _tag(site, mode, line, limit, offset)
+        return _tag(site, mode, line, limit, offset, window)
     except (accounts.AccountError, trending.TrendingError, douyin_feed.FeedError, facebook.FeedError,
             tiktok.FeedError) as e:
         raise RuntimeError(str(e)) from e
@@ -208,28 +210,34 @@ def _translate(site: str, mode: str, lines: list[str], on: bool) -> dict[str, st
 
 
 def _batches(site: str, mode: str, line: str, limit: int, offset: int, by_api: bool, country: str, days: int,
-             stop: threading.Event):
-    """The line's videos, BATCH at a time from `offset`, until `limit` are read or the site has no more."""
+             stop: threading.Event, window: int = 0, pos: dict | None = None):
+    """The line's videos, BATCH at a time from `offset`, until `limit` are read or the site has no more. A Bilibili
+    batch counts its usable videos, not its hits, so the scan reads on (up to FILL × `limit` hits) until it has `limit`
+    (PC test 29/12: 200 asked, 77 kept). `pos["at"]` is where the next batch would start."""
     if by_api:
         yield _youtube_in(country, line, limit, offset, days)
         return
     if site not in PAGED:  # these read a list from its start each time: one read of the whole limit
         yield _read(site, mode, line, limit, offset)
         return
-    got = 0
+    got, at = 0, offset
     while got < limit and not stop.is_set():
         n = min(BATCH, limit - got)
-        batch = _read(site, mode, line, n, offset + got)
+        batch = _read(site, mode, line, n, at, **({"window": window} if window else {}))
         yield batch
-        got += n
-        # the site gave what it has (some give a few less than asked); Bilibili's count is before its filter
-        if getattr(batch, "hits", len(batch)) < n // 2:
+        hits = getattr(batch, "hits", None)  # Bilibili's count is before its filter
+        at += n
+        got += n if hits is None else len(batch)
+        if pos is not None:
+            pos["at"] = max(pos.get("at", 0), at)
+        # the site gave what it has (some give a few less than asked), or the hits are read as far as a scan goes
+        if (len(batch) if hits is None else hits) < n // 2 or at - offset >= FILL * limit or at > MAX_OFFSET:
             return
 
 
 def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keyword: str = "", lang: str = "",
          days: int = 0, offset: int = 0, carry: list[dict] | None = None, carry_read: int = 0,
-         country: str = "", translate: bool = False) -> None:
+         country: str = "", translate: bool = False, window: int = 0) -> None:
     stop = _stops[job_id]
     by_api = bool(country) and site == "youtube" and mode == "keyword" and bool(youtube_api.key())
     rows: dict[str, dict] = {r["id"]: r for r in carry or []}
@@ -238,6 +246,7 @@ def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keywor
     words = _words(keyword)
     since = time.time() - days * 86400 if days else 0
     errors: list[str] = []
+    pos = {"at": offset + limit}  # where "Scan next" goes on from
     try:
         if translate and site in CHINA and mode != "account":
             _set(job_id, message=tr("Translating into Chinese…"))
@@ -252,7 +261,7 @@ def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keywor
         query = translated.get(line, line)
         _set(job_id, message=tr("Reading {n} of {total}: {line}", n=i + 1, total=len(lines), line=query[:60]))
         try:
-            for batch in _batches(site, mode, query, limit, offset, by_api, country, days, stop):
+            for batch in _batches(site, mode, query, limit, offset, by_api, country, days, stop, window, pos):
                 more = more or bool(batch)
                 for c in batch:
                     read.add(c["id"])
@@ -265,8 +274,8 @@ def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keywor
             errors.append(f"{line[:60]}: {watch._short(e, site)[:240]}")
         _set(job_id, rows=list(rows.values()), errors=list(errors), read=carry_read + len(read))
     status = "done" if rows or read or not errors else "failed"
-    _set(job_id, status=status, message=None, finished_at=time.time(),
-         more=more and status == "done" and offset + limit <= MAX_OFFSET)
+    _set(job_id, status=status, message=None, finished_at=time.time(), next=pos["at"],
+         more=more and status == "done" and pos["at"] <= MAX_OFFSET)
     _keep(job_id)
 
 
@@ -293,7 +302,7 @@ def _set(job_id: str, **fields) -> None:
 
 def start(site: str, mode: str, text: str, limit: int = DEFAULT_LIMIT, keyword: str = "", lang: str = "",
           days: int = 0, offset: int = 0, carry: list[dict] | None = None, carry_read: int = 0,
-          country: str = "", translate: bool | None = None, run_id: str | None = None) -> dict:
+          country: str = "", translate: bool | None = None, run_id: str | None = None, window: int = 0) -> dict:
     """Begin a scan in the background. ValueError when the request is not usable.
 
     Three optional filters keep a scan from drowning in unrelated videos (owner, 2026-12-28: "vẫn bị quá loãng khó tìm
@@ -304,7 +313,8 @@ def start(site: str, mode: str, text: str, limit: int = DEFAULT_LIMIT, keyword: 
     makes a YouTube keyword go through the owner's YouTube API key with that country, when a key is set; the other
     platforms have no country setting, so the app keeps the country's language instead. `translate` (Douyin and
     Bilibili, on unless False) searches a keyword in Chinese (zh.py); `translated` says what was searched. `run_id` is
-    the history run a "Scan next" batch adds to.
+    the history run a "Scan next" batch adds to. `window` (a Bilibili keyword only: 7 or 30) is how far back its
+    search looks; a week when 0.
     """
     lines, limit = check(site, mode, text, limit)
     keyword = " ".join((keyword or "").split())[:100]
@@ -316,6 +326,10 @@ def start(site: str, mode: str, text: str, limit: int = DEFAULT_LIMIT, keyword: 
         raise ValueError(tr("A scan reads at most {n} videos per line", n=MAX_OFFSET + limit))
     country = market.check_country(country) if country else ""
     translate = site in CHINA and translate is not False
+    if window and window not in trending.WINDOWS:
+        choices = ", ".join(map(str, trending.WINDOWS))
+        raise ValueError(tr("Search within must be one of {choices} days", choices=choices))
+    window = window if site == "bilibili" and mode != "account" and window != trending.WINDOW_DAYS else 0
     job_id = uuid.uuid4().hex[:12]
     with _lock:
         for old in sorted(_jobs.values(), key=lambda j: j["created_at"])[:-(KEEP_JOBS - 1)]:
@@ -325,11 +339,12 @@ def start(site: str, mode: str, text: str, limit: int = DEFAULT_LIMIT, keyword: 
         _jobs[job_id] = {"id": job_id, "site": site, "mode": mode, "lines": lines, "limit": limit, "keyword": keyword,
                          "lang": lang, "days": days, "offset": offset, "more": False, "country": country,
                          "read": carry_read, "status": "running", "translate": translate, "translated": {},
-                         "run_id": run_id or job_id, "versus": None, "saved": False,
+                         "window": window, "run_id": run_id or job_id, "versus": None, "saved": False,
                          "message": tr("Starting…"), "rows": list(carry or []), "errors": [], "created_at": time.time(),
                          "finished_at": None}
         _stops[job_id] = threading.Event()
-    args = (job_id, site, mode, lines, limit, keyword, lang, days, offset, carry, carry_read, country, translate)
+    args = (job_id, site, mode, lines, limit, keyword, lang, days, offset, carry, carry_read, country, translate,
+            window)
     threading.Thread(target=_run, args=args, daemon=True, name="motio-scan").start()
     return view(job_id)
 
@@ -342,9 +357,10 @@ def more(job_id: str) -> dict:
         raise ValueError(tr("Wait for this scan to finish"))
     if not job.get("more"):
         raise ValueError(tr("These lines have no more videos to read"))
+    at = job.get("next") or job["offset"] + job["limit"]  # a Bilibili scan may have read past its count
     new = start(job["site"], job["mode"], "\n".join(job["lines"]), job["limit"], job["keyword"], job["lang"],
-                job["days"], job["offset"] + job["limit"], job["rows"], job["read"], job.get("country", ""),
-                job.get("translate"), job.get("run_id"))
+                job["days"], at, job["rows"], job["read"], job.get("country", ""), job.get("translate"),
+                job.get("run_id"), job.get("window") or 0)
     with _lock:  # its rows are in the new one: KEEP_JOBS is for the other platforms' scans, not for old batches
         _jobs.pop(job_id, None)
         _stops.pop(job_id, None)

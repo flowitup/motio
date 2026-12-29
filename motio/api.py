@@ -78,6 +78,7 @@ class ScanIn(BaseModel):
     days: int = 0  # optional: keep only videos posted in the last 7, 30 or 90 days
     country: str = ""  # optional: FR, DE, VN, US, CN (a YouTube keyword uses it through the YouTube API key)
     translate: bool = True  # Douyin, Bilibili: search a keyword in Chinese (Claude Haiku), unless False
+    window: int = 0  # Bilibili keyword: search the last 7 (default) or 30 days
 
 
 class BatchIn(BaseModel):
@@ -397,7 +398,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     def scan_start(body: ScanIn):
         try:
             return scan.start(body.site, body.mode, body.text, body.limit, body.keyword, body.lang, body.days,
-                              country=body.country, translate=body.translate)
+                              country=body.country, translate=body.translate, window=body.window)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
@@ -432,7 +433,8 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         try:
             return scan.start(r["site"], r["mode"], "\n".join(r["lines"]), r.get("limit") or scan.DEFAULT_LIMIT,
                               r.get("keyword") or "", r.get("lang") or "", r.get("days") or 0,
-                              country=r.get("country") or "", translate=r.get("translate"))
+                              country=r.get("country") or "", translate=r.get("translate"),
+                              window=r.get("window") or 0)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
