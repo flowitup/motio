@@ -191,19 +191,25 @@ FEATURED_PAGE = "/aweme/v2/web/module/feed/"  # the 精选 (Featured) tab's own 
 FEATURED_MODULE = "3003101"  # its module id (the "all" tab: no category tag)
 
 
-async def _featured_page(index: int) -> dict:
-    """One answer of the Featured tab's feed (f2 signs it, same anonymous session as `_page`). Tests fake this.
+async def _featured_page(index: int, cookies: dict | None = None) -> dict:
+    """One answer of the Featured tab's feed (f2 signs it). Tests fake this.
 
+    Without `cookies` it is the same anonymous session as `_page`: Douyin then shows about 25 picks, the same ones on
+    every read (checked 2026-12-29 from the cloud, a Mac and the owner's PC: refresh_index 1-40 and presented_ids
+    brought no more). With the owner's own douyin.com cookies (`_cookies`) the feed is their account's, which goes on.
     f2 has no model for this endpoint, so Motio gives f2's own signer the address (`bogus_manager.str_2_endpoint`,
     nothing copied) and f2's `_fetch_post_json` makes the request.
     """
     crawler_cls, _, conf, tokens = douyin._f2()
+    jar = dict(cookies or {})
     try:
-        ms_token = tokens.gen_real_msToken()
+        ms_token = jar.get("msToken") or tokens.gen_real_msToken()
     except Exception:
-        ms_token = tokens.gen_false_msToken()
-    kwargs = {"headers": conf.headers(), "proxies": conf.proxies(), "cookie": f"ttwid={tokens.gen_ttwid()}",
-              "timeout": 10, "max_retries": 2}
+        ms_token = jar.get("msToken") or tokens.gen_false_msToken()
+    if "ttwid" not in jar:
+        jar["ttwid"] = tokens.gen_ttwid()
+    kwargs = {"headers": conf.headers(), "proxies": conf.proxies(),
+              "cookie": "; ".join(f"{name}={value}" for name, value in jar.items()), "timeout": 10, "max_retries": 2}
     params = {"device_platform": "webapp", "aid": "6383", "channel": "channel_pc_web", "module_id": FEATURED_MODULE,
               "count": "20", "filterGids": "", "presented_ids": "", "refresh_index": str(index), "refer_id": "",
               "refer_type": "10", "pull_type": "0", "Seo-Flag": "0", "tag_id": "", "active_id": "",
@@ -246,6 +252,7 @@ def fetch(target: str, take: int = 50) -> list[dict]:
     kind = parse(target)
     if kind == "hot":
         return _fetch_hot(take)
+    cookies = _cookies() if kind == "featured" else {}
     reader = _featured_page if kind == "featured" else _page
     found: dict[str, dict] = {}
     errors: list[Exception] = []
@@ -254,7 +261,7 @@ def fetch(target: str, take: int = 50) -> list[dict]:
         if i:
             time.sleep(_PAUSE)
         try:
-            raw = douyin._run(reader(i + 1))
+            raw = douyin._run(reader(i + 1, cookies) if cookies else reader(i + 1))
         except Exception as e:  # f2 not loaded / offline / signature out of date: say so once, keep what was read
             errors.append(e)
             if douyin._is_network_error(e) or not answered:
@@ -384,6 +391,11 @@ def _fetch_hot(take: int = 50) -> list[dict]:
 def _cookies() -> dict[str, str]:
     """The owner's own signed-in douyin.com cookies, name → value ({} when none are set up). Tests fake this."""
     return search_engine.site_cookies("douyin.com")
+
+
+def signed_in() -> bool:
+    """The owner set their douyin.com cookies: the Featured feed and the search are their account's."""
+    return bool(_cookies())
 
 
 async def _search_page(keyword: str, offset: int, count: int, search_id: str, cookies: dict) -> dict:

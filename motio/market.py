@@ -5,11 +5,12 @@ A list is a key `<site>:<country>[:<category>]`:
 - `youtube:FR:0`: YouTube's most popular videos in France (YouTube Data API, the owner's key: youtube_api.py), for one
   YouTube category ("0" = all);
 - `tiktok:FR`: the videos of the hashtags TikTok Creative Center shows as trending in France over 7 days (3 for a
-  visitor), read in a headless Chrome (tiktok.py), only those of the last 30 days in French, most viewed first;
+  visitor), read in a headless Chrome (tiktok.py), only those of the last 10 days in French, by views per hour;
 - `facebook:reels`: the Reels Facebook's Reels tab suggests to the owner's account (their cookies.txt): Facebook's pick
   for that account, not a country's chart, shown with every country but China;
 - `douyin:featured` and `bilibili:popular`: Douyin's 精选 tab ("Topick", owner 2026-12-28: "phần douyin tôi muốn
   fetching phần top pick") and Bilibili's popular list: China's market, shown with every country as ideas to remake.
+  Their titles get a Vietnamese line (translate.py, Claude Haiku with the dub's key) when the key is set.
 
 Each read keeps the list (ranked) and the rank every video had at the read before, so the app shows what climbs. A list
 is read again when it is older than `REST` and someone looks at it, one background read per list at a time.
@@ -17,7 +18,7 @@ is read again when it is older than `REST` and someone looks at it, one backgrou
 import threading
 import time
 
-from . import db, douyin_feed, facebook, google_trends, growth, tiktok, topics, trending, youtube_api
+from . import db, douyin_feed, facebook, google_trends, growth, tiktok, topics, translate, trending, youtube_api
 from .i18n import tr
 
 COUNTRIES = ("FR", "DE", "VN", "US", "CN")  # owner's plan 2026-12-28; more can be added here
@@ -86,9 +87,19 @@ def refresh(key: str) -> None:
         db.market_save(key, rows, None)
         if key.startswith("youtube:"):
             _channel_medians(rows)
+        if key in CHINA:  # their titles in Vietnamese, while the app still sees the list as being read
+            _vietnamese([r["id"] for r in rows])
     finally:
         with _lock:
             _reading.discard(key)
+
+
+def _vietnamese(ids: list[str]) -> None:
+    """Vietnamese titles for a Chinese list (translate.py); a failure only leaves the line out."""
+    try:
+        translate.vietnamese(ids)
+    except Exception as e:  # noqa: BLE001 - the list is saved already, a translation must not break the read
+        translate.log.warning("Vietnamese titles failed: %s", e)
 
 
 CHANNELS_PER_READ = 60  # YouTube channels whose median a list read may fetch (about 2 API units each)
@@ -146,9 +157,10 @@ def view(country: str, category: str = "0", force: bool = False, now: float | No
 def more(key: str) -> dict:
     """The next videos of one list, after those it holds, for the Market's endless scroll (owner, 2026-12-29: "tôi cần
     cứ kéo xuống (scroll down) thì load liên tục như douyin top pick", "cả ở phần thị trường nữa"). YouTube reads
-    deeper into its chart (200 at most), Bilibili its next popular page, Douyin's 精选 another round of its feed (new
-    picks each time). TikTok (3 hashtags for a visitor) and Facebook (one page of Reels) have no more.
-    {"added": n, "end": bool}; the source's own error is raised."""
+    deeper into its chart (200 at most), Bilibili its next popular page, Douyin's 精选 another round of its feed with
+    the owner's douyin.com cookies (a visitor gets the same ~25 picks each time, so it ends at once with a `note`).
+    TikTok (3 hashtags for a visitor) and Facebook (one page of Reels) have no more.
+    {"added": n, "end": bool[, "note": why it ends]}; the source's own error is raised."""
     site, _, rest = key.partition(":")
     country, _, category = rest.partition(":")
     have = db.market_ids(key)
@@ -172,11 +184,17 @@ def more(key: str) -> dict:
                     break
             end = not rows or page == BILIBILI_PAGES
         elif key == "douyin:featured":
+            if not douyin_feed.signed_in():  # a visitor's feed repeats its ~25 picks: say so at once, no 25 s read
+                return {"added": 0, "end": True, "note": tr(
+                    "Douyin shows a visitor without an account about 25 picks, the same on every read. Set your own "
+                    "douyin.com cookies in Settings → Advanced to read more")}
             rows = douyin_feed.fetch(douyin_feed.FEATURED, MORE_STEP)
         else:
             return {"added": 0, "end": True}
         fresh = [r for r in rows if r["id"] not in have][:MORE_MAX - len(have)]
         db.market_append(key, fresh)
+        if key in CHINA:
+            _vietnamese([r["id"] for r in fresh])
         return {"added": len(fresh), "end": end or not fresh and site != "douyin"}
     finally:
         with _lock:

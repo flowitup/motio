@@ -426,4 +426,8 @@ VI = {
     "Claude gave {n} translations for {total} keywords": "Claude trả {n} bản dịch cho {total} từ khoá",
     "Translating keywords needs an Anthropic API key: add one in Settings → Dubbing":
         "Dịch từ khoá cần khoá Anthropic API: thêm trong Cài đặt → Lồng tiếng",
+    "Douyin shows a visitor without an account about 25 picks, the same on every read. Set your own douyin.com "
+    "cookies in Settings → Advanced to read more":
+        "Douyin chỉ cho khách chưa đăng nhập xem khoảng 25 video 精选, lần nào cũng như nhau. Đặt cookie "
+        "douyin.com của bạn ở Cài đặt → Nâng cao để xem thêm",
 }

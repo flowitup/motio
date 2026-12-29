@@ -164,7 +164,7 @@ def test_scan_youtube_keyword_in_a_country(youtube):
     assert json.dumps(job)  # the app reads it as JSON
 
 
-def test_tiktok_trending_keeps_recent_videos_in_the_country_language_most_viewed_first(monkeypatch):
+def test_tiktok_trending_keeps_recent_videos_in_the_country_language_fastest_growing_first(monkeypatch):
     pages: list[str] = []
 
     def page(url, script, **kw):
@@ -179,11 +179,12 @@ def test_tiktok_trending_keeps_recent_videos_in_the_country_language_most_viewed
     pages_items = {
         "doumbe": [("u", "1" * 18, card(500)), ("u", "2" * 18, card(9000)),
                    ("u", "3" * 18, card(10**6, days=45)),  # too old
+                   ("u", "8" * 18, card(10**6, days=12)),  # older than this week and a half: a hashtag's old top
                    ("u", "4" * 18, None)],  # no numbers from the page: no language, no date
         "merrychristmas": [("u", "1" * 18, card(500)),  # under two hashtags: once
                            ("u", "5" * 18, card(10**7, lang="en")),  # another language
                            ("u", "6" * 18, card(10**6, desc="#LIVEIncentiveProgram #PaidPartnership")),  # LIVE ad
-                           ("u", "7" * 18, card(700))],
+                           ("u", "7" * 18, card(2000, days=0.1))],  # 2.4 h old: fewer views, growing fastest
     }
     monkeypatch.setattr(chrome, "evaluate", page)
     monkeypatch.setattr(tiktok, "tag_items", lambda tag, want: pages_items[tag])
@@ -191,7 +192,7 @@ def test_tiktok_trending_keeps_recent_videos_in_the_country_language_most_viewed
     rows = tiktok.trending_videos("fr", take=12, lang="fr")
     assert "countryCode=FR&region=FR" in pages[0]
     assert [(r["id"], r["views"], r["category"], r["rank"]) for r in rows] == [
-        ("tiktok:" + "2" * 18, 9000, "#doumbe", 1), ("tiktok:" + "7" * 18, 700, "#merrychristmas", 2),
+        ("tiktok:" + "7" * 18, 2000, "#merrychristmas", 1), ("tiktok:" + "2" * 18, 9000, "#doumbe", 2),
         ("tiktok:" + "1" * 18, 500, "#doumbe", 3)]
     pages_items["doumbe"] = pages_items["merrychristmas"] = [("u", "5" * 18, card(10**7, lang="en"))]
     with pytest.raises(tiktok.FeedError, match=r"\(#doumbe, #merrychristmas\) had no recent video"):
@@ -233,6 +234,10 @@ def test_more_appends_the_next_videos_of_a_list(monkeypatch):
 
     monkeypatch.setattr(douyin_feed, "fetch", lambda target, take: [_row("douyin", "d1", 1), _row("douyin", "d2", 2)])
     db.market_save("douyin:featured", [_row("douyin", "d1", 1)], None)
+    monkeypatch.setattr(douyin_feed, "_cookies", lambda: {})  # a visitor: the same ~25 picks every time, end at once
+    guest = market.more("douyin:featured")
+    assert guest["added"] == 0 and guest["end"] and "douyin.com cookies" in guest["note"]
+    monkeypatch.setattr(douyin_feed, "_cookies", lambda: {"sessionid": "x"})  # the owner's account goes on
     assert market.more("douyin:featured") == {"added": 1, "end": False}  # another round of the feed, new picks
     assert market.more("douyin:featured") == {"added": 0, "end": False}  # the feed may bring new ones next time
     assert market.more("tiktok:FR") == {"added": 0, "end": True}

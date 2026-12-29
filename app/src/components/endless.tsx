@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 
 /** What one "load more" gave: how many videos came, and whether the source has no more. */
-export type MoreResult = { added: number; end?: boolean };
-export type Endless = { busy: boolean; end: boolean; idle: boolean; error: string | null; run: () => void };
+export type MoreResult = { added: number; end?: boolean; note?: string };
+/** `note`: the source's own words on why it has no more (Douyin without the owner's cookies, say). */
+export type Endless = { busy: boolean; end: boolean; idle: boolean; error: string | null; note: string | null; run: () => void };
 
 /**
  * Endless scroll (owner, 2026-12-29: "tôi cần cứ kéo xuống (scroll down) thì load liên tục như douyin top pick"):
@@ -17,6 +18,7 @@ export function useEndless(more: () => Promise<MoreResult>, reset: string): Endl
   const [end, setEnd] = useState(false);
   const [idle, setIdle] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const running = useRef(false);
   const latest = useRef(more);
   latest.current = more;
@@ -24,6 +26,7 @@ export function useEndless(more: () => Promise<MoreResult>, reset: string): Endl
     setEnd(false);
     setIdle(false);
     setError(null);
+    setNote(null);
   }, [reset]);
   const run = useCallback(() => {
     if (running.current) return;
@@ -35,6 +38,7 @@ export function useEndless(more: () => Promise<MoreResult>, reset: string): Endl
       .then((r) => {
         setEnd(!!r.end);
         setIdle(!r.end && r.added === 0);
+        setNote(r.note ?? null);
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => {
@@ -42,13 +46,13 @@ export function useEndless(more: () => Promise<MoreResult>, reset: string): Endl
         setBusy(false);
       });
   }, []);
-  return { busy, end, idle, error, run };
+  return { busy, end, idle, error, note, run };
 }
 
 /** The bottom of an endless list: loads more 600 px before it comes into view, or on a click. */
 export function EndlessFooter({ endless, endText }: { endless: Endless; endText?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { busy, end, idle, error, run } = endless;
+  const { busy, end, idle, error, note, run } = endless;
   const auto = !busy && !end && !idle && !error;
   useEffect(() => {
     const el = ref.current;
@@ -66,7 +70,7 @@ export function EndlessFooter({ endless, endText }: { endless: Endless; endText?
           {t.endless.loading}
         </span>
       ) : end ? (
-        <span>{endText ?? t.endless.end}</span>
+        <span className="max-w-[46ch] text-pretty">{note ?? endText ?? t.endless.end}</span>
       ) : (
         <>
           {error && <span className="text-danger">{error}</span>}

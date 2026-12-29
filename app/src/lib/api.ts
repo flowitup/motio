@@ -226,6 +226,8 @@ export type Clip = {
   site: Site;
   url: string;
   title: string;
+  /** A Douyin / Bilibili title in Vietnamese (motio/translate.py), shown small under the title; null until translated. */
+  title_vi?: string | null;
   uploader: string | null;
   duration: number | null;
   views: number | null;
@@ -539,7 +541,7 @@ export function makeApi(url: string, token: string) {
     moreWatchVideos: (watchId?: number) =>
       call<{ added: number; errors: Record<string, string> }>("POST", "/api/watches/more", watchId ? { watch_id: watchId } : {}),
     /** The Market's endless scroll: the next videos of one list. */
-    marketMore: (key: string) => call<{ added: number; end: boolean }>("POST", "/api/market/more", { key }),
+    marketMore: (key: string) => call<{ added: number; end: boolean; note?: string }>("POST", "/api/market/more", { key }),
     scanOptions: () => call<ScanOptions>("GET", "/api/scan/options"),
     marketOptions: () => call<MarketOptions>("GET", "/api/market/options"),
     marketRising: (country: string, category = "0", force = false) =>

@@ -49,6 +49,11 @@ function SideRow({ clip, onOpen }: { clip: Clip; onOpen: () => void }) {
       <Cover clip={clip} className={cn("rounded-lg", tall ? "h-[70px]" : "aspect-video")} />
       <span className="min-w-0">
         <span className="line-clamp-2 text-[13.5px] leading-[18px] font-medium">{clip.title || t.video.noTitle}</span>
+        {clip.title_vi && (
+          <span lang="vi" className="line-clamp-1 text-[12px] leading-4 text-ink-3">
+            {clip.title_vi}
+          </span>
+        )}
         <CardLine clip={clip} className="text-[#A5A8B3]" />
       </span>
     </button>
@@ -122,6 +127,11 @@ export function Viewer({ browse, topic, onDub }: { browse: Browse; topic?: { tag
           </Button>
         </div>
         <h2 className="line-clamp-6 shrink-0 text-xl leading-[26px] font-semibold tracking-[-0.02em] text-balance wrap-break-word min-[1140px]:text-2xl min-[1140px]:leading-[31px]">{clip.title || t.video.noTitle}</h2>
+        {clip.title_vi && (
+          <p lang="vi" className="mt-1.5 line-clamp-3 text-[15px] leading-[21px] text-ink-2">
+            {clip.title_vi}
+          </p>
+        )}
         {clip.uploader && <p className="mt-2 text-sm text-ink-2">{clip.uploader}</p>}
         <p className="mt-[18px] text-sm leading-[22px] text-pretty text-ink-2">
           {said && `${said[0].toUpperCase()}${said.slice(1)}. `}

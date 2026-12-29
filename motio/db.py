@@ -73,7 +73,9 @@ NEW_COLUMNS = {"clip": {"likes": "INTEGER", "pubdate": "REAL", "category": "TEXT
                         "taken_at": "REAL", "done_at": "REAL", "done_url": "TEXT", "seen_at": "REAL",
                         # growth (motio/growth.py): "<site>:<channel id>", its followers, the source's own tags (JSON)
                         "channel_id": "TEXT", "followers": "INTEGER", "tags": "TEXT",
-                        "saved_at": "REAL"},  # "Save for later": kept in the Saved tab, not handed to Content
+                        "saved_at": "REAL",  # "Save for later": kept in the Saved tab, not handed to Content
+                        # a Douyin / Bilibili title in Vietnamese (motio/translate.py), under the title in the app
+                        "title_vi": "TEXT"},
                }
 LANGS = ("fr", "de")  # languages Content makes videos in: French first (owner, 2026-12-28)
 PICK_STATES = ("waiting", "taken", "done")
@@ -463,6 +465,26 @@ def channel_bases(channels: list[str]) -> dict[str, dict]:
         rows = c.execute(f"SELECT * FROM channel_base WHERE channel IN ({','.join('?' * len(channels))})",
                          channels).fetchall()
     return {r["channel"]: dict(r) for r in rows}
+
+
+TRANSLATED_SITES = ("douyin", "bilibili")
+
+
+def titles_to_translate(ids: list[str]) -> list[tuple[str, str]]:
+    """(id, title) of the Douyin and Bilibili videos among `ids` that have a title and no Vietnamese one yet."""
+    if not ids:
+        return []
+    with conn() as c:
+        rows = c.execute(f"SELECT id, title FROM clip WHERE id IN ({','.join('?' * len(ids))}) AND site IN "
+                         f"({','.join('?' * len(TRANSLATED_SITES))}) AND COALESCE(title, '') != '' "
+                         "AND title_vi IS NULL", [*ids, *TRANSLATED_SITES]).fetchall()
+    order = {cid: n for n, cid in enumerate(ids)}
+    return sorted(((r["id"], r["title"]) for r in rows), key=lambda x: order.get(x[0], 0))
+
+
+def set_titles_vi(titles: dict[str, str]) -> None:
+    with _lock, conn() as c:
+        c.executemany("UPDATE clip SET title_vi=? WHERE id=?", [(v, k) for k, v in titles.items()])
 
 
 def set_channel_bases(bases: dict[str, tuple[float, int]]) -> None:
