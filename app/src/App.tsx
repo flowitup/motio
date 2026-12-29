@@ -12,6 +12,7 @@ import ClipsPage from "@/pages/clips";
 import DubPage from "@/pages/dub";
 import DubsPage from "@/pages/dubs";
 import MarketPage from "@/pages/market";
+import OptimizePage from "@/pages/optimize";
 import PickedPage from "@/pages/picked";
 import ScanPage from "@/pages/scan";
 import SettingsPage from "@/pages/settings";
@@ -100,6 +101,8 @@ export default function App() {
           <Route path="/picked" element={<EngineGate><PickedPage /></EngineGate>} />
           <Route path="/dubs" element={<EngineGate><DubsPage /></EngineGate>} />
           <Route path="/dubs/:id" element={<EngineGate><DubPage /></EngineGate>} />
+          <Route path="/optimize" element={<EngineGate><OptimizePage /></EngineGate>} />
+          <Route path="/optimize/:id" element={<EngineGate><OptimizePage /></EngineGate>} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/market" replace />} /> {/* old links (projects, tools…) */}
         </Routes>
