@@ -5,6 +5,7 @@ import {
   MagnifyingGlassIcon,
   MicrophoneIcon,
   PaperPlaneTiltIcon,
+  SparkleIcon,
   TrendUpIcon,
   UsersThreeIcon,
   type Icon,
@@ -24,6 +25,7 @@ const NAV: { to: string; label: keyof Messages["nav"]; icon: Icon; weight?: "bol
   { to: "/scan", label: "scan", icon: MagnifyingGlassIcon },
   { to: "/picked", label: "picked", icon: BookmarkSimpleIcon },
   { to: "/dubs", label: "dubs", icon: MicrophoneIcon },
+  { to: "/optimize", label: "optimize", icon: SparkleIcon },
 ];
 
 function Item({ to, label, icon: Icon, weight = "regular", title, children }: { to: string; label: string; icon: Icon; weight?: "regular" | "bold"; title?: string; children?: ReactNode }) {
@@ -40,7 +42,7 @@ function Item({ to, label, icon: Icon, weight = "regular", title, children }: { 
       )}
     >
       <Icon weight={weight} className="size-6" />
-      <span className="max-w-full truncate">{label}</span>
+      <span className="line-clamp-2 max-w-full">{label}</span>
       {children}
     </Link>
   );
