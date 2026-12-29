@@ -187,10 +187,11 @@ def fakes(monkeypatch, tmp_path):
     monkeypatch.setattr(tts, "list_voices", lambda: [{"voice_id": "fem", "name": "Juliette",
                                                       "labels": {"gender": "female"}}])
 
-    def read_line(text, voice, out_dir, before="", after=""):
+    def read_line(text, voice, out_dir, before="", after="", speed=1.0):
         calls["tts"].append((text, voice))
+        calls.setdefault("speed", []).append(speed)
         out_dir.mkdir(parents=True, exist_ok=True)
-        f = out_dir / tts.cache_name(text, voice, tts.model())
+        f = out_dir / tts.cache_name(text, voice, tts.model(), tts.clamp_speed(speed))
         if not f.is_file():
             subprocess.run([config.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i",
                             "sine=frequency=800:duration=1.2", "-c:a", "libmp3lame", str(f)], check=True)
@@ -299,3 +300,156 @@ def test_a_failed_step_is_kept_and_the_dub_continues_from_it(monkeypatch):
     assert "network down" in d["meta"]["log"][-1]["text"]
     dub.recover()  # a failed dub is not touched at start
     assert dub.get(did)["status"] == "failed"
+
+
+# ---------- the owner's settings per film (after Poiiky's "Việt hoá 1-Click") ----------
+def test_the_tone_goes_into_claudes_prompt_and_a_new_tone_translates_again(fakes):
+    with pytest.raises(ValueError):
+        dub.create("https://example.com/v/1", style=["spicy"])
+    did = dub.create("https://www.bilibili.com/video/BV1xx411c7mD", style=["short", "funny"])
+    assert dub.get(did)["meta"]["style"] == ["funny", "short"]  # STYLES' order
+    dub.run(did, "download")
+    assert dub.get(did)["status"] == "review"
+    prompt = fakes["llm"][-1]
+    assert dub.STYLES["funny"] in prompt and dub.STYLES["short"] in prompt
+
+    d = dub.edit(did, {"style": ["dramatic"]})
+    assert d["meta"]["stale"] == "translate"  # waiting for review, the lines are written again first
+    d = dub.start(did)
+    assert d["step"] == "translate"
+    dub.run(did, "translate")
+    d = dub.get(did)
+    assert d["status"] == "review" and not d["meta"].get("stale")
+    assert dub.STYLES["dramatic"] in fakes["llm"][-1] and dub.STYLES["funny"] not in fakes["llm"][-1]
+
+
+def test_sound_settings_have_limits_and_say_which_step_to_make_again():
+    did = dub.create("https://example.com/v/1")
+    dub.update(did, status="done")
+    with pytest.raises(ValueError):
+        dub.edit(did, {"sound": {"speed": 150}})
+    assert dub.edit(did, {"sound": {"enhance": True}})["meta"]["stale"] == "render"
+    assert dub.edit(did, {"sound": {"background": 40}})["meta"]["stale"] == "mix"
+    d = dub.edit(did, {"sound": {"speed": 110}})
+    assert d["meta"]["stale"] == "voice"
+    assert d["meta"]["sound"] == {**dub.SOUND, "enhance": True, "background": 40, "speed": 110}
+    assert dub.view(dub.get(did))["sound"]["speed"] == 110
+    # the read line's file depends on the speed only when it is not 1
+    assert tts.cache_name("Salut", "v", "m") == tts.cache_name("Salut", "v", "m", 1.0)
+    assert tts.cache_name("Salut", "v", "m", 1.1) != tts.cache_name("Salut", "v", "m")
+    assert tts.clamp_speed(2) == 1.2 and tts.clamp_speed(0.1) == 0.7
+
+
+def test_pitch_keeps_the_length_and_the_logo_sits_in_its_corner():
+    assert dub.pitch_filter(0) == ""
+    up = dub.pitch_filter(2)
+    assert "asetrate=49501" in up and "atempo=0.89090" in up
+    f = dub.logo_filter({"corner": "br", "size": 10, "opacity": 80}, 1920, 1080, "3:v", "v1", "v2")
+    assert "scale=192:-1" in f and "aa=0.80" in f and "overlay=W-w-32:H-h-32[v2]" in f
+    assert "overlay=32:32" in dub.logo_filter({"corner": "tl", "size": 10, "opacity": 80}, 1920, 1080, "3:v", "a", "b")
+    with pytest.raises(ValueError):
+        dub.clean_logo({"corner": "middle"})
+    with pytest.raises(ValueError):
+        dub.clean_logo({"size": 60})
+    assert dub.clean_logo(None) is None
+
+
+def test_a_logo_needs_its_picture_and_the_picture_is_kept_as_png(tmp_path):
+    from PIL import Image
+
+    dub.delete_logo()
+    did = dub.create("https://example.com/v/1")
+    dub.update(did, status="stopped")
+    with pytest.raises(ValueError):
+        dub.edit(did, {"logo": {"corner": "tr"}})
+    with pytest.raises(ValueError):
+        dub.save_logo(b"not a picture")
+    src = tmp_path / "logo.jpg"
+    Image.new("RGB", (3000, 1500), (200, 30, 30)).save(src)
+    f = dub.save_logo(src.read_bytes())
+    with Image.open(f) as img:
+        assert img.format == "PNG" and img.mode == "RGBA" and img.size == (dub.LOGO_MAX, dub.LOGO_MAX // 2)
+    d = dub.edit(did, {"logo": {"corner": "bl", "size": 8}})
+    assert d["meta"]["logo"] == {"corner": "bl", "size": 8, "opacity": dub.LOGO["opacity"]}
+    assert dub.edit(did, {"logo": None})["meta"].get("logo") is None
+    dub.delete_logo()
+
+
+def test_the_box_can_be_a_flat_colour_and_captions_take_the_owners_look():
+    assert dub.clean_band({"top": 0.8, "height": 0.1, "mode": "solid", "color": "#112233"}) == {
+        "top": 0.8, "height": 0.1, "mode": "solid", "color": "#112233"}
+    assert dub.band_filter({"top": 0.8, "height": 0.1, "mode": "solid", "color": "#112233"}).startswith(
+        "drawbox=x=0:y=ih*0.8000")
+    with pytest.raises(ValueError):
+        dub.clean_band({"top": 0.8, "height": 0.1, "mode": "pixelate"})
+    with pytest.raises(ValueError):
+        subtitles.clean_look({"color": "red"})
+    look = subtitles.clean_look({"color": "#ffe600", "width": "thick"})
+    assert look == {"color": "#FFE600", "outline": "#000000", "width": "thick"}
+    plain, both = subtitles.strip(640, 360), subtitles.strip(640, 360, look=look, bilingual=True)
+    assert both.color == (255, 230, 0) and both.height > plain.height and both.y < plain.y
+
+
+def test_each_caption_gets_the_original_line_it_overlaps_most():
+    cues = subtitles.cues(["Salut, mon ami !", "On va manger."], [(0.5, 2.0), (4.0, 6.0)], 8.0, 640, 24)
+    assert subtitles.sources(cues, [(0.5, 2.0), (4.0, 6.0)], ["你好", "吃饭"]) == ["你好", "吃饭"]
+    font = subtitles._cjk_font(20)
+    assert subtitles.fit("今天我们去吃饭" * 20, font, 200).endswith("…")
+
+
+@needs_ffmpeg
+def test_a_film_with_every_setting_is_made_and_cut(fakes, tmp_path):
+    from PIL import Image
+
+    logo = tmp_path / "logo.png"
+    Image.new("RGBA", (200, 100), (255, 255, 255, 200)).save(logo)
+    dub.save_logo(logo.read_bytes())
+    first = dub.create("https://www.bilibili.com/video/BV1xx411c7mD")
+    dub.update(first, status="stopped")
+    dub.edit(first, {"sound": {"voice": 120, "background": 50, "speed": 105, "pitch": 1, "enhance": True},
+                     "caption_look": {"color": "#FFE600", "outline": "#202020", "width": "thick"},
+                     "bilingual": True, "logo": {"corner": "tr", "size": 15, "opacity": 70},
+                     "band": {"top": 0.82, "height": 0.1, "mode": "solid", "color": "#000000"}})
+    # the next film starts with the same sound, captions and logo (the box is where this film's subtitles are)
+    did = dub.create("https://www.bilibili.com/video/BV1xx411c7mD", review=False)
+    m = dub.get(did)["meta"]
+    assert m["sound"]["speed"] == 105 and m["bilingual"] and m["logo"]["size"] == 15 and "band" not in m
+    dub.update(did, status="stopped")
+    dub.edit(did, {"band": {"top": 0.82, "height": 0.1, "mode": "solid", "color": "#000000"},
+                   "delogo": [{"x": 0.02, "y": 0.03, "w": 0.15, "h": 0.08}]})
+    dub.run(did, "download")
+    d = dub.get(did)
+    assert d["status"] == "done", d["error"]
+    assert set(fakes["speed"]) == {1.05}
+    film = config.DATA / d["meta"]["film"]
+    assert dub.probe(film)["width"] == 640 and _probe_duration(film) == pytest.approx(12, abs=0.6)
+    d = dub.set_parts(did, [{"start": 0.3, "end": 7.0, "format": "tall", "title": "Le repas"}])
+    dub.render_parts(did, [p["id"] for p in d["meta"]["parts"]])
+    part = dub.get(did)["meta"]["parts"][0]
+    assert part["status"] == "done", part.get("error")
+    assert (dub.probe(config.DATA / part["file"])["width"], dub.probe(config.DATA / part["file"])["height"]) == dub.TALL
+    dub.delete_logo()
+
+
+def test_logo_boxes_are_checked_and_drawn_with_delogo():
+    assert dub.clean_delogo([]) is None
+    assert dub.clean_delogo([{"x": -0.1, "y": 0.9, "w": 0.2, "h": 0.2}]) == [{"x": 0.0, "y": 0.9, "w": 0.2, "h": 0.1}]
+    for bad in ([{"x": 0.1}], [{"x": 0, "y": 0, "w": 0.9, "h": 0.1}], [{"x": 0, "y": 0, "w": 0.1, "h": 0.1}] * 5, {}):
+        with pytest.raises(ValueError):
+            dub.clean_delogo(bad)
+    corners = [{"x": 0.0, "y": 0.0, "w": 0.1, "h": 0.1}, {"x": 0.9, "y": 0.9, "w": 0.1, "h": 0.1}]
+    f = dub.delogo_filter(corners, 640, 360)
+    assert f == "delogo=x=1:y=1:w=63:h=35,delogo=x=576:y=324:w=62:h=34"
+    m = {"delogo": [{"x": 0.0, "y": 0.0, "w": 0.1, "h": 0.1}], "band": {"top": 0.8, "height": 0.1, "mode": "solid"}}
+    assert dub.cover_filter(m, 640, 360).startswith("delogo=") and "drawbox" in dub.cover_filter(m, 640, 360)
+    assert dub.cover_filter({}, 640, 360) == ""
+
+
+def test_logo_boxes_stay_on_their_film():
+    first = dub.create("https://example.com/v/1")
+    dub.update(first, status="stopped")
+    d = dub.edit(first, {"delogo": [{"x": 0.8, "y": 0.02, "w": 0.15, "h": 0.08}]})
+    assert d["meta"]["delogo"][0]["x"] == 0.8 and "1 boxes" in d["meta"]["log"][-1]["text"]
+    assert dub.view(d)["delogo"] == d["meta"]["delogo"]
+    nxt = dub.create("https://example.com/v/2")
+    assert "delogo" not in dub.get(nxt)["meta"]

@@ -84,3 +84,21 @@ def test_edit_parts_and_split(client, monkeypatch):
     assert client.delete(f"/api/dubs/{did}", headers=H).json() == {"deleted": did}
     assert client.get(f"/api/dubs/{did}", headers=H).status_code == 404
     assert not dub.folder(did).exists()
+
+
+def test_the_owners_logo_is_sent_once_and_every_dub_links_it(client, tmp_path):
+    from PIL import Image
+
+    src = tmp_path / "logo.png"
+    Image.new("RGBA", (64, 32), (0, 0, 0, 0)).save(src)
+    r = client.post("/api/dubs/logo", files={"logo": ("logo.png", src.read_bytes(), "image/png")}, headers=H)
+    assert r.status_code == 200, r.text
+    url = r.json()["url"]
+    assert url.startswith("/media/dubs/logo.png?") and client.get(url).status_code == 200
+    assert client.post("/api/dubs/logo", files={"logo": ("x.png", b"nope", "image/png")}, headers=H).status_code == 400
+    did = client.post("/api/dubs", json={"link": "https://www.bilibili.com/video/BV1", "style": ["viral"]},
+                      headers=H).json()["id"]
+    d = client.get(f"/api/dubs/{did}", headers=H).json()
+    assert d["urls"]["logo"] and d["style"] == ["viral"]
+    assert client.delete("/api/dubs/logo", headers=H).json() == {"url": None}
+    assert client.get(f"/api/dubs/{did}", headers=H).json()["urls"]["logo"] is None

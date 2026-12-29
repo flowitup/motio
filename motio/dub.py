@@ -21,12 +21,20 @@ broke and an edited line is read again alone:
 Parts: ranges of the dubbed film (typed, split every N seconds at line ends, or suggested by Claude) rendered in the
 film's frame or as 9:16 (the picture centred on a blurred copy of itself), each with its captions and an optional title.
 
-A band over the source's own burned-in subtitles is drawn only when the owner sets it on this film (top and height):
-never found or applied automatically.
+Covering the source: a band over its own burned-in subtitles (top and height, blurred or a flat colour) and up to
+DELOGO_MAX boxes over a logo that stands still (FFmpeg's delogo fills them from their edges). Both are set by the owner
+on one film; `suggest` can propose them (`findbox`, brought back from the old "Xoá logo" tool on the owner's word,
+2026-12-29) but only what he saves is used, and neither is carried to the next film.
+
+What the owner can set per film, after Poiiky's "Việt hoá 1-Click" (owner, 2026-12-29): the tone of the translation
+(`style`), the sound (`sound`: voice and background volume, ElevenLabs' reading speed, pitch, loudness levelled to
+-14 LUFS), the captions' colours and outline (`caption_look`), the original line above the French one (`bilingual`) and
+his own logo in a corner (`logo`; one picture for every film, `logo_file`).
 """
 import concurrent.futures as cf
 import json
 import queue
+import re
 import shutil
 import subprocess
 import threading
@@ -60,6 +68,26 @@ PART_MIN, PART_MAX = 5.0, 15 * 60.0  # s
 MAX_PARTS = 40
 MAX_LOG = 40
 TALL = (1080, 1920)
+STYLES = {  # the tone the owner asks of the translation, several at once (Poiiky's "Đổi văn phong lời dịch")
+    "funny": "drôle et léger, avec un jeu de mots quand le sens le permet",
+    "viral": "accrocheur et rythmé comme une vidéo virale : phrases courtes, du punch",
+    "dramatic": "dramatique, qui fait monter la tension",
+    "emotional": "chargé d'émotion, chaleureux",
+    "casual": "familier, comme on parle tous les jours",
+    "literary": "soigné, presque littéraire",
+    "short": "le plus court possible sans perdre le sens",
+}
+SOUND = {"voice": 100, "background": 100, "speed": 100, "pitch": 0, "enhance": False}
+SOUND_LIMITS = {"voice": (0, 200), "background": (0, 200), "speed": (70, 120), "pitch": (-4, 4)}  # %, %, %, semitones
+LOUDNORM = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100"  # "enhance": the level YouTube / TikTok play at
+LOGO = {"corner": "tr", "size": 12, "opacity": 90}
+LOGO_CORNERS = ("tl", "tr", "bl", "br")
+LOGO_LIMITS = {"size": (4, 30), "opacity": (10, 100)}  # % of the frame's width, %
+LOGO_MAX = 1024  # px, the longer side of the saved logo
+LOGO_UPLOAD_MAX = 20_000_000  # bytes
+BAND_MODES = ("blur", "solid")
+DELOGO_MAX = 4  # boxes over a logo of the source
+CARRY = ("sound", "caption_look", "caption_size", "bilingual", "logo", "burn")  # a new dub starts with the last one's
 
 DUB_SYSTEM = """Tu adaptes en français des films et vidéos étrangers (surtout chinois) pour un doublage. Tu écris ce
 que les voix françaises vont dire. Tu réponds uniquement en JSON."""
@@ -78,7 +106,7 @@ Pour chaque réplique, écris la réplique française lue à sa place :
   personne a une voix féminine (f) ou masculine (m). Une même personne garde toujours la même étiquette.
 - Garde les noms propres ; un nom chinois s'écrit en pinyin. Convertis les unités chinoises (斤, 里) en unités
   françaises.
-- N'ajoute aucun fait absent du film.{context}
+- N'ajoute aucun fait absent du film.{context}{style}
 
 Réponds :
 {{{title_key}"speakers": {{"A": {{"who": "qui c'est, en quelques mots", "gender": "f ou m"}}}},
@@ -185,9 +213,30 @@ def _rel(f: Path) -> str:
 
 
 # ---------- create / queue ----------
-def create(link: str = "", clip_id: str = "", review: bool = True) -> int:
+def clean_style(raw) -> list[str]:
+    """The tones the owner picked (keys of STYLES), in STYLES' order."""
+    if raw in (None, "", False):
+        return []
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, list) or any(str(x) not in STYLES for x in raw):
+        raise ValueError(tr("Translation style must be among {choices}", choices=", ".join(STYLES)))
+    return [k for k in STYLES if k in {str(x) for x in raw}]
+
+
+def style_text(style: list[str]) -> str:
+    if not style:
+        return ""
+    return "\n- Ton de l'adaptation voulu : " + " ; ".join(STYLES[k] for k in style if k in STYLES) + "."
+
+
+def create(link: str = "", clip_id: str = "", review: bool = True, style=None) -> int:
     """A new dub of a link or of a video Motio found (clip id). `review`: stop after the translation so the owner
-    checks the lines and the voice's cost before ElevenLabs reads anything."""
+    checks the lines and the voice's cost before ElevenLabs reads anything. `style`: tones for the translation."""
+    style = clean_style(style)
+    with db.conn() as c:  # the owner's sound, captions and logo stay from one film to the next
+        last = _row(c.execute("SELECT * FROM dub ORDER BY id DESC LIMIT 1").fetchone())
+    carried = {k: last["meta"][k] for k in CARRY if last and last["meta"].get(k) is not None}
     link = (link or "").strip()
     clip = db.get_clip(clip_id) if clip_id else None
     if clip_id and not clip:
@@ -201,7 +250,8 @@ def create(link: str = "", clip_id: str = "", review: bool = True) -> int:
         did = c.execute("INSERT INTO dub (link, clip_id, title, status, step, pct, message, meta, created_at, "
                         "updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                         (link, clip_id or None, (clip or {}).get("title") or "", "queued", "download", 0,
-                         tr("Waiting for its turn"), json.dumps({"review": bool(review)}), now, now)).lastrowid
+                         tr("Waiting for its turn"),
+                         json.dumps({**carried, "review": bool(review), "style": style}), now, now)).lastrowid
     folder(did).mkdir(parents=True, exist_ok=True)
     return did
 
@@ -251,8 +301,8 @@ def start(did: int, from_step: str | None = None) -> dict:
     stale = d["meta"].get("stale")
     if from_step:
         step = from_step
-    elif d["status"] == "review":
-        step = "voice"
+    elif d["status"] == "review":  # a new tone asks for the translation again
+        step = stale if stale and STEPS.index(stale) < STEPS.index("voice") else "voice"
     elif d["status"] == "done":
         step = stale or "render"
     else:  # failed, stopped: where it broke, or earlier when a change since needs it
@@ -317,13 +367,120 @@ def _progress(did: int, step: str, pct: float, message: str | None = None) -> No
     update(did, **fields)
 
 
+# ---------- the owner's settings of one film ----------
+def sound_of(d: dict) -> dict:
+    return {**SOUND, **((d.get("meta") or {}).get("sound") or {})}
+
+
+def clean_sound(raw, current: dict | None = None) -> dict:
+    """The film's sound: voice and background volume (%), ElevenLabs' speed (%), pitch (semitones), enhance."""
+    if not isinstance(raw, dict):
+        raise ValueError(tr("The sound settings are a list of values"))
+    out = {**SOUND, **(current or {})}
+    for k, (lo, hi) in SOUND_LIMITS.items():
+        if k in raw:
+            try:
+                v = float(raw[k])
+            except (TypeError, ValueError):
+                raise ValueError(tr("{name} must be a number", name=k)) from None
+            if not lo <= v <= hi:
+                raise ValueError(tr("{name} goes from {lo} to {hi}", name=k, lo=lo, hi=hi))
+            out[k] = round(v, 1) if k == "pitch" else int(round(v))
+    if "enhance" in raw:
+        out["enhance"] = bool(raw["enhance"])
+    return out
+
+
+def logo_file() -> Path:
+    """The owner's logo: one picture for every film (data/dubs/logo.png)."""
+    return config.DUBS / "logo.png"
+
+
+def save_logo(data: bytes) -> Path:
+    """Keeps the owner's logo as a PNG with its transparency, at most LOGO_MAX px on its longer side."""
+    import io
+
+    from PIL import Image, UnidentifiedImageError
+
+    if not data or len(data) > LOGO_UPLOAD_MAX:
+        raise ValueError(tr("The logo must be a picture under 20 MB"))
+    try:
+        img = Image.open(io.BytesIO(data))
+        img.load()
+    except (UnidentifiedImageError, OSError):
+        raise ValueError(tr("The logo must be a picture (PNG, JPG, WebP)")) from None
+    img = img.convert("RGBA")
+    img.thumbnail((LOGO_MAX, LOGO_MAX))
+    f = logo_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp.png")
+    img.save(tmp, "PNG")
+    tmp.replace(f)
+    return f
+
+
+def delete_logo() -> None:
+    logo_file().unlink(missing_ok=True)
+
+
+def clean_logo(raw) -> dict | None:
+    """Where the logo goes on this film: {corner, size (% of the width), opacity (%)}, or None for no logo."""
+    if raw in (None, False, ""):
+        return None
+    if not isinstance(raw, dict):
+        raise ValueError(tr("The logo settings are a list of values"))
+    out = dict(LOGO)
+    if "corner" in raw:
+        if raw["corner"] not in LOGO_CORNERS:
+            raise ValueError(tr("The logo goes in one corner: {choices}", choices=", ".join(LOGO_CORNERS)))
+        out["corner"] = raw["corner"]
+    for k, (lo, hi) in LOGO_LIMITS.items():
+        if k in raw:
+            try:
+                v = int(round(float(raw[k])))
+            except (TypeError, ValueError):
+                raise ValueError(tr("{name} must be a number", name=k)) from None
+            if not lo <= v <= hi:
+                raise ValueError(tr("{name} goes from {lo} to {hi}", name=k, lo=lo, hi=hi))
+            out[k] = v
+    return out
+
+
+def logo_filter(logo: dict, w: int, h: int, src: str, base: str, out: str) -> str:
+    """FFmpeg filters that lay the logo (input `src`) on `base` in its corner, `size` % of the frame's width wide."""
+    px = max(round(w * logo["size"] / 100) // 2 * 2, 16)
+    m = max(round(min(w, h) * 0.03), 8)
+    x = m if logo["corner"] in ("tl", "bl") else f"W-w-{m}"
+    y = m if logo["corner"] in ("tl", "tr") else f"H-h-{m}"
+    return (f"[{src}]format=rgba,scale={px}:-1,colorchannelmixer=aa={logo['opacity'] / 100:.2f}[lg];"
+            f"[{base}][lg]overlay={x}:{y}[{out}]")
+
+
+def _logo_of(m: dict) -> dict | None:
+    """The film's logo settings when it has a logo and the picture exists."""
+    logo = m.get("logo")
+    return logo if logo and logo_file().is_file() else None
+
+
+def _captions(m: dict, lines: list[dict], timing: list[dict], w: int, h: int, length: float, bottom: float):
+    """(strip, cues, original line of each cue or None) of the French captions with the owner's look."""
+    s = subtitles.strip(w, h, m.get("caption_size") or subtitles.DEFAULT_SIZE, bottom=bottom,
+                        look=m.get("caption_look"), bilingual=bool(m.get("bilingual")))
+    spans = [(t["at"], t["end"]) for t in timing]
+    cues = subtitles.cues([_one(ln["text"]) for ln in lines], spans, length, w, s.size)
+    originals = subtitles.sources(cues, spans, [_one(ln.get("src")) for ln in lines]) if s.bilingual else None
+    return s, cues, originals
+
+
 # ---------- the steps ----------
 def run(did: int, from_step: str = "download") -> None:
     """Runs the steps from `from_step` to the end, or to the review stop after the translation."""
     d = get(did)
     if not d:
         return
-    update(did, status="running", error=None)
+    stale = d["meta"].get("stale")
+    passed = {"stale": None} if stale in STEPS and STEPS.index(from_step) <= STEPS.index(stale) else None
+    update(did, status="running", error=None, meta=passed)
     k = STEPS.index(from_step)
     try:
         for step in STEPS[k:]:
@@ -593,7 +750,7 @@ def _translate(did: int) -> None:
         res = llm.ask_json(DUB_PROMPT.format(
             title=title, platform=src.get("platform") or "video", uploader=uploader, language=language,
             duration=clock(total), part=part, segments="\n".join(chunk), context=context, title_key=title_key,
-            first=k), DUB_SYSTEM, effort="medium")
+            style=style_text(d["meta"].get("style") or []), first=k), DUB_SYSTEM, effort="medium")
         res = res if isinstance(res, dict) else {}
         for ln in res.get("lines") or []:
             try:
@@ -716,10 +873,12 @@ def _voice(did: int) -> None:
     done = 0
     texts = [_one(ln["text"]) for ln in lines]
 
+    speed = sound_of(d)["speed"] / 100
+
     def read(k: int) -> None:
         ln = lines[k]
         tts.read_line(texts[k], assigned.get(ln.get("speaker") or "", main), out,
-                      before=texts[k - 1] if k else "", after=texts[k + 1] if k + 1 < total else "")
+                      before=texts[k - 1] if k else "", after=texts[k + 1] if k + 1 < total else "", speed=speed)
 
     _progress(did, "voice", at("voice"), tr("ElevenLabs is reading {n} French lines", n=total))
     with cf.ThreadPoolExecutor(READERS, thread_name_prefix="tts") as pool_ex:
@@ -742,7 +901,8 @@ def voice_file(did: int, d: dict, ln: dict) -> Path:
     m = d["meta"]
     main = m.get("main_voice") or ""
     vid = (m.get("assigned") or {}).get(ln.get("speaker") or "", main) or main
-    return folder(did) / "voice" / tts.cache_name(_one(ln["text"]), vid, tts.model())
+    speed = tts.clamp_speed(sound_of(d)["speed"] / 100)
+    return folder(did) / "voice" / tts.cache_name(_one(ln["text"]), vid, tts.model(), speed)
 
 
 def _background(did: int) -> None:
@@ -772,12 +932,23 @@ def _background(did: int) -> None:
                       "the French voice", error=str(e)[:160]))
 
 
-def _decode(path: Path, tempo: float = 1.0, trim: bool = True) -> np.ndarray:
-    """A voice file as mono float32 at SR, silence cut at both ends, read `tempo` times faster."""
+def pitch_filter(semitones: float) -> str:
+    """Raise or lower a voice by `semitones` and keep its length: played faster (higher), then slowed back."""
+    if abs(semitones) < 0.01:
+        return ""
+    r = 2 ** (semitones / 12)
+    return f"aresample={SR},asetrate={round(SR * r)},aresample={SR},atempo={1 / r:.5f}"
+
+
+def _decode(path: Path, tempo: float = 1.0, trim: bool = True, pitch: float = 0.0) -> np.ndarray:
+    """A voice file as mono float32 at SR, silence cut at both ends, `pitch` semitones higher, read `tempo` times
+    faster."""
     af = []
     if trim:
         af.append("silenceremove=start_periods=1:start_threshold=-50dB,areverse,"
                   "silenceremove=start_periods=1:start_threshold=-50dB,areverse")
+    if pitch_filter(pitch):
+        af.append(pitch_filter(pitch))
     if tempo > 1.001:
         af.append(f"atempo={tempo:.4f}")
     cmd = [config.ffmpeg(), "-v", "error", "-nostdin", "-i", str(path), *(["-af", ",".join(af)] if af else []),
@@ -835,6 +1006,8 @@ def _mix(did: int) -> None:
     (folder(did) / "timing.json").write_text(json.dumps(timing), encoding="utf-8")
     bg = folder(did) / "background.wav"
     how = "separated" if bg.is_file() else "original"
+    snd = sound_of(d)
+    voice_gain, back_gain = snd["voice"] / 100, snd["background"] / 100
     out = folder(did) / "mix.wav"
     part = out.with_name("mix.part.wav")
     with wave.open(str(part), "wb") as w:
@@ -851,16 +1024,16 @@ def _mix(did: int) -> None:
                 for x, p in zip(files, placed, strict=True):
                     if p["end"] <= t or p["at"] >= t + span:
                         continue
-                    a = _decode(x, p["rate"])
+                    a = _decode(x, p["rate"], pitch=snd["pitch"])
                     s = int(round((p["at"] - t) * SR))
                     lo, hi = max(s, 0), min(s + len(a), n)
                     if hi > lo:
                         voice[lo:hi] += a[lo - s:hi - s]
                 back = _background_window(bg_reader, f, t, n)
                 env = envelope(voice)
-                vol = BG_VOLUME if how == "separated" else ORIG_VOLUME
+                vol = (BG_VOLUME if how == "separated" else ORIG_VOLUME) * back_gain
                 gain = vol * (1 - BG_DUCK * np.clip(env * 3, 0, 1))
-                mixed = back * gain[None, :] + voice[None, :]
+                mixed = back * gain[None, :] + voice[None, :] * voice_gain
                 w.writeframes((np.clip(mixed.T, -1, 1) * 32767).astype("<i2").tobytes())
                 t += span
                 _progress(did, "mix", at("mix", t / end),
@@ -918,11 +1091,79 @@ def _timing(did: int) -> tuple[list[dict], list[dict]]:
     return [r[0] for r in rows], [r[1] for r in rows]
 
 
+def clean_delogo(raw) -> list[dict] | None:
+    """Boxes over the source's logo as shares of its frame: [{x, y, w, h}], or None."""
+    if raw in (None, False, "", []):
+        return None
+    if not isinstance(raw, list):
+        raise ValueError(tr("The logo boxes are a list"))
+    if len(raw) > DELOGO_MAX:
+        raise ValueError(tr("At most {n} boxes", n=DELOGO_MAX))
+    out = []
+    for b in raw:
+        try:
+            x, y, w, h = (float(b[k]) for k in ("x", "y", "w", "h"))
+        except (KeyError, TypeError, ValueError):
+            raise ValueError(tr("Invalid box")) from None
+        x, y = max(x, 0.0), max(y, 0.0)
+        w, h = min(w, 1 - x), min(h, 1 - y)
+        if w < 0.005 or h < 0.005 or w > 0.6 or h > 0.4:
+            raise ValueError(tr("A logo box must be inside the picture and smaller than 60 % of it"))
+        out.append({"x": round(x, 4), "y": round(y, 4), "w": round(w, 4), "h": round(h, 4)})
+    return out
+
+
+def delogo_filter(boxes: list[dict] | None, sw: int, sh: int) -> str:
+    """FFmpeg delogo for each box, in the source's pixels (a box keeps 1 px from every edge, as delogo needs)."""
+    out = []
+    for b in boxes or []:
+        x0, y0 = max(round(b["x"] * sw), 1), max(round(b["y"] * sh), 1)
+        x1, y1 = min(round((b["x"] + b["w"]) * sw), sw - 2), min(round((b["y"] + b["h"]) * sh), sh - 2)
+        if x1 - x0 >= 4 and y1 - y0 >= 4:
+            out.append(f"delogo=x={x0}:y={y0}:w={x1 - x0}:h={y1 - y0}")
+    return ",".join(out)
+
+
+def cover_filter(m: dict, sw: int, sh: int) -> str:
+    """What goes after the source's crop: its logo boxes filled, then the band over its old subtitles."""
+    return ",".join(x for x in (delogo_filter(m.get("delogo"), sw, sh), band_filter(m.get("band"))) if x)
+
+
+def suggest(did: int, what: str) -> dict:
+    """Boxes `findbox` proposes on this film, for the owner to check: {band} for the old subtitles or {boxes} for a
+    logo that stands still, with a note when nothing was found. Saves nothing."""
+    from . import findbox
+
+    d = get(did)
+    if not d:
+        raise KeyError(did)
+    f = source_path(d)
+    src = d["meta"].get("source") or {}
+    if what == "subtitles":
+        try:  # the original lines' times: the old subtitle shows while its line is spoken
+            spans = [(float(ln["at"]), float(ln["end"])) for ln in load_script(did)["lines"]]
+        except (OSError, KeyError, TypeError, ValueError, RuntimeError):
+            spans = []
+        if len(spans) < 3:  # not translated yet: frames spread over the film
+            dur = float(src.get("duration") or probe(f)["duration"] or 0)
+            spans = [(dur * (k + 0.5) / 14 - 0.5, dur * (k + 0.5) / 14 + 0.5) for k in range(1, 13)] if dur > 6 else []
+        found, note = findbox.subtitles(f, spans)
+        return {"band": found, "note": note}
+    if what == "logos":
+        info = src if src.get("width") else probe(f)
+        boxes, note = findbox.logos(f, int(info["width"]), int(info["height"]), float(info.get("duration") or 0))
+        return {"boxes": boxes, "note": note}
+    raise ValueError(tr("Look for subtitles or logos"))
+
+
 def band_filter(band: dict | None) -> str:
-    """The band the owner set over the source's own subtitles (top and height as shares of the frame), or ""."""
+    """The band the owner set over the source's own subtitles (top and height as shares of the frame; blurred, or a
+    flat colour), or ""."""
     if not band:
         return ""
     top, h = float(band["top"]), float(band["height"])
+    if band.get("mode") == "solid":
+        return f"drawbox=x=0:y=ih*{top:.4f}:w=iw:h=ih*{h:.4f}:color=0x{band.get('color', '#000000')[1:]}@1:t=fill"
     # the band is blurred hard and darkened (a flat box still lets the old letters show through): a chain to put
     # after the frame's crop, its result goes on like the crop's
     return (f"split[bnA][bnB];[bnB]crop=iw:ih*{h:.4f}:0:ih*{top:.4f},"
@@ -939,7 +1180,16 @@ def clean_band(raw) -> dict | None:
         raise ValueError(tr("The subtitle box needs a top and a height")) from None
     if not (0 <= top < 1 and 0.02 <= h <= 0.5 and top + h <= 1.0001):
         raise ValueError(tr("The subtitle box must be inside the picture, 2 to 50 % of its height"))
-    return {"top": round(top, 4), "height": round(h, 4)}
+    out = {"top": round(top, 4), "height": round(h, 4)}
+    mode = raw.get("mode") or "blur"
+    if mode not in BAND_MODES:
+        raise ValueError(tr("The subtitle box is one of {choices}", choices=", ".join(BAND_MODES)))
+    if mode == "solid":
+        color = str(raw.get("color") or "#000000").upper()
+        if not re.fullmatch(r"#[0-9A-F]{6}", color):
+            raise ValueError(tr("A caption colour is written #RRGGBB, not {value}", value=color[:20]))
+        out.update(mode="solid", color=color)
+    return out
 
 
 def _ffmpeg(did: int, step: str, cmd: list[str], length: float, lo: float, hi: float, log: Path) -> None:
@@ -970,28 +1220,32 @@ def _render(did: int) -> None:
     lines, timing = _timing(did)
     length = float(m.get("length") or src.get("duration") or 0)
     work = folder(did) / "work"
-    s = subtitles.strip(w, h, m.get("caption_size") or subtitles.DEFAULT_SIZE)
-    cues = subtitles.cues([_one(ln["text"]) for ln in lines], [(t["at"], t["end"]) for t in timing], length, w,
-                          s.size)
+    s, cues, originals = _captions(m, lines, timing, w, h, length, 0.06)
     (folder(did) / "film.fr.srt").write_text(subtitles.srt(cues), encoding="utf-8")
     burn = m.get("burn", True)
     out = folder(did) / "film.mp4"
     part = out.with_name("film.part.mp4")
-    band = band_filter(m.get("band"))
+    band = cover_filter(m, int(src.get("width") or 0), int(src.get("height") or 0))
     extra = length - float(src.get("duration") or length)
     base = f"[0:v]crop={w}:{h}:0:0" + (f",{band}" if band else "") + (
         f",tpad=stop_mode=clone:stop_duration={extra + 0.5:.3f}" if extra > 0.05 else "")  # last line runs past
     cmd = [config.ffmpeg(), "-y", "-v", "error", "-nostdin", "-i", str(f), "-i", str(folder(did) / "mix.wav")]
+    fc, cur, n_in = f"{base}[v0]", "v0", 2
     if burn:
         _progress(did, "render", at("render"), tr("Drawing {n} French captions", n=len(cues)))
-        track = subtitles.write_track(cues, work, s, 0.0, length)
-        cmd += ["-f", "concat", "-safe", "0", "-i", str(track), "-filter_complex",
-                f"{base}[v0];[2:v]format=rgba[cap];[v0][cap]overlay=0:{s.y}:eof_action=pass,format=yuv420p[v]"]
-    else:
-        cmd += ["-filter_complex", f"{base},format=yuv420p[v]"]
+        track = subtitles.write_track(cues, work, s, 0.0, length, originals=originals)
+        cmd += ["-f", "concat", "-safe", "0", "-i", str(track)]
+        fc += f";[{n_in}:v]format=rgba[cap];[{cur}][cap]overlay=0:{s.y}:eof_action=pass[v1]"
+        cur, n_in = "v1", n_in + 1
+    logo = _logo_of(m)
+    if logo:
+        cmd += ["-i", str(logo_file())]
+        fc += ";" + logo_filter(logo, w, h, f"{n_in}:v", cur, "v2")
+        cur, n_in = "v2", n_in + 1
+    cmd += ["-filter_complex", f"{fc};[{cur}]format=yuv420p[v]"]
     cmd += ["-map", "[v]", "-map", "1:a", "-t", f"{length:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf",
-            "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats",
-            str(part)]
+            "20", *(["-af", LOUDNORM] if sound_of(d)["enhance"] else []), "-c:a", "aac", "-b:a", "160k",
+            "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", str(part)]
     _progress(did, "render", at("render") + 1, tr("Making the dubbed film: {length}", length=clock(length)))
     _ffmpeg(did, "render", cmd, length, at("render") + 1, 99.5, folder(did) / "render.log")
     part.replace(out)
@@ -1004,10 +1258,15 @@ RUNNERS = {"download": _download, "drive": _to_drive, "transcribe": _transcribe,
 
 
 # ---------- editing ----------
+def _earliest(a: str | None, b: str) -> str:
+    return b if a is None else min(a, b, key=STEPS.index)
+
+
 def edit(did: int, data: dict) -> dict:
     """Saves the owner's changes: French lines ({i: text}), speakers of lines ({i: label}), a voice per speaker,
-    the band over the old subtitles, the caption size, burned captions on or off, and the review stop. Returns the
-    dub; meta.stale says the film must be made again (from which step)."""
+    the band over the old subtitles, the caption size, look and bilingual row, burned captions on or off, the tone of
+    the translation, the sound, the logo and the review stop. Returns the dub; meta.stale says the film must be made
+    again (from which step)."""
     d = get(did)
     if not d:
         raise LookupError(tr("Dub not found"))
@@ -1083,9 +1342,49 @@ def edit(did: int, data: dict) -> dict:
         if burn != d["meta"].get("burn", True):
             meta["burn"] = burn
             rerun = rerun or "render"
+    if "style" in data:
+        style = clean_style(data["style"])
+        if style != (d["meta"].get("style") or []):
+            meta["style"] = style
+            logs.append(tr("Translation style changed: translate again to use it"))
+            rerun = _earliest(rerun, "translate")
+    if "sound" in data:
+        old = sound_of(d)
+        new = clean_sound(data["sound"], d["meta"].get("sound"))
+        if new != old:
+            meta["sound"] = new
+            logs.append(tr("Sound changed"))
+            step = ("voice" if new["speed"] != old["speed"] else
+                    "mix" if any(new[k] != old[k] for k in ("voice", "background", "pitch")) else "render")
+            rerun = _earliest(rerun, step)
+    if "caption_look" in data:
+        look = subtitles.clean_look(data["caption_look"])
+        if look != {**subtitles.LOOK, **(d["meta"].get("caption_look") or {})}:
+            meta["caption_look"] = look
+            rerun = _earliest(rerun, "render")
+    if "bilingual" in data:
+        bilingual = bool(data["bilingual"])
+        if bilingual != bool(d["meta"].get("bilingual")):
+            meta["bilingual"] = bilingual
+            rerun = _earliest(rerun, "render")
+    if "logo" in data:
+        logo = clean_logo(data["logo"])
+        if logo and not logo_file().is_file():
+            raise ValueError(tr("Add your logo picture first"))
+        if logo != d["meta"].get("logo"):
+            meta["logo"] = logo
+            logs.append(tr("Logo turned on") if logo else tr("Logo turned off"))
+            rerun = _earliest(rerun, "render")
+    if "delogo" in data:
+        boxes = clean_delogo(data["delogo"])
+        if boxes != d["meta"].get("delogo"):
+            meta["delogo"] = boxes
+            logs.append(tr("Logo of the source covered: {n} boxes", n=len(boxes)) if boxes
+                        else tr("Logo of the source no longer covered"))
+            rerun = _earliest(rerun, "render")
     if "review" in data:
         meta["review"] = bool(data["review"])
-    if rerun and d["status"] in ("done", "failed", "stopped"):
+    if rerun and d["status"] in ("done", "failed", "stopped", "review"):
         old = (d["meta"].get("stale") or rerun)
         meta["stale"] = min(old, rerun, key=STEPS.index)
     return update(did, meta=meta, log=" · ".join(logs) or None)
@@ -1285,13 +1584,11 @@ def render_part(did: int, p: dict) -> Path:
     tall = p["format"] == "tall"
     w, h = TALL if tall else (sw, sh)
     work = folder(did) / "parts" / f"work-{p['id']}"
-    s = subtitles.strip(w, h, m.get("caption_size") or subtitles.DEFAULT_SIZE, bottom=0.2 if tall else 0.06)
-    cues = subtitles.cues([_one(ln["text"]) for ln in lines], [(t["at"], t["end"]) for t in timing],
-                          float(m.get("length") or b), w, s.size)
-    track = subtitles.write_track(cues, work, s, a, b)
+    s, cues, originals = _captions(m, lines, timing, w, h, float(m.get("length") or b), 0.2 if tall else 0.06)
+    track = subtitles.write_track(cues, work, s, a, b, originals=originals)
     out = folder(did) / "parts" / f"part-{p['id']}.mp4"
     out.with_suffix(".fr.srt").write_text(subtitles.srt(cues, a, b), encoding="utf-8")
-    band = band_filter(m.get("band"))
+    band = cover_filter(m, int(src.get("width") or 0), int(src.get("height") or 0))
     pre = f"[0:v]crop={sw}:{sh}:0:0" + (f",{band}" if band else "")
     inputs = [config.ffmpeg(), "-y", "-v", "error", "-nostdin", "-ss", f"{a:.3f}", "-t", f"{length:.3f}", "-i", str(f),
               "-ss", f"{a:.3f}", "-t", f"{length:.3f}", "-i", str(folder(did) / "mix.wav"),
@@ -1307,12 +1604,20 @@ def render_part(did: int, p: dict) -> Path:
             inputs += ["-i", str(title)]
             fc += f";[3:v]format=rgba[t];[v0][t]overlay=0:{round(h * 0.12)}[v1]"
             last = "v1"
-        fc += f";[2:v]format=rgba[cap];[{last}][cap]overlay=0:{s.y}:eof_action=pass,format=yuv420p[v]"
+        fc += f";[2:v]format=rgba[cap];[{last}][cap]overlay=0:{s.y}:eof_action=pass[vc]"
     else:
-        fc = f"{pre}[v0];[2:v]format=rgba[cap];[v0][cap]overlay=0:{s.y}:eof_action=pass,format=yuv420p[v]"
+        fc = f"{pre}[v0];[2:v]format=rgba[cap];[v0][cap]overlay=0:{s.y}:eof_action=pass[vc]"
+    last = "vc"
+    logo = _logo_of(m)
+    if logo:
+        inputs += ["-i", str(logo_file())]
+        fc += ";" + logo_filter(logo, w, h, f"{inputs.count('-i') - 1}:v", last, "vl")
+        last = "vl"
+    fc += f";[{last}]format=yuv420p[v]"
+    level = LOUDNORM + "," if sound_of(d)["enhance"] else ""
     part = out.with_name(out.stem + ".part.mp4")
     cmd = [*inputs, "-filter_complex", fc, "-map", "[v]", "-map", "1:a", "-t", f"{length:.3f}", "-c:v", "libx264",
-           "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-af", "afade=t=in:d=0.05,"
+           "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-af", f"{level}afade=t=in:d=0.05,"
            f"afade=t=out:st={max(length - 0.3, 0):.3f}:d=0.3", "-movflags", "+faststart", "-progress", "pipe:1",
            "-nostats", str(part)]
 
@@ -1356,7 +1661,9 @@ def view(d: dict, lines: bool = False) -> dict:
                review=m.get("review", True), stale=m.get("stale"), length=m.get("length"),
                film=m.get("film"), srt=m.get("srt"), film_mb=m.get("film_mb"), rendered_at=m.get("rendered_at"),
                background=m.get("background"), parts=m.get("parts") or [], log=m.get("log") or [],
-               source_file=src.get("path"), cover=m.get("cover"),
+               source_file=src.get("path"), cover=m.get("cover"), style=m.get("style") or [], sound=sound_of(d),
+               caption_look={**subtitles.LOOK, **(m.get("caption_look") or {})}, bilingual=bool(m.get("bilingual")),
+               logo=m.get("logo"), delogo=m.get("delogo"),
                drive={k: v for k, v in (m.get("drive") or {}).items() if k in ("status", "folder", "link", "error")}
                or None)
     if lines:

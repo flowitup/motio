@@ -142,6 +142,33 @@ _FONTS = {
 }
 
 
+_CJK_FONTS = {  # for the original line of bilingual captions: Chinese, Japanese, Korean letters
+    "Darwin": ["/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Medium.ttc",
+               "/System/Library/Fonts/Hiragino Sans GB.ttc"],
+    "Windows": ["msyhbd.ttc", "msyh.ttc", "simhei.ttf"],
+    "Linux": ["/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
+              "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+              "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"],
+}
+
+
+def _system_fonts(names: list[str]) -> list[str]:
+    out = []
+    for p in names:
+        if platform.system() == "Windows":
+            windir = Path(os.getenv("WINDIR") or "C:/Windows")
+            out += [str(windir / "Fonts" / p),
+                    str(Path(os.getenv("LOCALAPPDATA") or "") / "Microsoft/Windows/Fonts" / p)]
+        else:
+            out.append(p)
+    return out
+
+
+def cjk_font_candidates() -> list[str]:
+    """System fonts with Chinese letters, then the bold Latin ones as a last resort."""
+    return _system_fonts(_CJK_FONTS.get(platform.system(), _CJK_FONTS["Linux"])) + font_candidates()
+
+
 def font_candidates() -> list[str]:
     """Font đậm cho phụ đề, theo thứ tự ưu tiên: FONT_BOLD trong .env, rồi font hệ thống."""
     out = [env("FONT_BOLD")]
