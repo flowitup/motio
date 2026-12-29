@@ -780,6 +780,9 @@ then "Server Hetzner mới").
 - **PR 2, deploy**: Postiz becomes an optional compose profile so a small server runs only Caddy + the engine; a cookie
   file location in `/data`.
 - **Server**: creating it, DNS, `.env`, secrets and the Deploy run are the owner's steps, one at a time.
+- **Home PC instead (29/12/2026)**: the owner picked "PC ở nhà + Tailscale Funnel" over the Hetzner server (free, the
+  PC stays on). The engine runs on the PC at `127.0.0.1:8765`; Tailscale Funnel makes only the connector paths public,
+  the rest of the engine stays inside the tailnet. Runbook: `docs/CONNECTOR.md` → "On the home Windows PC".
 - Not in this phase: tools that post, delete, change settings or make videos. On 28/12 the owner then deleted the old
   video modes (see "Scope since 28/12/2026" at the top).
 

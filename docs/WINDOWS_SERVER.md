@@ -108,6 +108,20 @@ nên xem được ngay; chạy lại một dự án sẽ tìm lại video nguồ
 là đường dẫn tuyệt đối của Mac, nên nguồn đã xoá logo và nút so sánh với video gốc của bản lồng tiếng có thể mất liên kết.
 Chưa có script viết lại các đường dẫn đó. Chỉ xoá dữ liệu trên Mac sau khi đã kiểm tra bản trên Windows.
 
+## 7. Connector cho Claude qua Tailscale Funnel
+
+Từ 29/12/2026 connector cho project Content chạy trên máy này (chủ dự án chọn "PC ở nhà + Tailscale Funnel"). Khác với
+mục 2 ở hai chỗ:
+
+- Engine nghe ở `127.0.0.1:8765` thay cho địa chỉ Tailscale (`.\motio-server.ps1 -BindAddress 127.0.0.1 …`), vì
+  Tailscale Serve và Funnel chỉ chuyển tới `127.0.0.1`. Mac nối qua `tailscale serve --https=8443`, chỉ trong tailnet:
+  URL `https://<tên-máy>.<tailnet>.ts.net:8443`.
+- Nếu app Motio cũng mở trên chính máy này, nó tự chạy một engine thứ hai ở cổng ngẫu nhiên. Đặt app đó sang
+  **Engine từ xa** `http://127.0.0.1:8765` (cùng token), để chỉ một engine dùng cơ sở dữ liệu.
+
+Funnel chỉ đưa các đường của connector ra Internet, `/api` vẫn ở trong tailnet. Các lệnh và lý do nằm trong
+`docs/CONNECTOR.md`, mục "On the home Windows PC".
+
 ## Chưa kiểm chứng
 
 - Script và cả luồng trên máy Windows thật (cú pháp PowerShell đã được phân tích bằng `pwsh`, chưa chạy các lệnh Windows).

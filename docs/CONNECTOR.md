@@ -80,12 +80,57 @@ The address to paste in claude.ai is `CONNECTOR_URL` + `/mcp` (Settings shows it
 
 ## Set up (owner)
 
-1. The engine runs on the server behind Caddy (`docs/DEPLOY.md`) with `MOTIO_DOMAIN` pointing at it.
+1. The engine runs on the server behind Caddy (`docs/DEPLOY.md`) with `MOTIO_DOMAIN` pointing at it, or on the home PC
+   behind Tailscale Funnel (next section).
 2. In the Motio app (pointed at the server) → Settings → Publishing → Connector: turn it on, set the server address and a
    password, save.
 3. claude.ai → Settings → Connectors → Add custom connector → paste the address → sign in with the password. Then attach
    the connector to the Content project.
 4. The Content project's cloud environment must be allowed to download from `MOTIO_DOMAIN`.
+
+## On the home Windows PC (Tailscale Funnel)
+
+Since 2026-12-29 the owner runs the connector on the home PC instead of a server ("PC ở nhà + Tailscale Funnel"):
+free, but the PC has to stay on. Tailscale Funnel gives the PC a public https address,
+`https://<pc>.<tailnet>.ts.net`, and forwards only the paths listed to the engine. The rest of the engine stays
+inside the tailnet.
+
+```
+claude.ai ──https──▶ Funnel :443 ──▶ 127.0.0.1:8765   only /mcp /authorize /token /register /revoke
+                                                     /.well-known/ /connector/ /dl/
+Motio apps ─tailnet─▶ Serve :8443 ──▶ 127.0.0.1:8765   everything, engine token as before
+```
+
+1. **One engine, at a fixed address.** The desktop app starts its own engine on a random port, which Funnel can't
+   point at. Run the engine as the scheduled task instead (`docs/WINDOWS_SERVER.md`) with
+   `--host 127.0.0.1 --port 8765` and the app's data folder (`%APPDATA%\Motio`, the default when `MOTIO_DATA` is not
+   set). Then set the PC's app to Settings → Engine → Remote engine, `http://127.0.0.1:8765` with that token, so that
+   only one engine uses the database.
+2. **Tailscale** (admin console, once): turn on HTTPS certificates and Funnel. The PC's name then appears in the public
+   certificate log.
+3. **Serve and Funnel**, in PowerShell on the PC:
+
+   ```powershell
+   $ts = "C:\Program Files\Tailscale\tailscale.exe"
+   # tailnet only: the whole engine, for the Mac app (https://<pc>.<tailnet>.ts.net:8443 + token)
+   & $ts serve --bg --https=8443 http://127.0.0.1:8765
+   # internet: only the connector's paths, each forwarded with its path kept
+   foreach ($p in '/mcp','/authorize','/token','/register','/revoke','/.well-known/','/connector/','/dl/') {
+     & $ts funnel --bg --set-path $p "http://127.0.0.1:8765$p"
+   }
+   & $ts funnel status
+   ```
+
+   `/.well-known/` is published as a whole because Tailscale matches by path; the engine sends only
+   `/.well-known/oauth-*` to the connector, and any other `/.well-known/` path to its own API, which needs the engine
+   token. Never funnel `/` or port 8443. `tailscale funnel --https=443 off` takes the connector off the internet again.
+4. **Settings → Publishing → Connector**: on, address `https://<pc>.<tailnet>.ts.net` (no port), a password. Then
+   steps 3 and 4 of "Set up" above, with that address + `/mcp`.
+
+Checked on the PC (2026-12-29, Motio 0.7.36 installed, Tailscale 1.104.5): the installed engine serves the connector
+(metadata 200, `/mcp` 401), and `tailscale serve --set-path /mcp http://127.0.0.1:8799/mcp` (and `/.well-known/`
+the same way) reached a test engine with the path kept, over https inside the tailnet. Not yet checked: the same paths
+through Funnel from the internet, and claude.ai signing in through it.
 
 ## What was checked, what was not
 

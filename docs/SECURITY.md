@@ -47,7 +47,9 @@ Titles, descriptions, subtitles, comments, file names and pages.
 - The dub's keys (`ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY`) are secrets in `settings.SECRETS`: never printed, never in
   a log line or an error. A dub spends money, so only the owner starts one, from the app.
 - It listens on this computer only. Any other `--host` needs a token. The home PC is reached through Tailscale only, the
-  server through Caddy with https. Never open the engine's port to the internet.
+  server through Caddy with https. Never open the engine's port to the internet. The one exception is the connector's
+  paths on the home PC, published by Tailscale Funnel path by path (below); `/api`, `/media` and `/events` stay inside
+  the tailnet.
 
 ## The connector for Claude
 
@@ -61,6 +63,11 @@ Titles, descriptions, subtitles, comments, file names and pages.
 - `/dl/` serves a file only with a valid HMAC signature that has not expired (one hour) and only inside
   `data/connector/`. Never widen it to other folders (settings, database, cookies). A dubbed film is handed over by
   hard-linking (or copying) it into `data/connector/dub-<id>/` first, not by widening `/dl/`.
+- On the home PC (owner, 2026-12-29: "PC ở nhà + Tailscale Funnel") Funnel publishes only `connector.PREFIXES`, each
+  with its own `tailscale funnel --set-path` line, on port 443. Never funnel `/` or the whole engine, and never put
+  `/api` on a Funnel port: the app reaches the engine through `tailscale serve` on another port, tailnet only. Anyone
+  on the internet can then reach the sign-in page: the password lockout (5 tries per 15 minutes) can lock the owner out
+  for a while, but not let anyone in. `tailscale funnel --https=443 off` closes it all at once.
 
 ## Accounts
 
