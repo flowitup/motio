@@ -29,7 +29,8 @@ load_dotenv(ROOT / ".env")
 load_dotenv(DATA / ".env")  # bản đóng gói: .env đặt cạnh dữ liệu (không bắt buộc, nên dùng Cài đặt)
 CACHE = DATA / "cache"
 DUBS = DATA / "dubs"  # one folder per dubbed film (motio/dub.py)
-for _d in (DATA, CACHE, DUBS):
+OPTIMIZE = DATA / "optimize"  # one folder per algorithm-optimizer job (motio/optimize.py)
+for _d in (DATA, CACHE, DUBS, OPTIMIZE):
     _d.mkdir(parents=True, exist_ok=True)
 
 IS_MAC = platform.system() == "Darwin"

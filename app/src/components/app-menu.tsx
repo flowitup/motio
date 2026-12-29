@@ -2,6 +2,7 @@ import {
   BookmarkSimpleIcon,
   DownloadSimpleIcon,
   GearSixIcon,
+  MagicWandIcon,
   MagnifyingGlassIcon,
   MicrophoneIcon,
   PaperPlaneTiltIcon,
@@ -24,6 +25,7 @@ const NAV: { to: string; label: keyof Messages["nav"]; icon: Icon; weight?: "bol
   { to: "/scan", label: "scan", icon: MagnifyingGlassIcon },
   { to: "/picked", label: "picked", icon: BookmarkSimpleIcon },
   { to: "/dubs", label: "dubs", icon: MicrophoneIcon },
+  { to: "/optimize", label: "optimize", icon: MagicWandIcon },
 ];
 
 function Item({ to, label, icon: Icon, weight = "regular", title, children }: { to: string; label: string; icon: Icon; weight?: "regular" | "bold"; title?: string; children?: ReactNode }) {

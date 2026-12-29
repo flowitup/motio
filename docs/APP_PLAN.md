@@ -95,6 +95,14 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   Scan asks one question and filters what it read, so another filter needs no new scan. Gone: the ten themes and the
   font choice (one dark look), the list and one-video layouts, Scan's platform chips and its "Scan next" button. Rules:
   `docs/DESIGN.md`. The app icon is still the paper plane of 2026-11-23; a new logo is a separate choice.
+- **Algorithm optimizer** (owner, 2026-12-29: "implement vào motio cho tôi phần tối ưu thuật toán từ poiiky ... làm full
+  như trên đi", and the Motio anti-detection limits are skipped for this feature): a separate Optimize screen ports
+  POIIKY Xuong Video 2.6.8's "Tối ưu thuật toán" pipeline (`motio/optimize.py`, the `optimize_job` table,
+  `data/optimize/<id>/`, `/api/optimize/*` and `app/src/pages/optimize.tsx`). It has the six platform cards with their
+  intensity presets, the five quick presets, picture/audio/metadata/encoder layers, logo and multi-layer text overlays,
+  a 4-second preview, batch runs and signed output links. Jobs use CPU libx264; nothing is posted automatically, and
+  the 27-filter `/api/filters` service of POIIKY is not part of this screen. The screen follows the redesigned rail,
+  one dark look and page-head/detail layout from the last bullet.
 
 The sections below are the history of the video-making app. Their features were removed on 28/12/2026; the code is in
 git history before that change.

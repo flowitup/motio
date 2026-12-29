@@ -214,6 +214,19 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     files reach the app through `/media/` links signed per file (`api.media_url`), never the token in the address
   - `asr.py` Whisper: mlx-whisper on a Mac, faster-whisper elsewhere (`WHISPER_MODEL`, small by default). faster-whisper
     gets the 16 kHz samples as an array (`samples()`), because PyAV 19 fails on `open(metadata_errors=)` with a path
+  - `optimize.py` + `optimize_presets.py` the algorithm optimizer (owner, 2026-12-29: "implement vào motio ... phần tối
+    ưu thuật toán từ poiiky ... làm full như trên đi"): one row per job in the `optimize_job` table, files in
+    `data/optimize/<id>/` and logos in `data/optimize/logos/`, one worker thread. Ported from POIIKY Xuong Video 2.6.8's
+    `/api/remix` page: six platform cards with their `selectPlatform`-resolved presets, five quick presets, the picture
+    and sound filter builders, metadata/trim/encoder options, random timeline shuffle after 20 s, optional keep-first-N
+    seconds, logo overlay, multi-layer drawtext overlay, a 4-second preview with the same graph, batch jobs and a stop
+    flag. The platform guards (no cross-platform geometric warps, noise/temporal-blend budgets, no default upscale,
+    adaptive CRF/maxrate, yuv420p/even dimensions) are kept from the source; the audio flags that POIIKY had disabled
+    are replaced by safe equalizer/compressor/all-pass versions, and an AAC failure retries without sound. CPU libx264
+    only. API under `/api/optimize`; files reach the app through signed `/media/optimize/...` links. Real-FFmpeg tests
+    cover all 20 presets plus preview/render, logo+text, skip, half-split and shuffle. The old 27-filter `/api/filters`
+    service is not wired into this screen; a job can reuse its source (`source_job_id`) but copying its output as a new
+    source is not a separate library entry
   - `separate.py` MDX-Net ONNX (UVR-MDX-NET-Inst_HQ_3, sha256 in the code) for the background without voices,
     downloaded once to `data/models/` · `llm.py` Claude through the `anthropic` SDK (`ANTHROPIC_API_KEY`, `LLM_MODEL`),
     used only by `dub.py` · `tts.py` ElevenLabs (`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`) ·

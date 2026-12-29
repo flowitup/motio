@@ -54,7 +54,7 @@ it with `useGlow` (`lib/shell.ts`); it dims once the page is scrolled.
 - The window is 1280 × 820 and never smaller than 960 × 640 (`tauri.conf.json`, dark frame). There is no phone or tablet
   layout. One breakpoint, 1140 px, gives the head more room; the video grid counts its columns from its own width
   (`.video-grid`): 7 wide or 8 upright covers at 1440, 6 or 7 at 1280, 4 or 5 at the smallest.
-- A 76 px column on the left (`app-menu.tsx`): Market, Following, Scan, Picked, Dubbing, and Settings at the bottom,
+- A 76 px column on the left (`app-menu.tsx`): Market, Following, Scan, Picked, Dubbing, Optimize, and Settings at the bottom,
   icon over name. Only Picked has a count: the videos waiting for Content.
 - A page starts with `PageHead`, which sticks: big tabs or one title, the search box at the right, then a row of chips
   and the filters. The content starts under it at the same 16 px (20 px from 1140) as the tabs.
