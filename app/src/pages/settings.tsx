@@ -232,7 +232,7 @@ type TabId = (typeof TABS)[number];
 /** Which tab a setting lives on (to mark a tab that holds unsaved changes). */
 function tabOf(key: string): TabId {
   if (/^(REFRESH_EVERY_MIN|SOURCE_QUALITY|YOUTUBE_API_KEY|DRIVE_CLIENT_ID|DRIVE_CLIENT_SECRET)$/.test(key)) return "general";
-  if (/^(SLACK_|CONNECTOR_)/.test(key)) return "connector";
+  if (/^CONNECTOR_/.test(key)) return "connector";
   if (/^(ANTHROPIC_|LLM_MODEL|ELEVENLABS_|WHISPER_)/.test(key)) return "dub";
   return "advanced";
 }
@@ -423,40 +423,8 @@ function GeneralTab({ api, kit, unsaved, dirty }: { api: Api; kit: Kit; unsaved:
   );
 }
 
-function ConnectorTab({ api, s, kit, dirty }: { api: Api; s: Settings; kit: Kit; dirty: boolean }) {
-  const { secret, src, saved } = kit;
-  const testSlack = useMutation({ mutationFn: () => api.testSlack() });
-  return (
-    <>
-      <ConnectorCard api={api} kit={kit} dirty={dirty} />
-      <Section id="slack" title={t.settings.slack} aside={<KeyStatus on={saved("SLACK_WEBHOOK_URL")} />} bodyClassName="grid gap-4">
-        <Field label={t.settings.slackLink} hint={src("SLACK_WEBHOOK_URL") ?? t.settings.slackHint}>
-          {secret("SLACK_WEBHOOK_URL")}
-        </Field>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => testSlack.mutate()}
-            disabled={dirty || !s.SLACK_WEBHOOK_URL?.value || testSlack.isPending}
-          >
-            {testSlack.isPending && <Loader2 className="animate-spin" />}
-            {t.settings.slackTest}
-          </Button>
-          {dirty && <span className="text-xs text-muted-foreground">{t.settings.slackSaveFirst}</span>}
-          <span role="status" className="contents">
-            {testSlack.isSuccess && !dirty && (
-              <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                <Check className="size-4" />
-                {t.settings.slackSent}
-              </span>
-            )}
-          </span>
-          {testSlack.error && <span role="alert" className="text-sm text-destructive">{testSlack.error.message}</span>}
-        </div>
-      </Section>
-    </>
-  );
+function ConnectorTab({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) {
+  return <ConnectorCard api={api} kit={kit} dirty={dirty} />;
 }
 
 /** Connector for Claude: switch, server address, password, then the MCP address to paste in claude.ai and who is signed in. */
@@ -707,7 +675,7 @@ export default function SettingsPage() {
             {api && s && (
               <div role="tabpanel" className={cn("space-y-5", "xl:block xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid")}>
                 {tab === "general" && <GeneralTab api={api} kit={kit} unsaved={changed.length} dirty={dirty} />}
-                {tab === "connector" && <ConnectorTab api={api} s={s} kit={kit} dirty={dirty} />}
+                {tab === "connector" && <ConnectorTab api={api} kit={kit} dirty={dirty} />}
                 {tab === "dub" && <DubTab api={api} kit={kit} />}
                 {tab === "app" && <AppTab api={api} />}
                 {tab === "advanced" && <AdvancedTab kit={kit} />}

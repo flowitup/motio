@@ -178,7 +178,7 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     the engine at `/mcp`, off by default (`CONNECTOR_ENABLED`, every connector path 404 while off). `Dispatch` sends only
     `PREFIXES` to it, so `/api` keeps the engine token. Eleven tools: `list_new_videos`, `list_trending`, `list_sources`,
     `check_sources`, `pick_video` (note, `lang` fr/de), `get_idea` (idea card with the source's subtitles as text; marks
-    the pick taken), `mark_done` (https link, Slack message), `get_video`, `list_dubs`, `get_dub`, `list_picked`; none
+    the pick taken), `mark_done` (https link), `get_video`, `list_dubs`, `get_dub`, `list_picked`; none
     posts, deletes, changes a setting, makes a video or spends money (a dub starts only from the app). `get_dub` links
     the dubbed film, its `.srt` and each part: the file is hard-linked (or copied) into `data/connector/dub-<id>/` first,
     so `/dl/` stays confined to `data/connector/`. A pick sets `clip.picked_at` (the app's "Pick for Content" button does the same) and downloads once into
@@ -200,9 +200,6 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     rest); `connector.fetch` is the app's "Download to Drive"; a pick in the app starts the download once signed in.
     API: `GET /api/drive`, `POST /api/drive/sign-in`, `/sign-in/check`, `/sign-out`, `POST /api/clips/{id}/download`.
     Runbook `docs/GOOGLE_DRIVE.md`
-  - `notify.py` Slack alerts: one message to the owner's Incoming Webhook (`SLACK_WEBHOOK_URL`, https://hooks.slack.com
-    only) when a scheduled check finds new videos in followed sources (not trending lists; the 5 hottest named) and when
-    Content marks an idea done; "Send a test" in Settings
   - `i18n.py` engine messages in the UI language (`tr`, Vietnamese in `VI`, `UI_LANG`); `tests/test_i18n.py` fails when
     a message has no Vietnamese or a Vietnamese entry is no longer used
   - `api.py` the JSON API the app calls (token in the `Authorization` header): health, state, settings, followed sources,

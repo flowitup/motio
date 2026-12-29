@@ -7,7 +7,7 @@ từ máy Windows, file bạn tải lên (trang Xoá logo, Công cụ) đi thẳ
 ```
 App Mac ── HTTP + token, qua Tailscale ──▶ engine Motio trên Windows ──▶ D:\Motio\data (video, SQLite, cache)
                                             ├─ yt-dlp, faster-whisper, FFmpeg
-                                            └─ Claude, ElevenLabs, fal, Postiz, Slack (đi ra Internet từ nhà)
+                                            └─ Claude, ElevenLabs, fal, Postiz (đi ra Internet từ nhà)
 ```
 
 Script `tools/windows/motio-server.ps1` cài engine chạy nền (Task Scheduler), mở cổng cho Tailscale và kiểm tra tình
@@ -57,7 +57,7 @@ Các lệnh khác: `.\motio-server.ps1 -Status` (trạng thái tác vụ + engin
 
 1. Mac: Cài đặt → Engine → **Engine từ xa**, URL `http://100.x.y.z:8765`, Token như script in ra → Áp dụng.
 2. Thẻ "Tình trạng engine" phải hiện OS **Windows**, `data` là `D:\Motio\data` và dòng **Ổ đĩa** còn bao nhiêu.
-3. Nhập lại các khoá (Claude nếu dùng API, ElevenLabs, fal, Postiz, Slack) trong Cài đặt: chúng được lưu trong
+3. Nhập lại các khoá (Claude nếu dùng API, ElevenLabs, fal, Postiz) trong Cài đặt: chúng được lưu trong
    `settings.json` của máy Windows, không phải trên Mac. Muốn máy chủ tự cập nhật tin và tự làm video thì đặt
    "Tự cập nhật … mỗi N phút" (mặc định tắt trên bản desktop).
 4. Bỏ mục khởi động trên Mac đang đặt `MOTIO_DATA`, và đừng chạy engine dev trên Mac song song: hai engine cùng lịch tự
@@ -99,7 +99,6 @@ Stop-ScheduledTask "Motio engine"; Start-ScheduledTask "Motio engine"   # khởi
 - **Một việc một lúc:** engine dựng một video mỗi lần; Mac đóng hay mất mạng không làm dừng việc đang chạy.
 - **Sao lưu:** `D:\Motio\data\motio.sqlite3` và `settings.json` (khoá API dạng chữ thường: giữ riêng tư). Video làm lại
   được, cơ sở dữ liệu thì không.
-- Cảnh báo Slack (`SLACK_WEBHOOK_URL`) báo khi dự án chờ duyệt, xong hoặc lỗi, kể cả khi Mac đóng app.
 
 ## 6. Chép dữ liệu cũ từ Mac
 

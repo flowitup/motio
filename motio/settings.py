@@ -7,13 +7,13 @@ import os
 import threading
 from pathlib import Path
 
-KEYS = ("REFRESH_EVERY_MIN", "YTDLP_COOKIES_FROM_BROWSER", "YTDLP_COOKIES_FILE", "UI_LANG", "SLACK_WEBHOOK_URL",
+KEYS = ("REFRESH_EVERY_MIN", "YTDLP_COOKIES_FROM_BROWSER", "YTDLP_COOKIES_FILE", "UI_LANG",
         "SOURCE_QUALITY", "CONNECTOR_ENABLED", "CONNECTOR_URL", "CONNECTOR_PASSWORD", "YOUTUBE_API_KEY",
         "DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN",
         # dubbing a film (motio/dub.py): Claude translates, ElevenLabs reads, Whisper listens
         "ANTHROPIC_API_KEY", "LLM_MODEL", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "ELEVENLABS_MODEL",
         "WHISPER_MODEL")
-SECRETS = ("SLACK_WEBHOOK_URL", "CONNECTOR_PASSWORD", "YOUTUBE_API_KEY", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN",
+SECRETS = ("CONNECTOR_PASSWORD", "YOUTUBE_API_KEY", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN",
            "ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY")
 MASK = "••••"
 
@@ -84,8 +84,7 @@ def _normalize(v) -> str | None:
 def update(changes: dict) -> dict[str, dict]:
     """Ghi các khoá mới. Giá trị đã che (bắt đầu bằng ••••) bị bỏ qua; None xoá ghi đè (quay về .env)."""
     from .config import SOURCE_QUALITIES
-    from .i18n import LANGS, tr  # i18n và notify đọc settings: nhập muộn cho khỏi vòng lặp import
-    from .notify import valid
+    from .i18n import LANGS, tr  # i18n đọc settings: nhập muộn cho khỏi vòng lặp import
 
     unknown = [k for k in changes if k not in KEYS]
     if unknown:
@@ -96,9 +95,6 @@ def update(changes: dict) -> dict[str, dict]:
     if cookies:
         from .search import check_cookie_file
         check_cookie_file(cookies)
-    hook = _normalize(changes.get("SLACK_WEBHOOK_URL"))
-    if hook and not hook.startswith(MASK) and not valid(hook):
-        raise ValueError(tr("SLACK_WEBHOOK_URL must be a https://hooks.slack.com/… link"))
     url = _normalize(changes.get("CONNECTOR_URL"))
     if url:
         from .connector import check_url

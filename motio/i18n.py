@@ -179,17 +179,7 @@ VI = {
     "A scan reads at most {n} videos per line": "Mỗi dòng quét tối đa {n} video",
     "Wait for this scan to finish": "Đợi lượt quét này xong đã",
     "These lines have no more videos to read": "Các dòng này không còn video nào để đọc",
-    "SLACK_WEBHOOK_URL must be a https://hooks.slack.com/… link":
-        "SLACK_WEBHOOK_URL phải là link dạng https://hooks.slack.com/…",
-    # Slack notifications (notify.py), followed sources (watch.py)
-    "Slack webhook is not set, or is not a https://hooks.slack.com/… link":
-        "Chưa đặt webhook Slack, hoặc không phải link https://hooks.slack.com/…",
-    "Could not reach Slack: {error}": "Không kết nối được Slack: {error}",
-    "Slack refused the message: {error}": "Slack từ chối tin nhắn: {error}",
-    "Motio test message: Slack alerts are working.": "Tin thử của Motio: thông báo Slack đang hoạt động.",
-    "Motio: {n} new videos on the sources you follow": "Motio: {n} video mới từ các nguồn anh theo dõi",
-    "Content made a video from this idea:": "Content đã làm video từ ý tưởng này:",
-    "Its video: {url}": "Video: {url}",
+    # followed sources (watch.py)
     "lang must be fr or de": "Ngôn ngữ phải là fr hoặc de",
     "This is a link to a single video: paste a channel or playlist link":
         "Đây là link một video: dán link kênh hoặc playlist",

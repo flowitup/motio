@@ -5,7 +5,7 @@ a change to it is deliberate.
 
 ## Secrets
 
-- `.env` and `data/settings.json` hold the secrets (the Slack webhook, the connector password; older installs may still
+- `.env` and `data/settings.json` hold the secrets (the connector password, the API keys; older installs may still
   hold keys of the deleted video modes). Never read, print, log or commit either. Key names are in `.env.example`.
 - A new secret goes in `SECRETS` in `motio/settings.py`: the app then only ever shows `••••1234`.
 - `YOUTUBE_API_KEY` (the owner's Google Cloud key for the Market and YouTube scans) is such a secret. It is restricted

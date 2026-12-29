@@ -90,7 +90,6 @@ cd app && pnpm install && cd ..              # only if touching the app
 | Accounts and the Scan screen | `motio/accounts.py`, `motio/scan.py`, `/api/scan/*`, `app/src/pages/scan.tsx`; tests `tests/test_accounts.py` |
 | One source video downloaded (yt-dlp, cookies) | `motio/search.py` (`download`, `site_cookies`, `_own_cookie_copy`), `motio/bilibili_dl.py`; tests `tests/test_search.py` |
 | Connector for Claude (MCP, OAuth, signed `/dl` links) | `motio/connector.py`, `motio/connector_auth.py`, `CONNECTOR_*` settings, `ConnectorCard` in `app/src/pages/settings.tsx`; docs `docs/CONNECTOR.md`; tests `tests/test_connector.py`. SDK tools returning a dict give JSON text only (no structured content) |
-| Slack alerts | `motio/notify.py`, `SLACK_WEBHOOK_URL` (secret), `POST /api/notify/test`; tests `tests/test_notify.py`, `fake_slack` fixture |
 | Settings layer | `motio/settings.py` (`KEYS`, `SECRETS`; `data/settings.json` over `.env`, read at call time) |
 | Paths, binaries, OS checks | `motio/config.py` (`which()`, `env()`, `flag()`, `IS_MAC`/`IS_WIN`) |
 | JSON API, the scheduled check | `motio/api.py` (`create_app(token, headless)`; `REFRESH_EVERY_MIN`) |

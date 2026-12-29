@@ -46,7 +46,7 @@ makes no video and calls no AI model.
   folder), or a *Download to Drive* button to try again.
 - **Picked** lists the picks by where they stand: waiting for Content, taken by Content, made into a video (with the
   link to Content's video).
-- The Content project reads the picks through the **connector for Claude** (Settings → *Content & alerts*): it lists
+- The Content project reads the picks through the **connector for Claude** (Settings → *Content*): it lists
   new and trending videos, picks one itself, reads the idea card with the source's subtitles as text, gets a download
   link, and marks the idea done.
   The connector never posts, deletes, changes a setting or spends money. Runbook: [CONNECTOR.md](CONNECTOR.md).
@@ -65,11 +65,6 @@ makes no video and calls no AI model.
   the film's own frame.
 - Keys in Settings → *Dub*. Content gets the dubbed film and its parts through the connector (`list_dubs`,
   `get_dub`).
-
-## Alerts
-
-- **Slack alerts**: one message when a scheduled check finds new videos in followed sources (the 5 hottest named), and
-  one when Content marks an idea done. Settings → *Content & alerts* → *Send a test*.
 
 ## Servers
 
