@@ -164,6 +164,7 @@ const en = {
   market: {
     hint: "What each platform shows as trending in a country today, read every 3 hours. Pick the ideas for Content.",
     country: "Country",
+    countryFor: "Country of the YouTube and TikTok lists (Douyin and Bilibili are China's)",
     countries: { FR: "France", DE: "Germany", VN: "Vietnam", US: "United States", CN: "China" } as Record<string, string>,
     category: "YouTube category",
     categories: {
@@ -197,6 +198,12 @@ const en = {
     rankUp: (n: number) => `Up ${n} since the last read`,
     rankDown: (n: number) => `Down ${n} since the last read`,
   },
+  endless: {
+    loading: "Loading more videos…",
+    end: "That's all this source has.",
+    nothingNew: "Nothing new this time.",
+    more: "Load more",
+  },
   browse: {
     grid: "Grid",
     quick: "Quick view",
@@ -210,6 +217,15 @@ const en = {
     openBrowser: "Open in browser",
     allDone: "Nothing left here: every video was skipped or seen. Turn off “Hide seen” to see them again.",
     position: (i: number, n: number) => `${i} / ${n}`,
+  },
+  following: {
+    accounts: "Accounts",
+    allAccounts: "All accounts",
+    add: "Add",
+    pause: "Pause this account",
+    resume: "Follow again",
+    error: "check failed",
+    start: "Follow an account: press Add and paste a channel, playlist or account link.",
   },
   clips: {
     layout: "Layout",
@@ -309,11 +325,11 @@ const en = {
   },
   watches: {
     title: "Sources",
-    target: "Channel link, playlist or keywords",
-    placeholder: "https://www.youtube.com/@… · https://www.tiktok.com/@… · street food Chengdu",
-    hint: "A YouTube channel or playlist, a Bilibili space (space.bilibili.com/…), a TikTok or Douyin account page, a Facebook Page (needs your Facebook cookies), a TikTok hashtag (#tag), or search keywords (YouTube, Bilibili, Facebook). Facebook and TikTok hashtags are read at most every 3 hours.",
-    tiktokUser: "TikTok (@name or #tag)",
-    searchOn: "Search keywords on",
+    target: "Account link",
+    placeholder: "https://www.youtube.com/@… · https://www.tiktok.com/@… · https://space.bilibili.com/…",
+    hint: "An account to follow: a YouTube channel or playlist, a Bilibili space (space.bilibili.com/…), a TikTok or Douyin account page, or a Facebook Page (needs your Facebook cookies, read at most every 3 hours). Trending lists are on the Market; keywords and hashtags go in Scan.",
+    tiktokUser: "TikTok (@name)",
+    searchOn: "Platform of the @name",
     add: "Add",
     enabled: "Enabled",
     remove: "Remove source",
@@ -718,6 +734,7 @@ const vi: Messages = {
   market: {
     hint: "Những video đang lên xu hướng ở một nước trên từng nền tảng, đọc lại mỗi 3 giờ. Chọn ý tưởng gửi cho Content.",
     country: "Quốc gia",
+    countryFor: "Quốc gia của danh sách YouTube và TikTok (Douyin và Bilibili là của Trung Quốc)",
     countries: { FR: "Pháp", DE: "Đức", VN: "Việt Nam", US: "Mỹ", CN: "Trung Quốc" } as Record<string, string>,
     category: "Danh mục YouTube",
     categories: {
@@ -751,6 +768,12 @@ const vi: Messages = {
     rankUp: (n: number) => `Lên ${n} hạng từ lần đọc trước`,
     rankDown: (n: number) => `Xuống ${n} hạng từ lần đọc trước`,
   },
+  endless: {
+    loading: "Đang tải thêm video…",
+    end: "Nguồn này hết video rồi.",
+    nothingNew: "Lần này không có video mới.",
+    more: "Tải thêm",
+  },
   browse: {
     grid: "Lưới",
     quick: "Xem nhanh",
@@ -764,6 +787,15 @@ const vi: Messages = {
     openBrowser: "Mở trong trình duyệt",
     allDone: "Hết video: mọi video ở đây đã bỏ qua hoặc đã xem. Tắt “Ẩn video đã xem” để xem lại.",
     position: (i: number, n: number) => `${i} / ${n}`,
+  },
+  following: {
+    accounts: "Tài khoản",
+    allAccounts: "Tất cả tài khoản",
+    add: "Thêm",
+    pause: "Tạm dừng tài khoản này",
+    resume: "Theo dõi lại",
+    error: "kiểm tra lỗi",
+    start: "Theo dõi một tài khoản: bấm Thêm rồi dán link kênh, playlist hoặc tài khoản.",
   },
   clips: {
     layout: "Bố cục",
@@ -862,11 +894,11 @@ const vi: Messages = {
   },
   watches: {
     title: "Nguồn",
-    target: "Link kênh, playlist hoặc từ khoá",
-    placeholder: "https://www.youtube.com/@… · https://www.tiktok.com/@… · street food Chengdu",
-    hint: "Kênh hoặc playlist YouTube, không gian Bilibili (space.bilibili.com/…), trang tài khoản TikTok hoặc Douyin, Page Facebook (cần cookie Facebook của anh), hashtag TikTok (#tag), hoặc từ khoá tìm (YouTube, Bilibili, Facebook). Facebook và hashtag TikTok đọc tối đa 3 giờ một lần.",
-    tiktokUser: "TikTok (@tên hoặc #tag)",
-    searchOn: "Tìm từ khoá trên",
+    target: "Link tài khoản",
+    placeholder: "https://www.youtube.com/@… · https://www.tiktok.com/@… · https://space.bilibili.com/…",
+    hint: "Tài khoản để theo dõi: kênh hoặc playlist YouTube, không gian Bilibili (space.bilibili.com/…), trang tài khoản TikTok hoặc Douyin, hoặc Page Facebook (cần cookie Facebook của anh, đọc tối đa 3 giờ một lần). Danh sách xu hướng ở Thị trường; từ khoá và hashtag thì tìm ở Quét.",
+    tiktokUser: "TikTok (@tên)",
+    searchOn: "Nền tảng của @tên",
     add: "Thêm",
     enabled: "Bật",
     remove: "Xoá nguồn",

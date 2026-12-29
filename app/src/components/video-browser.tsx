@@ -227,12 +227,14 @@ function Stage({ api, clip, playing, onPlay, onSkip, nav }: {
  * Space = preview, J / K = next / previous, P = pick for Content (French, no note; click the button for a note),
  * X = skip. Skipped videos leave the list; with `hideSeen`, videos seen before this visit are left out too.
  */
-export function VideoBrowser({ api, groups, mode, hideSeen, empty }: {
+export function VideoBrowser({ api, groups, mode, hideSeen, empty, onNearEnd }: {
   api: Api;
   groups: BrowseGroup[];
   mode: BrowseMode;
   hideSeen: boolean;
   empty?: ReactNode;
+  /** Quick view came within 3 videos of the end: load more (endless scroll; the grid uses a group's footer). */
+  onNearEnd?: () => void;
 }) {
   useSeenVersion();
   const skip = useSkip(api);
@@ -282,6 +284,9 @@ export function VideoBrowser({ api, groups, mode, hideSeen, empty }: {
     }
   }, [api, clip, playing]);
   useEffect(() => setPlaying(mode === "quick"), [mode]);
+  useEffect(() => {
+    if (mode === "quick" && onNearEnd && flat.length && index >= flat.length - 3) onNearEnd();
+  }, [mode, onNearEnd, index, flat.length]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

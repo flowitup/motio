@@ -289,8 +289,9 @@ def _category(client: httpx.Client, key: str, take: int) -> list[dict]:
     return merged[:take]
 
 
-def fetch(target: str, take: int = TAKE) -> list[dict]:
-    """The videos of a trending list, category or tag, best first, as `clip` rows. TrendingError if Bilibili says no."""
+def fetch(target: str, take: int = TAKE, page: int = 1) -> list[dict]:
+    """The videos of a trending list, category or tag, best first, as `clip` rows. TrendingError if Bilibili says no.
+    `page`: the popular list's page (50 a page; the Market's endless scroll reads the next ones)."""
     kind, arg = parse(target)
     with _new_client() as client:
         if kind == "tag":
@@ -303,7 +304,7 @@ def fetch(target: str, take: int = TAKE) -> list[dict]:
         if kind == "ranking":
             data = {"list": _ranking_rows(client, arg)}
         elif kind == POPULAR:
-            data = _get(client, "/x/web-interface/popular", {"ps": 50, "pn": 1})
+            data = _get(client, "/x/web-interface/popular", {"ps": 50, "pn": page})
         else:
             _anonymous_cookies(client)
             numbers = [s.get("number") or 0 for s in _get(client, "/x/web-interface/popular/series/list").get("list")

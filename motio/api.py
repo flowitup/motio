@@ -47,6 +47,14 @@ SCHED_TICK = 15.0  # giây giữa hai lần bộ hẹn giờ kiểm tra lịch
 FIRST_DELAY = 60.0  # lần tự kiểm tra đầu tiên: 1 phút sau khi engine khởi động
 
 
+class MarketMoreIn(BaseModel):
+    key: str  # a Market list, e.g. youtube:FR:0, bilibili:popular, douyin:featured
+
+
+class MoreIn(BaseModel):
+    watch_id: int | None = None  # one account; none = every enabled account
+
+
 class WatchIn(BaseModel):
     target: str  # link kênh / playlist YouTube, không gian Bilibili, hoặc từ khoá tìm
     site: str = "youtube"  # nơi tìm khi `target` là từ khoá: youtube | bilibili | facebook (tiktok: tên @ trần)
@@ -273,11 +281,22 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     def add_watch(body: WatchIn):
         """Thêm nguồn rồi kiểm tra ngay trong nền: lần đầu hiện 10 video mới nhất (danh sách trending Bilibili: 20)."""
         try:
+            if watch.classify(body.target, body.site)["kind"] not in watch.ACCOUNT_KINDS:  # owner, 2026-12-29
+                raise ValueError(tr("Following is for accounts: paste an account, channel or playlist link. "
+                                    "Search keywords in Scan."))
             wid = watch.add(body.target, body.site)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         threading.Thread(target=_check_watches, args=([wid],), daemon=True).start()
         return _watch(wid)
+
+    @app.post("/api/watches/more", dependencies=[Depends(auth)])
+    def more_videos(body: MoreIn):
+        """Following's endless scroll: older videos of one account (`watch_id`) or of every enabled one."""
+        if body.watch_id is not None:
+            _watch(body.watch_id)
+        with watch_lock:  # not beside a check round: both store the same videos
+            return watch.more([body.watch_id] if body.watch_id is not None else None)
 
     @app.patch("/api/watches/{wid}", dependencies=[Depends(auth)])
     def patch_watch(wid: int, body: WatchPatch):
@@ -366,6 +385,14 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             return market.view(country, category, force)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
+
+    @app.post("/api/market/more", dependencies=[Depends(auth)])
+    def market_more(body: MarketMoreIn):
+        """The Market's endless scroll: the next videos of one list."""
+        try:
+            return market.more(body.key)
+        except market.ERRORS as e:
+            raise HTTPException(502, str(e)[:300]) from e
 
     @app.post("/api/clips/{cid}/seen", dependencies=[Depends(auth)])
     def seen_clip(cid: str):

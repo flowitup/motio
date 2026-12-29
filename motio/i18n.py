@@ -214,6 +214,8 @@ VI = {
     "Search works only on YouTube, Bilibili or Facebook, not {site}":
         "Chỉ tìm được trên YouTube, Bilibili hoặc Facebook, không phải {site}",
     "This source is already in the list": "Nguồn này đã có trong danh sách",
+    "Following is for accounts: paste an account, channel or playlist link. Search keywords in Scan.":
+        "Đang theo dõi chỉ dành cho tài khoản: dán link tài khoản, kênh hoặc playlist. Từ khoá thì tìm ở Quét.",
     "At most {n} sources": "Tối đa {n} nguồn",
     "Unknown Bilibili trending list: {target}": "Không có bảng xếp hạng Bilibili này: {target}",
     "Could not reach Bilibili: {error}": "Không kết nối được Bilibili: {error}",

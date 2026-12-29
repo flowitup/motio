@@ -206,3 +206,40 @@ def test_tiktok_trending_refuses_another_countrys_list(monkeypatch):
     monkeypatch.setattr(chrome, "evaluate", lambda url, script, **kw: {"href": url, "tags": []})
     with pytest.raises(tiktok.FeedError, match="no hashtag for DE"):
         tiktok.trending_tags("DE")
+
+
+def _row(site: str, vid: str, rank: int) -> dict:
+    return {"id": f"{site}:{vid}", "site": site, "url": f"https://example.com/{vid}", "title": vid, "rank": rank}
+
+
+def test_more_appends_the_next_videos_of_a_list(monkeypatch):
+    """The Market's endless scroll (owner, 2026-12-29): ranks go on, nothing shows as new or moved."""
+    from motio import douyin_feed, trending
+    db.market_save("youtube:FR:0", [_row("youtube", f"y{i}", i) for i in range(1, 51)], None)
+    asked = []
+    monkeypatch.setattr(youtube_api, "most_popular", lambda c, cat, take: asked.append(take) or
+                        [_row("youtube", f"y{i}", i) for i in range(1, min(take, 120) + 1)])
+    assert market.more("youtube:FR:0") == {"added": 50, "end": False}
+    rows = db.market_clips("youtube:FR:0", 500)
+    assert len(rows) == 100 and rows[-1]["rank"] == 100 and rows[-1]["prev_rank"] == 100 and asked == [100]
+    assert market.more("youtube:FR:0") == {"added": 20, "end": True}  # the chart ends at 120
+
+    pages = {2: [_row("bilibili", f"b{i}", i) for i in range(1, 4)], 3: [_row("bilibili", "b9", 1)]}
+    monkeypatch.setattr(trending, "fetch", lambda target, take, page=1: pages.get(page, []))
+    db.market_save("bilibili:popular", [_row("bilibili", "b0", 1)], None)
+    assert market.more("bilibili:popular")["added"] == 3
+    assert market.more("bilibili:popular") == {"added": 1, "end": False}  # page 2 known: page 3
+    assert market.more("bilibili:popular") == {"added": 0, "end": True}
+
+    monkeypatch.setattr(douyin_feed, "fetch", lambda target, take: [_row("douyin", "d1", 1), _row("douyin", "d2", 2)])
+    db.market_save("douyin:featured", [_row("douyin", "d1", 1)], None)
+    assert market.more("douyin:featured") == {"added": 1, "end": False}  # another round of the feed, new picks
+    assert market.more("douyin:featured") == {"added": 0, "end": False}  # the feed may bring new ones next time
+    assert market.more("tiktok:FR") == {"added": 0, "end": True}
+    assert market.more(market.FACEBOOK) == {"added": 0, "end": True}
+
+
+def test_api_market_more(monkeypatch):
+    monkeypatch.setattr(market, "more", lambda key: {"added": 2, "end": False, "key": key})
+    with TestClient(api.create_app(TOKEN)) as c:
+        assert c.post("/api/market/more", headers=H, json={"key": "douyin:featured"}).json()["key"] == "douyin:featured"

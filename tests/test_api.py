@@ -120,7 +120,9 @@ def test_categories_are_listed_as_followable_targets(client, monkeypatch):
     assert {"key": "douyin_featured", "target": "douyin:featured", "name": "Douyin featured",
             "site": "douyin"} in rows
     assert {"key": "douyin_hot", "target": "douyin:hot", "name": "Douyin hot board", "site": "douyin"} in rows
-    for r in rows:  # every one can be followed as it is
-        body = {"target": r["target"], "site": r["site"]}
-        assert client.post("/api/watches", headers=H, json=body).status_code == 201
+    for r in rows:  # Following is accounts only (owner, 2026-12-29): a list is on the Market, not followed
+        r = client.post("/api/watches", headers=H, json={"target": r["target"], "site": r["site"]})
+        assert r.status_code == 400 and "accounts" in r.json()["detail"]
+    assert client.post("/api/watches", headers=H, json={"target": "street food"}).status_code == 400
+    assert client.post("/api/watches", headers=H, json={"target": "https://www.youtube.com/@a"}).status_code == 201
     assert client.get("/api/categories").status_code == 401

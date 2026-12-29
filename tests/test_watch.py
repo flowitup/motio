@@ -223,13 +223,23 @@ def test_check_all_counts_new_videos_without_calling_claude(monkeypatch):
     wid = watch.add("street food")
     FakeYDL.pages = {f"https://www.youtube.com/results?search_query=street+food&sp={watch.YT_THIS_MONTH}":
                      {"entries": _yt(["a", "b"])}}
-    out = watch.check_all()
+    assert watch.check_all()["checked"] == 0  # a saved search is not part of Following's round (accounts only)
+    out = watch.check_all([wid])
     assert {**out, "fresh": sorted(out["fresh"])} == {"checked": 1, "new": 2, "errors": {},
                                                       "fresh": ["youtube:a", "youtube:b"]}
     a, b = db.list_clips()
     assert a["watch_name"] == "street food" and a["score"] is None and "hot" in a
-    db.update_watch(wid, enabled=False)
-    assert watch.check_all()["checked"] == 0
+
+
+def test_following_checks_accounts_only_and_skips_lists_and_searches(monkeypatch):
+    seen = []
+    monkeypatch.setattr(watch, "check", lambda w: seen.append(w["kind"]) or {"new": [], "error": None})
+    db.add_watch("channel", "youtube", "https://www.youtube.com/@a", None)
+    db.add_watch("search", "youtube", "street food", None)
+    db.add_watch("trending", "bilibili", "bilibili:popular", None)
+    off = db.add_watch("channel", "youtube", "https://www.youtube.com/@b", None)
+    db.update_watch(off, enabled=False)
+    assert watch.check_all()["checked"] == 1 and seen == ["channel"]
 
 
 @pytest.fixture
@@ -286,3 +296,31 @@ def test_watch_routes(client, monkeypatch):
     assert client.delete(f"/api/watches/{w['id']}", headers=H).json() == {"deleted": w["id"]}
     assert client.get("/api/watches", headers=H).json() == []
     assert client.delete(f"/api/watches/{w['id']}", headers=H).status_code == 404
+
+
+def test_more_reads_an_account_deeper_and_shows_its_old_videos_first():
+    """Following's endless scroll (owner, 2026-12-29): older videos of an account, as new."""
+    wid = watch.add("https://www.youtube.com/playlist?list=PL1")
+    url = "https://www.youtube.com/playlist?list=PL1"
+    FakeYDL.pages = {url: {"entries": _yt([f"v{i}" for i in range(15)])}}
+    watch.check(db.get_watch(wid))  # first read: 10 new, 5 stored as "old"
+    assert len(db.list_clips()) == 10
+    assert watch.more([wid], step=3) == {"added": 3, "errors": {}}  # the stored old ones come back first
+    assert len(db.list_clips()) == 13
+    watch.more([wid], step=20)
+    assert len(db.list_clips()) == 15  # the last 2 old ones
+    FakeYDL.opts.clear()
+    FakeYDL.pages = {url: {"entries": _yt([f"v{i}" for i in range(40)])}}
+    assert watch.more([wid], step=20)["added"] == 20  # nothing old left: read 15 + 20 deep
+    assert FakeYDL.opts[-1]["playlistend"] == 35 and len(db.list_clips()) == 35
+    assert watch.more([wid], step=20)["added"] == 5  # the list has only 40
+    search = watch.add("cats")
+    assert watch.more([search]) == {"added": 0, "errors": {}}  # Following is accounts only
+
+
+def test_more_api_reads_every_enabled_account(client, monkeypatch):
+    seen = []
+    monkeypatch.setattr(watch, "more", lambda ids=None: seen.append(ids) or {"added": 0, "errors": {}})
+    assert client.post("/api/watches/more", headers=H, json={}).json() == {"added": 0, "errors": {}}
+    assert client.post("/api/watches/more", headers=H, json={"watch_id": 999}).status_code == 404
+    assert seen == [None]
