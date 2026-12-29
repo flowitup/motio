@@ -229,12 +229,15 @@ def _clip(post: dict, rank: int, min_seconds: float = MIN_SECONDS) -> dict | Non
     if not pid.isdigit() or not desc or post.get("is_ads") or post.get("images") or seconds < min_seconds:
         return None
     stat = post.get("statistics") or {}
+    author = post.get("author") or {}
     cover = next((u for u in (video.get("cover") or {}).get("url_list") or [] if str(u).startswith("https://")), None)
     return {"id": f"douyin:{pid}", "site": "douyin", "url": f"https://www.douyin.com/video/{pid}", "title": desc,
             "uploader": (post.get("author") or {}).get("nickname") or "", "duration": round(seconds),
             "views": stat.get("play_count") or None, "likes": stat.get("digg_count") or None,
             "comments": stat.get("comment_count") or None,
-            "pubdate": post.get("create_time") or None, "category": None, "thumbnail": cover, "rank": rank}
+            "pubdate": post.get("create_time") or None, "category": None, "thumbnail": cover, "rank": rank,
+            "channel_id": f"douyin:{author['sec_uid']}" if author.get("sec_uid") else None,
+            "followers": author.get("follower_count") or None}
 
 
 def fetch(target: str, take: int = 50) -> list[dict]:

@@ -17,7 +17,7 @@ is read again when it is older than `REST` and someone looks at it, one backgrou
 import threading
 import time
 
-from . import db, douyin_feed, facebook, tiktok, trending, youtube_api
+from . import db, douyin_feed, facebook, google_trends, growth, tiktok, topics, trending, youtube_api
 from .i18n import tr
 
 COUNTRIES = ("FR", "DE", "VN", "US", "CN")  # owner's plan 2026-12-28; more can be added here
@@ -84,9 +84,26 @@ def refresh(key: str) -> None:
         db.market_save(key, None, f"{type(e).__name__}: {e}"[:300])
     else:
         db.market_save(key, rows, None)
+        if key.startswith("youtube:"):
+            _channel_medians(rows)
     finally:
         with _lock:
             _reading.discard(key)
+
+
+CHANNELS_PER_READ = 60  # YouTube channels whose median a list read may fetch (about 2 API units each)
+
+
+def _channel_medians(rows: list[dict]) -> None:
+    """The typical views of the list's YouTube channels, for "beats its channel" (growth.py); once a day per channel.
+    A failure only leaves the badge out."""
+    stale = growth.stale_channels(rows, "youtube")[:CHANNELS_PER_READ]
+    if not stale:
+        return
+    try:
+        db.set_channel_bases(youtube_api.channel_medians(stale))
+    except youtube_api.ApiError:
+        pass
 
 
 def start(key: str, unless_read_after: float | None = None) -> bool:
@@ -121,7 +138,7 @@ def view(country: str, category: str = "0", force: bool = False, now: float | No
         with _lock:
             busy = k in _reading
         out.append({"key": k, "site": k.split(":")[0], "checked_at": m.get("checked_at"), "error": m.get("error"),
-                    "reading": busy, "videos": db.market_clips(k, MORE_MAX)})
+                    "reading": busy, "videos": growth.annotate(db.market_clips(k, MORE_MAX), now)})
     return {"country": check_country(country), "category": category, "lists": out,
             "reading": any(x["reading"] for x in out)}
 
@@ -164,3 +181,14 @@ def more(key: str) -> dict:
     finally:
         with _lock:
             _reading.discard(key)
+
+
+def rising(country: str, category: str = "0", force: bool = False, now: float | None = None) -> dict:
+    """The country's rising topics (topics.py, from its Market lists as last read) and what Google searches rise there
+    (google_trends.py). Nothing is read from the platforms here: the lists are read by view()."""
+    now = now or time.time()
+    clips = [c for k in keys(country, category) for c in growth.annotate(db.market_clips(k, MORE_MAX), now)]
+    country = check_country(country)
+    google = (google_trends.searches(country, force, now) if country in google_trends.COUNTRIES
+              else {"items": [], "checked_at": None, "error": None})
+    return {"country": country, "topics": topics.rising(clips), "google": google}

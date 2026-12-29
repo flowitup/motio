@@ -209,7 +209,8 @@ def test_a_tiktok_hashtag_takes_the_numbers_the_tag_page_itself_loaded(monkeypat
     assert rows[0] == {"id": "tiktok:7300000000000000001", "watch_id": 5, "site": "tiktok",
                        "url": "https://www.tiktok.com/@bep.nha/video/7300000000000000001", "title": "Món ngon #nauan",
                        "uploader": "Bếp Nhà", "duration": 49, "views": 151200, "likes": 9536, "comments": 52,
-                       "thumbnail": "https://p16.example/c.jpg", "pubdate": 1_790_000_000}
+                       "thumbnail": "https://p16.example/c.jpg", "pubdate": 1_790_000_000,
+                       "channel_id": "tiktok:bep.nha", "followers": None}
 
 
 def test_a_tiktok_card_without_a_safe_cover_keeps_its_numbers():

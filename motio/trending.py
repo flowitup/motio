@@ -155,7 +155,8 @@ def clip(v: dict, rank: int) -> dict:
             "duration": v.get("duration") or None, "views": stat.get("view"), "likes": stat.get("like"),
             "comments": stat.get("reply"),
             "pubdate": v.get("pubdate") or None, "category": v.get("tname") or None,
-            "thumbnail": _https(v.get("pic")), "rank": rank}
+            "thumbnail": _https(v.get("pic")), "rank": rank,
+            "channel_id": f"bilibili:{mid}" if (mid := (v.get("owner") or {}).get("mid")) else None}
 
 
 # ---------- search by tag ("wbi" signature) ----------

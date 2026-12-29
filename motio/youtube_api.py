@@ -9,6 +9,8 @@ The key goes in the query string to googleapis.com only and is never logged: an 
 reason, never the URL.
 """
 import re
+import statistics
+import time
 from datetime import UTC, datetime
 
 import httpx
@@ -73,7 +75,8 @@ def clip(item: dict, rank: int | None = None) -> dict | None:
             "duration": seconds(cd.get("duration")), "views": _int(st.get("viewCount")),
             "likes": _int(st.get("likeCount")), "comments": _int(st.get("commentCount")), "thumbnail": thumb,
             "pubdate": _timestamp(sn.get("publishedAt")), "category": CATEGORIES.get(str(sn.get("categoryId"))),
-            "rank": rank}
+            "rank": rank, "channel_id": f"youtube:{sn['channelId']}" if sn.get("channelId") else None,
+            "tags": [str(t) for t in sn.get("tags") or [] if isinstance(t, str)][:15] or None}
 
 
 def _get(path: str, params: dict) -> dict:
@@ -132,3 +135,43 @@ def search(word: str, country: str, take: int = 50, *, after: float | None = Non
     body = _get("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(ids)})
     by_id = {c["id"]: c for c in (clip(item) for item in body.get("items") or []) if c}
     return [by_id[f"youtube:{i}"] for i in ids if f"youtube:{i}" in by_id]
+
+
+RECENT = 15  # a channel's typical views: the median of this many of its latest uploads
+
+
+def channel_medians(channel_ids: list[str], skip_newest_hours: float = 48) -> dict[str, tuple[float, int]]:
+    """The median views of each channel's latest uploads ({"youtube:UC…": (median, videos)}), leaving out uploads
+    younger than `skip_newest_hours` (still climbing). Costs about 2 units a channel: channels.list per 50 channels, one
+    playlistItems.list each, videos.list per 50 videos. A channel that cannot be read is left out."""
+    ids = [c.split(":", 1)[1] for c in channel_ids if c.startswith("youtube:")]
+    uploads: dict[str, str] = {}
+    for i in range(0, len(ids), PAGE):
+        body = _get("channels", {"part": "contentDetails", "id": ",".join(ids[i:i + PAGE]), "maxResults": PAGE})
+        for item in body.get("items") or []:
+            pl = ((item.get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads")
+            if item.get("id") and pl:
+                uploads[item["id"]] = pl
+    videos: dict[str, list[str]] = {}
+    for ch, pl in uploads.items():
+        try:
+            body = _get("playlistItems", {"part": "contentDetails", "playlistId": pl, "maxResults": RECENT + 5})
+        except ApiError:
+            continue
+        videos[ch] = [it["contentDetails"]["videoId"] for it in body.get("items") or []
+                      if isinstance(it.get("contentDetails"), dict) and it["contentDetails"].get("videoId")]
+    stats: dict[str, tuple[int, float | None]] = {}
+    every = [v for vs in videos.values() for v in vs]
+    for i in range(0, len(every), PAGE):
+        body = _get("videos", {"part": "statistics,snippet", "id": ",".join(every[i:i + PAGE]), "maxResults": PAGE})
+        for item in body.get("items") or []:
+            views = _int((item.get("statistics") or {}).get("viewCount"))
+            if item.get("id") and views is not None:
+                stats[item["id"]] = (views, _timestamp((item.get("snippet") or {}).get("publishedAt")))
+    cutoff = time.time() - skip_newest_hours * 3600
+    out: dict[str, tuple[float, int]] = {}
+    for ch, vs in videos.items():
+        seen = [stats[v][0] for v in vs if v in stats and (stats[v][1] or 0) < cutoff][:RECENT]
+        if len(seen) >= 3:
+            out[f"youtube:{ch}"] = (float(statistics.median(seen)), len(seen))
+    return out

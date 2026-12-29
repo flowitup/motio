@@ -40,7 +40,8 @@ HOOK = r"""
         const n = (a, b) => (a != null ? a : b != null ? Number(b) : null);
         cards[String(it.id)] = {user: au.uniqueId, name: au.nickname, desc: it.desc, t: it.createTime,
           dur: vid.duration, cover: vid.cover || vid.originCover, plays: n(st.playCount, v2.playCount),
-          likes: n(st.diggCount, v2.diggCount), comments: n(st.commentCount, v2.commentCount), lang: it.textLanguage};
+          likes: n(st.diggCount, v2.diggCount), comments: n(st.commentCount, v2.commentCount), lang: it.textLanguage,
+          fans: (it.authorStats || {}).followerCount};
       }
     } catch (e) {}
   };
@@ -158,7 +159,7 @@ def card_row(user: str, vid: str, card: dict, watch_id: int | None = None) -> di
             "duration": _num(card.get("dur")) or None, "views": views, "likes": _num(card.get("likes")),
             "comments": _num(card.get("comments")),
             "thumbnail": cover if isinstance(cover, str) and cover.startswith("https://") else None,
-            "pubdate": _num(card.get("t")) or None}
+            "pubdate": _num(card.get("t")) or None, "channel_id": f"tiktok:{user}", "followers": _num(card.get("fans"))}
 
 
 def read(items, watch_id: int | None = None) -> list[dict | None]:
