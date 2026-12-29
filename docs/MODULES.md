@@ -226,8 +226,8 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     only. API under `/api/optimize`; files reach the app through signed `/media/optimize/...` links. Real-FFmpeg tests
     cover all 20 presets plus preview/render, logo+text, skip, half-split and shuffle. The old 27-filter `/api/filters`
     service is not wired into this screen; a job can reuse its source (`source_job_id`) but copying its output as a new
-    source is not a separate library entry. The screen (`pages/optimize.tsx`) is older than the app's look of 2026-12-29
-    and was not drawn again: the parts it was built from are in `components/optimize-parts.tsx`
+    source is not a separate library entry. The screen (`pages/optimize.tsx`) is drawn in the app's look of 2026-12-29
+    with `PageHead`, `Section`, `Chip` and the shared form/button controls; no legacy Studio parts remain
   - `separate.py` MDX-Net ONNX (UVR-MDX-NET-Inst_HQ_3, sha256 in the code) for the background without voices,
     downloaded once to `data/models/` · `llm.py` Claude through the `anthropic` SDK (`ANTHROPIC_API_KEY`, `LLM_MODEL`),
     used only by `dub.py` · `tts.py` ElevenLabs (`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`) ·

@@ -4,8 +4,9 @@ What each screen of Motio does. Setup and settings are in the [README](../README
 [DESIGN.md](DESIGN.md).
 
 Motio finds video ideas and hands the ones you pick to the Claude project "Content", which makes the videos. Motio makes
-none, except one kind: it dubs a whole film into French and cuts it into parts. It calls no AI model to judge ideas;
-only a dub calls some, and only when you start one.
+none, except one kind: it dubs a whole film into French and cuts it into parts. It also has a manual algorithm
+optimizer that re-encodes a video with POIIKY's multi-layer filter sets. It calls no AI model to judge ideas; only a dub
+calls some, and only when you start one.
 
 ## Market
 
@@ -101,6 +102,20 @@ dubbed or original, and five tabs:
 
 A change after the film is made shows which step it starts again from. Keys are in Settings → Dubbing. Content gets the
 dubbed film and its parts through the connector (`list_dubs`, `get_dub`).
+
+## Optimize
+
+**Optimize** (Tối ưu thuật toán) is the POIIKY Xuong Video 2.6.8 pipeline in Motio's new look. Add a source by
+uploading videos, pasting links, choosing a video from Picked, or reusing an existing source. Pick a platform card
+(TikTok, YouTube, Instagram Reels, Facebook, Instagram, YT Shorts) and its intensity, or a quick preset (Soft,
+Dynamic, Film grain, Viral clip, Invisible). All picture, sound, metadata, trim, encoder and per-platform layers can
+be changed; a logo and several text layers can be overlaid. **Preview 4 s** renders the same graph as the final
+output; **Apply** runs the selected sources as separate jobs in the queue, with progress, Stop, Run again, Delete,
+source/output comparison and a signed MP4 download. A job keeps its seed and filter list in the queue.
+
+The platform pick loads POIIKY's tuned preset and quality guard: each platform keeps its own geometric layers,
+noise/temporal-blend budgets are limited, small sources are not upscaled by default, and the encoder adapts CRF and
+maxrate to the frame. Jobs use CPU libx264; nothing is posted automatically.
 
 ## Settings
 

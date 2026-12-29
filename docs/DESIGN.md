@@ -73,7 +73,6 @@ it with `useGlow` (`lib/shell.ts`); it dims once the page is scrolled.
 | Endless scroll | `components/endless.tsx` |
 | Forms: block, line, pills, choice, save bar | `components/section.tsx`, `form.tsx`, `save-bar.tsx` |
 | Button, input, select, switch, dialog (shadcn on Base UI) | `components/ui/*` |
-| Not for a new screen: what Optimize was built from, before this look | `components/optimize-parts.tsx`, and five colour names in `index.css` |
 | Which numbers are worth saying, and how | `lib/video.ts` (the thresholds are those of `motio/growth.py`) |
 
 ## Behaviour
