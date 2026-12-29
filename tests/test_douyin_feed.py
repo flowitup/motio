@@ -227,6 +227,12 @@ def test_no_recent_video_says_so(hot):
         douyin_feed.fetch("douyin:hot")
 
 
+def test_topics_with_no_video_at_all_ask_for_the_owners_douyin_cookies(hot):
+    hot["answer"] = {"error": None, "topics": [_topic("话题一"), _topic("话题二")]}
+    with pytest.raises(douyin_feed.FeedError, match="visitor without an account"):
+        douyin_feed.fetch("douyin:hot")
+
+
 def test_the_board_failing_is_said_once(hot):
     hot["board_raise"] = httpx.ConnectError("no route")
     with pytest.raises(douyin_feed.FeedError, match="Could not connect to Douyin"):

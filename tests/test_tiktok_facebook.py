@@ -77,17 +77,44 @@ def test_classify_rejects(text, site, says):
         watch.classify(text, site)
 
 
-def test_a_tiktok_account_lists_its_videos_with_numbers_and_cover():
+def _cards(n, start=1_790_000_000):
+    return [["cook.daily", f"73{i:017d}", {"user": "cook.daily", "name": "Cook Daily", "desc": f"Clip {i}",
+             "t": start + i, "dur": 31, "cover": f"https://p16.example/{i}.jpg", "plays": 5000, "likes": 300,
+             "comments": 12}] for i in range(n)]
+
+
+def test_a_tiktok_account_is_read_from_its_page_in_chrome(monkeypatch):
+    asked = []
+    monkeypatch.setattr(chrome, "evaluate", lambda url, script, **k: asked.append((url, k.get("before"))) or {
+        "items": _cards(12)})
+    monkeypatch.setattr(tiktok, "video", lambda *a, **k: pytest.fail("every card had its numbers"))
     wid = watch.add(TT)
-    FakeYDL.pages[TT] = {"title": "cook.daily", "uploader": None, "channel": None,
-                         "entries": _tt([f"73{n:017d}" for n in range(12)])}
     r = watch.check(db.get_watch(wid))
+    assert asked == [(tiktok.USER_PAGE + "cook.daily", tiktok.HOOK)]  # no yt-dlp for the list
     assert r["error"] is None and len(r["new"]) == watch.FIRST_TAKE
-    clip = db.get_clip(r["new"][0])
-    assert clip["site"] == "tiktok" and clip["url"] == f"{TT}/video/{clip['id'].partition(':')[2]}"
-    assert clip["views"] == 5000 and clip["likes"] == 300 and clip["comments"] == 12
-    assert clip["thumbnail"].endswith(".jpg") and clip["uploader"] == "@cook.daily"
+    newest = db.get_clip(r["new"][0])
+    assert newest["id"] == f"tiktok:73{11:017d}"  # newest first, whatever the page order (pinned videos)
+    assert newest["url"] == f"{TT}/video/73{11:017d}" and newest["pubdate"] == 1_790_000_011
+    assert newest["views"] == 5000 and newest["likes"] == 300 and newest["comments"] == 12
+    assert newest["thumbnail"].endswith(".jpg") and newest["uploader"] == "Cook Daily"
     assert db.get_watch(wid)["name"] == "@cook.daily"
+
+
+def test_a_tiktok_account_page_with_no_video_is_an_error(monkeypatch):
+    monkeypatch.setattr(chrome, "evaluate", lambda *a, **k: {"items": [], "title": "TikTok"})
+    wid = watch.add(TT)
+    r = watch.check(db.get_watch(wid))
+    assert r["new"] == [] and "no video for this account" in r["error"]
+
+
+def test_tiktok_handles_from_links_and_names():
+    assert tiktok.clean_handle("https://www.tiktok.com/@khaby.lame") == "khaby.lame"
+    assert tiktok.clean_handle("@khaby.lame") == tiktok.clean_handle("khaby.lame/") == "khaby.lame"
+
+
+def test_youtube_lists_ask_yt_dlp_for_their_approximate_dates():
+    assert watch._opts("youtube", 15)["extractor_args"] == {"youtubetab": {"approximate_date": [""]}}
+    assert "extractor_args" not in watch._opts("bilibili", 15)
 
 
 def test_facebook_titles_lose_their_counts_head_and_author_tail():
@@ -226,3 +253,17 @@ def test_a_tiktok_hashtag_is_followed_and_rests_like_facebook(monkeypatch):
     wid = watch.add("#nauan", "tiktok")
     assert watch.check_all([wid], auto=True)["new"] == 1
     assert watch.check_all([wid], auto=True)["checked"] == 0
+
+
+def test_a_known_youtube_video_without_a_date_gets_the_lists_approximate_date(monkeypatch):
+    yt = "https://www.youtube.com/@cook"
+    wid = watch.add(yt)
+    db.insert_clips([{"id": "youtube:abc", "watch_id": wid, "site": "youtube",
+                      "url": "https://www.youtube.com/watch?v=abc", "title": "Old", "uploader": "Cook",
+                      "duration": 60, "views": 10, "thumbnail": None, "status": "new"}])
+    entry = {"id": "abc", "ie_key": "Youtube", "url": "https://www.youtube.com/watch?v=abc", "title": "Old",
+             "view_count": 10, "timestamp": 1_790_000_000}
+    FakeYDL.pages = {f"{yt}/{tab}": {"channel": "Cook", "entries": [entry]} for tab in watch.YT_TABS}
+    monkeypatch.setattr(watch, "_feed_dates", lambda w, info: {})
+    watch.check(db.get_watch(wid))
+    assert db.get_clip("youtube:abc")["pubdate"] == 1_790_000_000

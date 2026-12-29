@@ -235,8 +235,8 @@ def test_web_search_chrome_failure_is_said_with_its_reason(monkeypatch):
         douyin_feed.search_web("美食")
 
 
-def test_web_search_with_no_videos_says_so(monkeypatch):
+def test_web_search_with_no_videos_asks_for_the_owners_douyin_cookies(monkeypatch):
     from motio import chrome
-    monkeypatch.setattr(chrome, "evaluate", lambda *a, **k: {"rows": [], "error": None})
-    with pytest.raises(douyin_feed.FeedError, match="gave no videos for this keyword"):
+    monkeypatch.setattr(chrome, "evaluate", lambda *a, **k: {"rows": [], "error": None})  # what a visitor gets now
+    with pytest.raises(douyin_feed.FeedError, match="visitor without an account.*douyin.com cookies"):
         douyin_feed.search_web("美食")

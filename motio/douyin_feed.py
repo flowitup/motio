@@ -374,6 +374,9 @@ def _fetch_hot(take: int = 50) -> list[dict]:
     if refused in ("verify_check", "antispam_check", "hit_shark"):
         raise FeedError(tr("Douyin asked for a browser verification for this search (it looked like a bot). Try "
                            "again in a minute"))
+    if not any((t or {}).get("rows") for t in (answer or {}).get("topics") or []):  # the visitor search wall
+        raise FeedError(tr("Douyin no longer shows search results to a visitor without an account. Set your own "
+                           "douyin.com cookies in Settings → Browser cookies to search Douyin"))
     raise FeedError(tr("Douyin gave no recent videos for its hot topics"))
 
 
@@ -490,7 +493,10 @@ def search_web(keyword: str, take: int = 50) -> list[dict]:
                            "again in a minute"))
     if refused == "params_check":
         raise FeedError(tr("Douyin returned an error: {error}", error="params_check"))
-    raise FeedError(tr("Douyin gave no videos for this keyword"))
+    # Since late 2026 so.douyin.com answers every visitor search with an empty list ("搜索结果为空", even for 美食,
+    # checked 2026-12-29 from the owner's PC in France, any window size): the search now needs a signed-in session.
+    raise FeedError(tr("Douyin no longer shows search results to a visitor without an account. Set your own douyin.com "
+                           "cookies in Settings → Browser cookies to search Douyin"))
 
 
 def _search_api(keyword: str, take: int = 50) -> list[dict]:

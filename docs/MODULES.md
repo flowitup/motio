@@ -52,8 +52,10 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     anonymous; Douyin's own search answers an anonymous session with `status_code 2483` "please log in first" (checked
     2026-10-19), so with the owner's own douyin.com cookies set up (`search.site_cookies`) that search is used, and without
     them — or when it refuses — the public search site `so.douyin.com` is read in a headless Chrome instead (`chrome.py`):
-    it shows the same results to a visitor with no account (checked live 2026-10-19 from France, 20 and 50 rows for two
-    keywords). Feed photos, ads and clips under 15 s are skipped; a row is downloaded like any pasted Douyin link.
+    it showed the same results to a visitor with no account (checked live 2026-10-19 from France, 20 and 50 rows for two
+    keywords), but since late 2026 it answers every visitor search with an empty list ("搜索结果为空" even for 美食,
+    checked 2026-12-29 from the owner's PC), so an empty answer with no cookies (search, and every hot topic empty) says
+    to set the owner's douyin.com cookies instead of "no videos". Feed photos, ads and clips under 15 s are skipped; a row is downloaded like any pasted Douyin link.
   - `chrome.py` a headless Google Chrome for the sites that only answer a real browser (`douyin_feed.search_web`,
     `facebook`, `tiktok`; `cookies=` sets the owner's own cookies for one site only):
     finds Chrome / Chromium / Edge on macOS, Windows and Linux (`MOTIO_CHROME` overrides), starts one with a throwaway
@@ -110,7 +112,11 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     `chrome.evaluate(cookies=, cookie_domain=)` sets them for `.facebook.com` only, in the throwaway profile, then the
     Page's `/videos` (then `/reels`) page is read the same way. Not run live with a real login. No id at all is reported
     on the source as an error, since Facebook changes its pages often. `reels_videos` reads the Reels tab of the owner's own session (cookies.txt) for the Market
-  - `tiktok.py` TikTok hashtags (owner, 2026-12-28): yt-dlp's tag and search extractors are empty without a session, but
+  - `tiktok.py` TikTok accounts (`account_videos`, 2026-12-29) and hashtags (owner, 2026-12-28): an account is its
+    `tiktok.com/@name` page in a headless Chrome, its own `/api/post/item_list/` answers kept by the same `HOOK`, scrolled
+    as deep as asked and sorted by date (pinned videos come first on the page), because from the owner's PC every run of
+    yt-dlp's account extractor ended in "Failed to parse JSON" (TikTok's list answer was empty). yt-dlp's tag and search
+    extractors are empty without a session, but
     TikTok's `tiktok.com/tag/<name>` page in a headless Chrome links its first videos as `/@user/video/<id>` (live
     2026-12-28, no account: "#nauan" gave 30). Each video's numbers (title, author, views, likes, comments, length, date,
     cover) come from the answers the page's own `/api/challenge/item_list/` requests get: `HOOK`, passed as
@@ -125,12 +131,14 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     says so with the hashtags, never fills the list with other videos (owner, 2026-12-28: Vietnam showed French LIVE ads
     152 days old, because the visitor's top hashtags there were #liveiseasy and #justgolive)
   - `watch.py` followed YouTube channels/playlists, Bilibili spaces, TikTok accounts (`tiktok.com/@name` or a bare
-    handle, kind `channel`, yt-dlp's flat list with views, likes, comments and date, no login; owner 2026-12-28: TikTok by
-    account only, its search and hashtag pages show a visitor nothing), saved searches (YouTube, Bilibili, Facebook;
+    handle, kind `channel`, read by `tiktok.account_videos` in Chrome with views, likes, comments and date, no login;
+    owner 2026-12-28: TikTok by account only), saved searches (YouTube, Bilibili, Facebook;
     `check_all(auto=True)` is the scheduled round and skips a source read in Chrome (`BROWSER_SOURCES`: Facebook keyword
     or Page, TikTok hashtag) less than 3 h ago, "Check now" reads it at once) → `clip` rows ("New videos"); an account's page (`/clips/:id`,
     `GET /api/watches/{id}/videos`, `account.tsx`) lists every video seen from it by upload day: YouTube upload times come
-    from the channel's / playlist's RSS feed (a flat list has none), Bilibili's from the video page, a video with no time
+    from yt-dlp's flat list with `approximate_date` ("3 days ago" read as a time; without it every video of a followed
+    channel showed "1 minute ago", the time Motio first saw it, and was scored as a week old) and the channel's /
+    playlist's RSS feed, Bilibili's from the video page, a video with no time
     goes last under "Date unknown". Following is accounts only (`ACCOUNT_KINDS`: account, channel, space, playlist;
     owner, 2026-12-29: "phần đang theo dõi bây giờ tập trung là theo dõi account trên các nền tảng, vì nó duplicate với
     douyin và bilibili ở phần thị trường", and on the card "Chỉ còn tài khoản"): a followed list (kind `trending`) and a
