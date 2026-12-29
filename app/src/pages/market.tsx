@@ -16,7 +16,7 @@ import { t } from "@/i18n";
 
 export const FLAGS: Record<string, string> = { FR: "🇫🇷", DE: "🇩🇪", VN: "🇻🇳", US: "🇺🇸", CN: "🇨🇳" };
 const ALL = "all";
-const OVERVIEW = 8; // videos of each list on the "All" view
+const OVERVIEW = 12; // videos of each list on the "All" view
 const COUNTRY_STORE = "motio.market.country";
 const store = {
   get: (k: string, fallback: string) => {
