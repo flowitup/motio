@@ -177,8 +177,19 @@ def _write_state(cid: str, data: dict) -> None:
     tmp.replace(f)
 
 
-def start_download(cid: str, submit) -> dict:
-    """Starts the download of a picked video in the background (once). `submit(fn, *args)` runs it on a worker."""
+_batch_of: dict[str, str] = {}  # video → the bulk download it was asked with (motio/batch.py), until it is written
+_queued_at: dict[str, float] = {}
+
+
+def running() -> list[tuple[str, float]]:
+    """(video, asked at) of the downloads under way or waiting for a worker."""
+    with _lock:
+        return [(cid, _queued_at.get(cid) or 0) for cid in _running]
+
+
+def start_download(cid: str, submit, batch: str = "") -> dict:
+    """Starts the download of a picked video in the background (once). `submit(fn, *args)` runs it on a worker.
+    `batch` names the bulk download it belongs to: its Drive copy goes to Motio/<batch>/."""
     st = state(cid)
     if st["status"] in ("downloading", "ready"):
         return st
@@ -186,6 +197,9 @@ def start_download(cid: str, submit) -> dict:
         if cid in _running:
             return {"status": "downloading"}
         _running.add(cid)
+        _queued_at[cid] = time.time()
+        if batch:
+            _batch_of[cid] = batch
     submit(_download, cid)
     return {"status": "downloading"}
 
@@ -215,10 +229,15 @@ def _download(cid: str) -> None:
         if not clip:
             raise ValueError("video not found")
         d = folder(cid)
+        try:  # a retry keeps the batch it was asked with
+            prior = json.loads(_state_file(cid).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            prior = {}
         info = search.download(clip["url"], d / "video", cookies=True)
         video = Path(info["path"])
         subs = _subtitles(info.get("url") or clip["url"], d / "subtitles")
-        st = {"status": "ready", "at": time.time(), "video": video.relative_to(d).as_posix(),
+        st = {"status": "ready", "at": time.time(), "cid": cid, "url": clip["url"], "site": clip.get("site"),
+              "batch": _batch_of.get(cid) or prior.get("batch"), "video": video.relative_to(d).as_posix(),
               "size_mb": round(video.stat().st_size / 1e6, 1),
               "subtitles": [p.relative_to(d).as_posix() for p in subs],
               "title": info.get("title") or clip.get("title"), "duration": info.get("duration"),
@@ -227,11 +246,22 @@ def _download(cid: str) -> None:
         if drive.enabled():
             _to_drive(cid, clip, st)
     except Exception as e:
-        _write_state(cid, {"status": "failed", "at": time.time(), "error": str(e)[:300]})
+        _write_state(cid, {"status": "failed", "at": time.time(), "error": str(e)[:300], "cid": cid,
+                           "batch": _batch_of.get(cid) or _old_batch(cid),
+                           "title": (db.get_clip(cid) or {}).get("title")})
         print(f"motio: connector download of {cid} failed: {e}", file=sys.stderr)
     finally:
         with _lock:
             _running.discard(cid)
+            _batch_of.pop(cid, None)
+            _queued_at.pop(cid, None)
+
+
+def _old_batch(cid: str) -> str | None:
+    try:
+        return json.loads(_state_file(cid).read_text(encoding="utf-8")).get("batch")
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return None
 
 
 def _to_drive(cid: str, clip: dict, st: dict) -> dict:

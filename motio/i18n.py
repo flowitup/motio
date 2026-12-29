@@ -411,4 +411,19 @@ VI = {
     "Done": "Xong",
     "Optimization failed: {error}": "Tối ưu lỗi: {error}",
     "Audio filter failed, retrying without sound": "Chuỗi lọc âm thanh lỗi, thử lại không có tiếng",
+    # Scan, Trending, bulk download (Poiiky features, 2026-12-29)
+    "Not a link: {text}": "Không phải link: {text}",
+    "Paste at least one video link": "Dán ít nhất một link video",
+    "At most {n} videos per batch": "Tối đa {n} video mỗi đợt",
+    "Not translated: {error}": "Chưa dịch: {error}",
+    "Translating into Chinese…": "Đang dịch sang tiếng Trung…",
+    "Reading {n} of {total}: {line} ({count} videos)": "Đang đọc {n}/{total}: {line} ({count} video)",
+    "{name} answered {status}": "{name} trả lời {status}",
+    "{board} showed no keyword": "{board} không có từ khoá nào",
+    "Unknown list: {name}": "Không có danh sách: {name}",
+    "Could not reach {name}: {error}": "Không kết nối được {name}: {error}",
+    "{name} sent something unreadable": "{name} gửi về dữ liệu không đọc được",
+    "Claude gave {n} translations for {total} keywords": "Claude trả {n} bản dịch cho {total} từ khoá",
+    "Translating keywords needs an Anthropic API key: add one in Settings → Dubbing":
+        "Dịch từ khoá cần khoá Anthropic API: thêm trong Cài đặt → Lồng tiếng",
 }

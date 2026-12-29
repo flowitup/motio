@@ -323,7 +323,8 @@ def folder_link(folder_id: str) -> str:
 
 
 def copy_in(clip: dict, key: str, src_dir: Path, st: dict) -> dict:
-    """Uploads one downloaded video (with its subtitles and an info.json) to Motio/<video folder>/ in My Drive.
+    """Uploads one downloaded video (with its subtitles and an info.json) to Motio/<video folder>/ in My Drive
+    (Motio/<batch>/<video folder>/ when `st` names the bulk download it came with).
     `key` names the video uniquely (the connector folder's hash); `st` is the download's state. Files already up from
     an earlier try are not sent again. Returns {"status": "copied", "folder", "link", "files"} or raises a DriveError
     whose `partial` says what is already up."""
@@ -332,7 +333,8 @@ def copy_in(clip: dict, key: str, src_dir: Path, st: dict) -> dict:
     before = st.get("drive") or {}
     name = before.get("folder") or video_folder_name(clip, key)
     files: dict[str, str] = dict(before.get("files") or {})
-    fid = _folder((ROOT, name))
+    batch = safe_name(st["batch"], 80) if st.get("batch") else ""  # a bulk download: Motio/<batch>/<video folder>/
+    fid = _folder((ROOT, batch, name) if batch else (ROOT, name))
     sent = {"folder": name, "link": folder_link(fid), "files": files}
     try:
         for rel in [st["video"], *(st.get("subtitles") or [])]:
