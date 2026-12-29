@@ -101,6 +101,34 @@ export type MarketList = {
   videos: MarketClip[];
 };
 export type Market = { country: string; category: string; lists: MarketList[]; reading: boolean };
+/** A rising topic of a country's Market (motio/topics.py). */
+export type RisingTopic = {
+  tag: string;
+  videos: number;
+  channels: number;
+  vph_now: number; // views per hour its videos gain now, together
+  vph: number;
+  speedup: number | null; // now ÷ their lifetime rate
+  beats: number; // videos that beat their channel (or their followers)
+  sites: Site[];
+  niche: boolean;
+  ids: string[]; // its fastest videos
+  clip_ids: string[];
+  thumbnails: string[];
+};
+export type GoogleSearch = {
+  term: string;
+  traffic: number | null;
+  traffic_text: string;
+  started: number | null;
+  picture: string | null;
+  news: { title: string; url: string; source: string }[];
+};
+export type MarketRising = {
+  country: string;
+  topics: RisingTopic[];
+  google: { items: GoogleSearch[]; checked_at: number | null; error: string | null };
+};
 export type MarketOptions = {
   countries: string[];
   languages: Record<string, string>; // country → the title language a scan there keeps
@@ -150,6 +178,14 @@ export type Clip = {
   /** Only in the Picked list: the upload to the owner's Google Drive (folder = its name under Motio/, link = the folder). */
   drive?: { status: "copied" | "failed"; folder?: string; link?: string; error?: string } | null;
   seen_at?: number | null; // the owner opened its preview in the app
+  /** Growth (motio/growth.py), on Market videos: views per hour over its life and now (between the last reads), now ÷
+   * life, views ÷ its channel's median (outlier_n: the videos that median came from), views ÷ followers. */
+  vph?: number | null;
+  vph_now?: number | null;
+  speedup?: number | null;
+  outlier?: number | null;
+  outlier_n?: number | null;
+  reach?: number | null;
   /** App only: a Scan row the engine has not saved; picking it sends the row along. */
   scan_row?: boolean;
 };
@@ -313,6 +349,8 @@ export function makeApi(url: string, token: string) {
     marketMore: (key: string) => call<{ added: number; end: boolean }>("POST", "/api/market/more", { key }),
     scanOptions: () => call<ScanOptions>("GET", "/api/scan/options"),
     marketOptions: () => call<MarketOptions>("GET", "/api/market/options"),
+    marketRising: (country: string, category = "0", force = false) =>
+      call<MarketRising>("GET", `/api/market/rising?country=${country}&category=${category}${force ? "&force=true" : ""}`),
     market: (country: string, category = "0", force = false) =>
       call<Market>("GET", `/api/market?country=${country}&category=${category}${force ? "&force=true" : ""}`),
     seenClip: (id: string) => call<{ ok: boolean }>("POST", `/api/clips/${encodeURIComponent(id)}/seen`),

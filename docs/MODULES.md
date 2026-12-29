@@ -162,6 +162,25 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     the YouTube keyword search in one country (`search.list regionCode= relevanceLanguage=`, 100 units), which Scan uses
     when a key is set. The key goes in the query string to googleapis.com only; an error carries Google's reason, never
     the URL
+  - `growth.py`, `topics.py`, `google_trends.py` how videos and topics grow (owner, 2026-12-29: "cái quan trọng nhiều
+    khi không phải lấy video nhiều view nhất, mà tìm được niche giữa các trends đang hot dần dần", then "Implement cả
+    google trends API luôn"). No model call. Every Market read keeps each video's view count in `clip_views` (12 kept,
+    a count within 15 min of the last replaces it); `growth.annotate` adds `vph` (views/h since posted), `vph_now`
+    (views/h between the last reads at least 30 min apart), `speedup` (now ÷ lifetime, from 6 h old), `outlier`
+    (views ÷ the channel's median: `channel_base`, filled for YouTube channels after each YouTube list read by
+    `youtube_api.channel_medians`, about 2 API units a channel once a day, newest 48 h of uploads left out; otherwise the
+    median of the channel's videos Motio has seen, from 5) and `reach` (views ÷ followers, TikTok tag pages give them).
+    Rows carry `channel_id` ("<site>:<id>": YouTube channelId, Bilibili mid, TikTok uniqueId, Douyin sec_uid),
+    `followers` and `tags` (YouTube's own tags, JSON). `topics.rising` groups a country's Market videos by tag (title
+    hashtags, YouTube tags, the TikTok hashtag or Bilibili category; #fyp and the like left out; 2 videos at least),
+    sums their views/h now, compares with their lifetime rate, counts videos beating their channel and flags a niche
+    (5 videos at most, picking up or beating their channel). `google_trends` reads Google's public "Trending now" feed
+    (`trends.google.com/trending/rss?geo=FR`, no key, once an hour per country, not CN): Google's official Trends API is
+    an alpha for approved testers and gives interest over time, not today's rising searches. `GET
+    /api/market/rising?country=&category=&force=`. Checked live from a cloud machine on 2026-12-29: Bilibili popular,
+    TikTok FR tag pages and the FR feed read fine; YouTube medians only against a fake API. TikTok Creative Center's
+    keyword tab is not shown to a visitor (checked in the owner's Chrome on the home PC, 2026-12-29) and its keywords
+    come from ads, so it is not read
   - `dub.py` the French dub (owner, 2026-12-29): one row per film in the `dub` table, files in `data/dubs/<id>/`, one
     worker thread. Steps `download` (yt-dlp, or the connector's copy of a picked video) → `drive` (owner, 2026-12-29:
     "trước khi lồng tiếng down bản gốc về google drive đã": the original film and an info.json go to

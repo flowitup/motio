@@ -62,6 +62,10 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   Content), X (skip); seen and skipped videos are hidden. AcFun, Pear and Haokan stay followable but are not in the
   Market. This replaces the "language filter instead of a country" choice above for the Feed; Scan keeps filtering by
   the country's language, and a YouTube keyword is asked in that country when a key is set.
+- **Growth and rising topics on the Market** (owner, 2026-12-29, after research on vidIQ's trend tools: "tìm được
+  niche giữa các trends đang hot dần dần"; agreed to "Đang tăng tốc", "Vượt kênh", "Chủ đề đang lên" and "Implement cả
+  google trends API luôn"): view counts kept at each read for the speed now, views against the channel's median, topics
+  by hashtag with a niche flag, and Google's "Trending now" searches per country. Numbers only, no model call.
 - **Downloads go into Google Drive** (owner, 2026-12-28: "thêm chức năng tải video về là vào google drive mà tôi
   setup", then "dùng Drive API đi"): Settings → General → Google Drive takes the owner's own OAuth client (ID + secret,
   type "TVs and Limited Input devices") and signs in with Google's device flow, scope `drive.file`. Once signed in, a

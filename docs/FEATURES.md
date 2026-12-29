@@ -34,6 +34,13 @@ makes no video and calls no AI model.
   videos by category through the YouTube Data API (Settings → *YouTube API key*), the videos of the 3 hashtags TikTok
   Creative Center shows a visitor as trending in the country, the Reels Facebook suggests to the account in your cookies.txt (not per country), Bilibili and Douyin for
   China. Each video shows its rank and whether it is new or climbing; a list is read again after 3 hours.
+- **Growth on the Market** (no AI): a video gaining views faster now than on average since it was posted shows
+  "×3.2 now" (picking up), one far above its channel's usual views "×5 channel" (YouTube: median of the channel's
+  recent uploads through the API key; TikTok: "×20 followers"). Order a list by list order, picking up or beats its
+  channel. **Rising topics** groups the country's videos by hashtag or tag: views per hour now, speed-up, how many beat
+  their channel, and a *Niche* badge for few videos that pick up; click one to see its videos. **Rising on Google**
+  lists what people in the country search for more than usual today (Google Trends "Trending now"), with the news
+  behind it; click a search to scan it. "Now" needs two reads of a list, 30 minutes apart at least.
 - **Language filter** on Following and on Scan results: Vietnamese, French, German, English or Chinese, guessed from
   the title (no AI). A Scan in a country keeps that country's language; a YouTube keyword is searched in that country
   when a YouTube API key is set. Otherwise YouTube, TikTok and Facebook answer for the country of the machine Motio

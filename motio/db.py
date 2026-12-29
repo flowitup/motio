@@ -36,6 +36,12 @@ CREATE TABLE IF NOT EXISTS market (  -- a country's trending list (motio/market.
 CREATE TABLE IF NOT EXISTS market_rank (  -- the list's videos at its last read, with their rank at the read before
   key TEXT, clip_id TEXT, rank INTEGER, prev_rank INTEGER, PRIMARY KEY (key, clip_id)
 );
+CREATE TABLE IF NOT EXISTS clip_views (  -- a video's view count at each read (motio/growth.py: how fast it grows now)
+  clip_id TEXT, at REAL, views INTEGER, PRIMARY KEY (clip_id, at)
+);
+CREATE TABLE IF NOT EXISTS channel_base (  -- a channel's typical views: median of its recent videos (motio/growth.py)
+  channel TEXT PRIMARY KEY, median REAL, n INTEGER, checked_at REAL
+);
 CREATE TABLE IF NOT EXISTS connector_client (  -- OAuth client của connector MCP (motio/connector_auth.py)
   client_id TEXT PRIMARY KEY, data TEXT, created_at REAL
 );
@@ -56,7 +62,9 @@ def conn() -> sqlite3.Connection:
 # taken_at (Content read the idea card with get_idea), done_at / done_url (Content says it made the video).
 NEW_COLUMNS = {"clip": {"likes": "INTEGER", "pubdate": "REAL", "category": "TEXT", "rank": "INTEGER",
                         "picked_at": "REAL", "comments": "INTEGER", "pick_note": "TEXT", "target_lang": "TEXT",
-                        "taken_at": "REAL", "done_at": "REAL", "done_url": "TEXT", "seen_at": "REAL"},
+                        "taken_at": "REAL", "done_at": "REAL", "done_url": "TEXT", "seen_at": "REAL",
+                        # growth (motio/growth.py): "<site>:<channel id>", its followers, the source's own tags (JSON)
+                        "channel_id": "TEXT", "followers": "INTEGER", "tags": "TEXT"},
                }
 LANGS = ("fr", "de")  # languages Content makes videos in: French first (owner, 2026-12-28)
 PICK_STATES = ("waiting", "taken", "done")
@@ -151,12 +159,11 @@ def known_clip_ids(ids: list[str]) -> set[str]:
 
 def insert_clips(clips: list[dict]) -> None:
     now = time.time()
-    keys = ("id", "watch_id", "site", "url", "title", "uploader", "duration", "views", "thumbnail", "status",
-            "likes", "comments", "pubdate", "category", "rank")
+    keys = (*_MARKET_KEYS, "status")
     with _lock, conn() as c:
         c.executemany(f"INSERT OR IGNORE INTO clip ({', '.join(keys)}, first_seen) "
                       f"VALUES ({', '.join(':' + k for k in keys)}, :now)",
-                      [{**{k: cl.get(k) for k in keys}, "now": now} for cl in clips])
+                      [{**_market_row(cl), "status": cl.get("status"), "now": now} for cl in clips])
 
 
 _SELECT = ("SELECT clip.*, watch.name AS watch_name, watch.kind AS watch_kind, watch.target AS watch_target "
@@ -371,6 +378,82 @@ def connector_counts() -> dict:
 
 
 # ---------- trending by country (market.py) ----------
+_MARKET_KEYS = ("id", "watch_id", "site", "url", "title", "uploader", "duration", "views", "thumbnail", "likes",
+                "comments", "pubdate", "category", "rank", "channel_id", "followers", "tags")
+VIEWS_KEPT = 12  # view counts kept per video: enough for "now" against a few reads back
+VIEWS_GAP = 15 * 60  # a count read sooner than this after the last one replaces it (Refresh, the endless scroll)
+
+
+def _market_row(r: dict) -> dict:
+    d = {k: r.get(k) for k in _MARKET_KEYS}
+    tags = r.get("tags")
+    d["tags"] = json.dumps([str(t)[:60] for t in tags][:20], ensure_ascii=False) if tags else None
+    return d
+
+
+def _record_views(c: sqlite3.Connection, rows: list[dict], now: float) -> None:
+    """Keep each video's view count at this read, so growth.py can tell how fast it grows now."""
+    for r in rows:
+        views = r.get("views")
+        if not isinstance(views, int) or views < 0:
+            continue
+        last = c.execute("SELECT at, views FROM clip_views WHERE clip_id=? ORDER BY at DESC LIMIT 1",
+                         (r["id"],)).fetchone()
+        if last and now - last["at"] < VIEWS_GAP:  # the newer count, at its own time, replaces the last one
+            c.execute("UPDATE clip_views SET at=?, views=? WHERE clip_id=? AND at=?", (now, views, r["id"], last["at"]))
+            continue
+        c.execute("INSERT OR REPLACE INTO clip_views (clip_id, at, views) VALUES (?, ?, ?)", (r["id"], now, views))
+        c.execute("DELETE FROM clip_views WHERE clip_id=? AND at NOT IN "
+                  "(SELECT at FROM clip_views WHERE clip_id=? ORDER BY at DESC LIMIT ?)",
+                  (r["id"], r["id"], VIEWS_KEPT))
+
+
+def views_history(ids: list[str]) -> dict[str, list[tuple[float, int]]]:
+    """Each video's kept view counts, oldest first."""
+    out: dict[str, list[tuple[float, int]]] = {}
+    if not ids:
+        return out
+    with conn() as c:
+        for i in range(0, len(ids), 500):
+            part = ids[i:i + 500]
+            marks = ",".join("?" * len(part))
+            sql = f"SELECT clip_id, at, views FROM clip_views WHERE clip_id IN ({marks}) ORDER BY at"
+            for r in c.execute(sql, part):
+                out.setdefault(r["clip_id"], []).append((r["at"], r["views"]))
+    return out
+
+
+def channel_bases(channels: list[str]) -> dict[str, dict]:
+    """The stored typical views of these channels ({median, n, checked_at})."""
+    channels = [ch for ch in set(channels) if ch]
+    if not channels:
+        return {}
+    with conn() as c:
+        rows = c.execute(f"SELECT * FROM channel_base WHERE channel IN ({','.join('?' * len(channels))})",
+                         channels).fetchall()
+    return {r["channel"]: dict(r) for r in rows}
+
+
+def set_channel_bases(bases: dict[str, tuple[float, int]]) -> None:
+    now = time.time()
+    with _lock, conn() as c:
+        c.executemany("INSERT OR REPLACE INTO channel_base (channel, median, n, checked_at) VALUES (?, ?, ?, ?)",
+                      [(ch, med, n, now) for ch, (med, n) in bases.items()])
+
+
+def channel_views_seen(channels: list[str]) -> dict[str, list[int]]:
+    """The view counts of every video Motio has seen from these channels (following, scans, lists)."""
+    channels = [ch for ch in set(channels) if ch]
+    out: dict[str, list[int]] = {}
+    if not channels:
+        return out
+    with conn() as c:
+        for r in c.execute(f"SELECT channel_id, views FROM clip WHERE views IS NOT NULL AND channel_id IN "
+                           f"({','.join('?' * len(channels))})", channels):
+            out.setdefault(r["channel_id"], []).append(r["views"])
+    return out
+
+
 def market_save(key: str, rows: list[dict] | None, error: str | None) -> None:
     """One read of a country's list. `rows` (ranked clips) replace the list, each keeping the rank it had at the read
     before (None: new on the list; at the first read, its own rank); new videos are stored with status "market" (not in
@@ -383,14 +466,14 @@ def market_save(key: str, rows: list[dict] | None, error: str | None) -> None:
         if rows is None:
             return
         before = dict(c.execute("SELECT clip_id, rank FROM market_rank WHERE key=?", (key,)).fetchall())
-        keys = ("id", "watch_id", "site", "url", "title", "uploader", "duration", "views", "thumbnail", "likes",
-                "comments", "pubdate", "category", "rank")
-        c.executemany(f"INSERT OR IGNORE INTO clip ({', '.join(keys)}, status, first_seen) "
-                      f"VALUES ({', '.join(':' + k for k in keys)}, 'market', :now)",
-                      [{**{k: r.get(k) for k in keys}, "now": now} for r in rows])
+        c.executemany(f"INSERT OR IGNORE INTO clip ({', '.join(_MARKET_KEYS)}, status, first_seen) "
+                      f"VALUES ({', '.join(':' + k for k in _MARKET_KEYS)}, 'market', :now)",
+                      [{**_market_row(r), "now": now} for r in rows])
         c.executemany("UPDATE clip SET views=COALESCE(:views, views), likes=COALESCE(:likes, likes), "
-                      "comments=COALESCE(:comments, comments), thumbnail=COALESCE(thumbnail, :thumbnail) WHERE id=:id",
-                      [{k: r.get(k) for k in ("id", "views", "likes", "comments", "thumbnail")} for r in rows])
+                      "comments=COALESCE(:comments, comments), thumbnail=COALESCE(thumbnail, :thumbnail), "
+                      "channel_id=COALESCE(:channel_id, channel_id), followers=COALESCE(:followers, followers), "
+                      "tags=COALESCE(:tags, tags) WHERE id=:id", [_market_row(r) for r in rows])
+        _record_views(c, rows, now)
         c.execute("DELETE FROM market_rank WHERE key=?", (key,))
         # the first read has nothing to compare with: no video counts as new or moved
         c.executemany("INSERT OR IGNORE INTO market_rank (key, clip_id, rank, prev_rank) VALUES (?, ?, ?, ?)",
@@ -404,13 +487,12 @@ def market_append(key: str, rows: list[dict]) -> None:
     if not rows:
         return
     now = time.time()
-    keys = ("id", "watch_id", "site", "url", "title", "uploader", "duration", "views", "thumbnail", "likes",
-            "comments", "pubdate", "category", "rank")
     with _lock, conn() as c:
         last = c.execute("SELECT COALESCE(MAX(rank), 0) FROM market_rank WHERE key=?", (key,)).fetchone()[0]
-        c.executemany(f"INSERT OR IGNORE INTO clip ({', '.join(keys)}, status, first_seen) "
-                      f"VALUES ({', '.join(':' + k for k in keys)}, 'market', :now)",
-                      [{**{k: r.get(k) for k in keys}, "now": now} for r in rows])
+        c.executemany(f"INSERT OR IGNORE INTO clip ({', '.join(_MARKET_KEYS)}, status, first_seen) "
+                      f"VALUES ({', '.join(':' + k for k in _MARKET_KEYS)}, 'market', :now)",
+                      [{**_market_row(r), "now": now} for r in rows])
+        _record_views(c, rows, now)
         c.executemany("INSERT OR IGNORE INTO market_rank (key, clip_id, rank, prev_rank) VALUES (?, ?, ?, ?)",
                       [(key, r["id"], last + i, last + i) for i, r in enumerate(rows, 1)])
 

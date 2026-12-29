@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Eye, ExternalLink, Play, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Eye, ExternalLink, Flame, Play, Sparkles, TrendingUp, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { HotChip, SiteBadge, mmss } from "@/components/clip-views";
 import { ExternalA } from "@/components/external-link";
@@ -85,6 +85,58 @@ function RankChip({ clip }: { clip: MarketClip }) {
   );
 }
 
+const SPEEDUP_SHOWN = 1.5; // motio/growth.py: SPEEDUP_SHOWN, OUTLIER_SHOWN, REACH_SHOWN
+const OUTLIER_SHOWN = 3;
+const REACH_SHOWN = 10;
+const times = (x: number) => (x >= 10 ? x.toFixed(0) : x.toFixed(1));
+
+/** "Picking up" and "beats its channel" (motio/growth.py), shown only past their thresholds. */
+export function GrowthChips({ clip, className }: { clip: Clip; className?: string }) {
+  const up = clip.speedup != null && clip.speedup >= SPEEDUP_SHOWN;
+  const beats = clip.outlier != null && clip.outlier >= OUTLIER_SHOWN;
+  const reach = !beats && clip.reach != null && clip.reach >= REACH_SHOWN;
+  if (!up && !beats && !reach) return null;
+  return (
+    <div className={cn("flex flex-wrap items-center gap-1 text-xs font-semibold", className)}>
+      {up && (
+        <span
+          className="inline-flex items-center gap-0.5 rounded-md bg-lime/15 px-1.5 py-0.5 text-lime"
+          title={t.market.speedupHint(t.market.perHour(compact(clip.vph_now ?? 0)), times(clip.speedup!))}
+        >
+          <TrendingUp className="size-3" aria-hidden />
+          {t.market.speedup(times(clip.speedup!))}
+        </span>
+      )}
+      {beats && (
+        <span
+          className="inline-flex items-center gap-0.5 rounded-md bg-orange/15 px-1.5 py-0.5 text-orange"
+          title={t.market.outlierHint(times(clip.outlier!), clip.outlier_n ?? 0)}
+        >
+          <Flame className="size-3" aria-hidden />
+          {t.market.outlier(times(clip.outlier!))}
+        </span>
+      )}
+      {reach && (
+        <span className="inline-flex items-center gap-0.5 rounded-md bg-orange/15 px-1.5 py-0.5 text-orange" title={t.market.reachHint(times(clip.reach!))}>
+          <Flame className="size-3" aria-hidden />
+          {t.market.reach(times(clip.reach!))}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The growth numbers in full, for the large view of one video. */
+function GrowthLine({ clip }: { clip: Clip }) {
+  if (clip.vph == null && clip.vph_now == null) return null;
+  return (
+    <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+      {clip.vph_now != null ? <span>{t.market.growthNow(t.market.perHour(compact(Math.round(clip.vph_now))))}</span> : clip.rank != null && <span>{t.market.growthWait}</span>}
+      {clip.vph != null && <span>{t.market.growthLife(t.market.perHour(compact(Math.round(clip.vph))))}</span>}
+    </div>
+  );
+}
+
 function Stats({ clip, className }: { clip: Clip; className?: string }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground", className)}>
@@ -140,6 +192,7 @@ function Tile({ api, clip, on, onOpen, onSkip, tileRef }: {
         </div>
         {clip.uploader && <div className="truncate text-xs text-muted-foreground">{clip.uploader}</div>}
         <PickNote clip={clip} className="line-clamp-2 text-xs leading-4" />
+        <GrowthChips clip={clip} />
         <Stats clip={clip} className="mt-auto" />
         <div className="flex items-center gap-1 pt-1">
           <PickButton api={api} clip={clip} size="sm" className="flex-1" />
@@ -197,6 +250,8 @@ function Stage({ api, clip, playing, onPlay, onSkip, nav }: {
         {clip.uploader && <div className="text-sm text-muted-foreground">{clip.uploader}</div>}
         <PickNote clip={clip} className="text-sm" />
         <Stats clip={clip} />
+        <GrowthChips clip={clip} />
+        <GrowthLine clip={clip} />
         <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
           {clip.comments != null && <span>{t.clips.comments(clip.comments)}</span>}
           {clip.category && <span>{clip.category}</span>}

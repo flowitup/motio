@@ -137,6 +137,10 @@ VI = {
         "Reels Facebook cần đăng nhập Facebook: đặt cookies.txt (nên dùng tài khoản phụ) trong "
         "Cài đặt → Cookie trình duyệt",
     "Unknown country: {country}": "Không có quốc gia này: {country}",
+    "Google Trends sent something unreadable: {error}": "Google Trends gửi về dữ liệu không đọc được: {error}",
+    "Google Trends has no list for {country}": "Google Trends không có danh sách cho {country}",
+    "Could not reach Google Trends: {error}": "Không kết nối được Google Trends: {error}",
+    "Google Trends answered {status}": "Google Trends trả lời {status}",
     "Unknown YouTube category: {category}": "Không có chuyên mục YouTube này: {category}",
     "TikTok Creative Center showed no hashtag for {country} (it may block this connection or have changed its page)":
         "TikTok Creative Center không hiện hashtag nào cho {country} (có thể nó chặn mạng này hoặc đã đổi trang)",

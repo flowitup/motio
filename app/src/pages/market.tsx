@@ -10,8 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { EndlessFooter, useEndless } from "@/components/endless";
+import { RisingTopics } from "@/components/rising-topics";
 import { VideoBrowser, saveMode, savedMode, type BrowseGroup, type BrowseMode } from "@/components/video-browser";
-import { useApi, type MarketList } from "@/lib/api";
+import { useApi, type MarketClip, type MarketList } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
@@ -19,6 +20,16 @@ export const FLAGS: Record<string, string> = { FR: "🇫🇷", DE: "🇩🇪", V
 const ALL = "all";
 const OVERVIEW = 12; // videos of each list on the "All" view
 const COUNTRY_STORE = "motio.market.country";
+type Order = "rank" | "speedup" | "outlier";
+/** Fastest-growing (or most above its channel) first; videos without the number keep their list order after them. */
+function ordered(clips: MarketClip[], order: Order): MarketClip[] {
+  if (order === "rank") return clips;
+  const value = (c: MarketClip) => (order === "speedup" ? c.speedup : (c.outlier ?? c.reach)) ?? null;
+  return [...clips].sort((a, b) => {
+    const va = value(a), vb = value(b);
+    return va == null ? (vb == null ? 0 : 1) : vb == null ? -1 : vb - va;
+  });
+}
 const BY_COUNTRY = new Set(["youtube", "tiktok"]); // the lists that change with the country; Douyin and Bilibili are China's
 const store = {
   get: (k: string, fallback: string) => {
@@ -94,6 +105,12 @@ export default function MarketPage() {
   const [site, setSite] = useState(ALL);
   const [mode, setModeState] = useState<BrowseMode>(savedMode);
   const [hideSeen, setHideSeenState] = useState(() => store.get("motio.market.hideSeen", "1") === "1");
+  const [order, setOrderState] = useState<Order>(() => (store.get("motio.market.order", "rank") as Order));
+  const [tag, setTag] = useState<string | null>(null);
+  const setOrder = (o: Order) => {
+    setOrderState(o);
+    store.set("motio.market.order", o);
+  };
   const setCountry = (c: string) => {
     setCountryState(c);
     store.set(COUNTRY_STORE, c);
@@ -114,10 +131,18 @@ export default function MarketPage() {
     refetchInterval: (q) => (q.state.data?.reading ? 2_000 : 60_000),
     refetchIntervalInBackground: true, // a read ends while the window is behind another one: show it when it is back
   });
+  const rising = useQuery({
+    queryKey: ["market", "rising", country, category, market.data?.lists.map((l) => l.checked_at).join(",")],
+    queryFn: () => api.marketRising(country, category),
+    enabled: !!market.data,
+    placeholderData: (prev) => prev,
+  });
   const refresh = async () => {
     await api.market(country, category, true);
     qc.invalidateQueries({ queryKey: ["market", country, category] });
+    qc.invalidateQueries({ queryKey: ["market", "rising", country, category] });
   };
+  const tagIds = tag ? new Set(rising.data?.topics.find((x) => x.tag === tag)?.clip_ids ?? []) : null;
 
   const countries = (options.data?.countries ?? ["FR", "DE", "VN", "US"]).filter((c) => c !== "CN");
   const lists = market.data?.lists ?? [];
@@ -131,7 +156,7 @@ export default function MarketPage() {
     await qc.invalidateQueries({ queryKey: ["market", country, category] });
     return r;
   }, `${country}:${category}:${site}`);
-  const groups: BrowseGroup[] = chosen.map((l) => ({
+  const groups: BrowseGroup[] = (tagIds ? chosen.filter((l) => l.videos.some((v) => tagIds.has(v.id))) : chosen).map((l) => ({
     key: l.key,
     header: (
       <div className="space-y-2">
@@ -140,7 +165,10 @@ export default function MarketPage() {
         {!l.error && !l.reading && !l.videos.length && <p className="text-sm text-muted-foreground">{t.market.empty}</p>}
       </div>
     ),
-    clips: site === ALL && mode === "grid" ? l.videos.slice(0, OVERVIEW) : l.videos,
+    clips: (() => {
+      const vs = ordered(tagIds ? l.videos.filter((v) => tagIds.has(v.id)) : l.videos, order);
+      return site === ALL && mode === "grid" && !tagIds ? vs.slice(0, OVERVIEW) : vs;
+    })(),
   }));
 
   return (
@@ -185,6 +213,17 @@ export default function MarketPage() {
             />
           )}
           <div className="ml-auto flex items-center gap-4">
+            <Segmented
+              label={t.market.order}
+              value={order}
+              onChange={setOrder}
+              options={[
+                { value: "rank", label: t.market.orderRank },
+                { value: "speedup", label: t.market.orderSpeedup },
+                { value: "outlier", label: t.market.orderOutlier },
+              ]}
+              className="h-9"
+            />
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <Switch checked={hideSeen} onCheckedChange={setHideSeen} />
               {t.browse.hideSeen}
@@ -201,6 +240,13 @@ export default function MarketPage() {
             />
           </div>
         </div>
+        <RisingTopics
+          data={rising.data}
+          countryName={t.market.countries[country] ?? country}
+          tag={tag}
+          onTag={setTag}
+        />
+        {tag && <p className="text-sm font-medium">{t.market.showing(tag)}</p>}
         {market.isLoading ? (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
             {Array.from({ length: 8 }, (_, i) => (

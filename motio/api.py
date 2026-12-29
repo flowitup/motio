@@ -386,6 +386,15 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
+    @app.get("/api/market/rising", dependencies=[Depends(auth)])
+    def market_rising(country: str = "FR", category: str = "0", force: bool = False):
+        """The country's rising topics (from its lists as last read) and its rising Google searches (read once an
+        hour, or now with force)."""
+        try:
+            return market.rising(country, category, force)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
     @app.post("/api/market/more", dependencies=[Depends(auth)])
     def market_more(body: MarketMoreIn):
         """The Market's endless scroll: the next videos of one list."""
