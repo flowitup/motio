@@ -174,7 +174,7 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     used only by `dub.py` · `tts.py` ElevenLabs (`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`) ·
     `captions.py` caption strips drawn with Pillow · `subtitles.py` `.srt` with French typography
   - `connector.py` + `connector_auth.py` the connector for Claude (owner, 2026-12-25: videos are made in a Claude project,
-    Motio only finds and hands them over; on a Hetzner server): an MCP server (official `mcp` SDK, Streamable HTTP) inside
+    Motio only finds and hands them over; served from the home PC through Tailscale Funnel since 2026-12-29, or a server): an MCP server (official `mcp` SDK, Streamable HTTP) inside
     the engine at `/mcp`, off by default (`CONNECTOR_ENABLED`, every connector path 404 while off). `Dispatch` sends only
     `PREFIXES` to it, so `/api` keeps the engine token. Eleven tools: `list_new_videos`, `list_trending`, `list_sources`,
     `check_sources`, `pick_video` (note, `lang` fr/de), `get_idea` (idea card with the source's subtitles as text; marks
