@@ -200,6 +200,22 @@ def list_clips(status: str = "new", watch_id: int | None = None, limit: int = 20
     return _by_hot(rows) if sort == "hot" else rows
 
 
+def count_watch_clips(wid: int) -> int:
+    with conn() as c:
+        return c.execute("SELECT COUNT(*) FROM clip WHERE watch_id = ?", (wid,)).fetchone()[0]
+
+
+def reopen_old_clips(watch_ids: list[int], limit: int) -> int:
+    """Show again, as new, the newest `limit` videos of each source that were stored as "old" when it was added."""
+    n = 0
+    with _lock, conn() as c:
+        for wid in watch_ids:
+            n += c.execute("UPDATE clip SET status='new' WHERE id IN (SELECT id FROM clip WHERE watch_id=? AND "
+                           "status='old' ORDER BY pubdate IS NULL, pubdate DESC, first_seen DESC LIMIT ?)",
+                           (wid, limit)).rowcount
+    return n
+
+
 def list_watch_clips(wid: int, limit: int = 300) -> list[dict]:
     """Every video seen from one source, whatever its status, newest upload first (no upload time: last)."""
     sql = (f"{_SELECT} WHERE clip.watch_id = ? "
@@ -380,6 +396,28 @@ def market_save(key: str, rows: list[dict] | None, error: str | None) -> None:
         c.executemany("INSERT OR IGNORE INTO market_rank (key, clip_id, rank, prev_rank) VALUES (?, ?, ?, ?)",
                       [(key, r["id"], r.get("rank") or i, before.get(r["id"]) if before else (r.get("rank") or i))
                        for i, r in enumerate(rows, 1)])
+
+
+def market_append(key: str, rows: list[dict]) -> None:
+    """More videos at the end of a list (the Market's endless scroll): ranks go on after the last; none counts as new
+    on the list or moved."""
+    if not rows:
+        return
+    now = time.time()
+    keys = ("id", "watch_id", "site", "url", "title", "uploader", "duration", "views", "thumbnail", "likes",
+            "comments", "pubdate", "category", "rank")
+    with _lock, conn() as c:
+        last = c.execute("SELECT COALESCE(MAX(rank), 0) FROM market_rank WHERE key=?", (key,)).fetchone()[0]
+        c.executemany(f"INSERT OR IGNORE INTO clip ({', '.join(keys)}, status, first_seen) "
+                      f"VALUES ({', '.join(':' + k for k in keys)}, 'market', :now)",
+                      [{**{k: r.get(k) for k in keys}, "now": now} for r in rows])
+        c.executemany("INSERT OR IGNORE INTO market_rank (key, clip_id, rank, prev_rank) VALUES (?, ?, ?, ?)",
+                      [(key, r["id"], last + i, last + i) for i, r in enumerate(rows, 1)])
+
+
+def market_ids(key: str) -> set[str]:
+    with conn() as c:
+        return {r[0] for r in c.execute("SELECT clip_id FROM market_rank WHERE key=?", (key,))}
 
 
 def market_meta(keys: list[str]) -> dict[str, dict]:

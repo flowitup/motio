@@ -1,20 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Eye, EyeOff, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Eye, EyeOff, Loader2, Pause, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ClipCard } from "@/components/clip-card";
 import { ClipFocus, ClipTile } from "@/components/clip-views";
 import { ConfirmAction } from "@/components/confirm-action";
-import { Choice, Field } from "@/components/form";
-import { Badge } from "@/components/ui/badge";
+import { EndlessFooter, useEndless } from "@/components/endless";
+import { Choice } from "@/components/form";
 import { SectionTabs } from "@/components/section-tabs";
 import { PageTitle, Segmented, TopBar } from "@/components/studio";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { VideoBrowser } from "@/components/video-browser";
 import { useApi, type Api, type Clip, type ClipStatus, type Site, type Watch, type WatchKind } from "@/lib/api";
 import { languageOptions } from "@/lib/language";
@@ -121,9 +119,11 @@ function FilterBar({ list, value, onChange }: { list: Clip[]; value: Filters; on
 const ACCOUNT_KINDS: WatchKind[] = ["account", "channel", "space", "playlist"];
 const watchName = (w: Watch) => (w.kind === "trending" ? listName(w.target) : undefined) ?? (w.name || w.target);
 
-/** Danh sách nguồn theo dõi + ô thêm nguồn. */
-function WatchesCard({ api, watches }: { api: Api; watches: Watch[] }) {
+/** The followed accounts, one row each, chosen one at a time (owner, 2026-12-29: "thiết kế lại ngay phần following, quá
+ * khó để nhìn"), with a small add form and, per row, pause / remove. */
+function AccountsPanel({ api, watches, selected, onSelect }: { api: Api; watches: Watch[]; selected: string; onSelect: (id: string) => void }) {
   const qc = useQueryClient();
+  const [adding, setAdding] = useState(false);
   const [target, setTarget] = useState("");
   const [site, setSite] = useState<Site>("youtube");
   const [removing, setRemoving] = useState<Watch | null>(null);
@@ -135,88 +135,123 @@ function WatchesCard({ api, watches }: { api: Api; watches: Watch[] }) {
   };
   const add = useMutation({
     mutationFn: () => api.addWatch({ target: target.trim(), site }),
-    onSuccess: () => {
+    onSuccess: (w) => {
       setTarget("");
+      setAdding(false);
       changed();
+      onSelect(String(w.id));
     },
   });
   const patch = useMutation({
     mutationFn: ({ id, ...body }: { id: number; enabled?: boolean }) => api.patchWatch(id, body),
     onSuccess: changed,
   });
-  const remove = useMutation({ mutationFn: (id: number) => api.deleteWatch(id), onSuccess: changed });
+  const remove = useMutation({
+    mutationFn: (id: number) => api.deleteWatch(id),
+    onSuccess: (_, id) => {
+      if (selected === String(id)) onSelect(ALL);
+      changed();
+    },
+  });
   // the error of the action tried last: an older failure of another form must not hide it, nor outlive a later success
   const latest = [add, patch, remove].reduce((a, b) => (b.submittedAt > a.submittedAt ? b : a));
   const error = latest.error;
+  const totalNew = watches.reduce((n, w) => n + (w.enabled ? w.new_count : 0), 0);
+  const open = adding || watches.length === 0;
+
+  const row = (key: string, active: boolean, body: React.ReactNode, onClick: () => void, extra?: React.ReactNode, dim = false) => (
+    <li key={key} className={cn("group flex items-center rounded-md", active ? "bg-primary/15 ring-1 ring-primary/40" : "hover:bg-muted/60", dim && "opacity-55")}>
+      <button type="button" aria-pressed={active} onClick={onClick} className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-left">
+        {body}
+      </button>
+      {extra}
+    </li>
+  );
 
   return (
-    <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <form
-        className="grid gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (target.trim()) add.mutate();
-        }}
-      >
-        <Field label={t.watches.target} hint={t.watches.hint}>
-          <Input value={target} onChange={(e) => setTarget(e.target.value)} placeholder={t.watches.placeholder} />
-        </Field>
-        <div className="flex flex-wrap items-end gap-3">
-          {!isLink && (
-            <Field label={t.watches.searchOn}>
+    <aside className="flex flex-col gap-3 md:sticky md:top-20 md:max-h-[calc(100vh-7rem)] md:self-start">
+      <div className="flex items-center justify-between">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {t.following.accounts} ({watches.length})
+        </h2>
+        <Button variant={open ? "secondary" : "ghost"} size="sm" onClick={() => setAdding(!adding)} aria-expanded={open}>
+          <Plus />
+          {t.following.add}
+        </Button>
+      </div>
+      {open && (
+        <form
+          className="grid gap-2 rounded-lg border bg-card p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (target.trim()) add.mutate();
+          }}
+        >
+          <Input value={target} onChange={(e) => setTarget(e.target.value)} placeholder={t.watches.placeholder} aria-label={t.watches.target} autoFocus={adding} />
+          <div className="flex items-center gap-2">
+            {!isLink && target.trim() && (
               <Choice
+                label={t.watches.searchOn}
                 value={site}
                 onChange={(v) => setSite(v as Site)}
                 options={[["youtube", "YouTube"], ["bilibili", "Bilibili"], ["facebook", "Facebook"], ["tiktok", t.watches.tiktokUser]]}
-                className="w-36"
+                className="h-8 min-w-0 flex-1"
               />
-            </Field>
-          )}
-          <Button type="submit" className="ml-auto" disabled={!target.trim() || add.isPending}>
-            {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />}
-            {t.watches.add}
-          </Button>
-        </div>
-      </form>
+            )}
+            <Button type="submit" size="sm" className="ml-auto" disabled={!target.trim() || add.isPending}>
+              {add.isPending ? <Loader2 className="animate-spin" /> : <Plus />}
+              {t.watches.add}
+            </Button>
+          </div>
+          <p className="text-xs leading-snug text-muted-foreground">{t.watches.hint}</p>
+        </form>
+      )}
       {error && <p className="text-sm text-destructive">{error.message}</p>}
-      {watches.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t.clips.noWatches}</p>
-      ) : (
-        <ul className="divide-y rounded-md border">
-          {watches.map((w) => (
-            <li key={w.id} className={cn("flex flex-wrap items-center gap-3 px-3 py-2", !w.enabled && "opacity-60")}>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline">{t.clips.sites[w.site]}</Badge>
-                  <Badge variant="secondary">{t.watches.kinds[w.kind]}</Badge>
-                  <Link to={`/clips/${w.id}`} className="truncate text-sm font-medium underline-offset-2 hover:underline" title={t.account.open}>
-                    {watchName(w)}
-                  </Link>
-                  {w.new_count > 0 && <span className="text-xs text-muted-foreground">{t.watches.newCount(w.new_count)}</span>}
-                </div>
-                <div className="truncate text-xs text-muted-foreground" title={w.last_error ?? undefined}>
-                  {w.last_checked ? `${t.clips.lastCheck}: ${t.age(w.last_checked)}` : t.watches.notChecked}
-                  {w.last_error && <span className="text-destructive"> · {w.last_error}</span>}
-                </div>
-              </div>
-              <label className="flex items-center gap-2 text-sm" title={t.watches.enabled}>
-                <Switch
-                  checked={w.enabled}
-                  aria-label={`${t.watches.enabled}: ${watchName(w)}`}
-                  onCheckedChange={(on) => patch.mutate({ id: w.id, enabled: on })}
-                />
-              </label>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`${t.watches.remove}: ${watchName(w)}`}
-                title={t.watches.remove}
-                onClick={() => setRemoving(w)}
-              >
-                <Trash2 />
-              </Button>
-            </li>
-          ))}
+      {watches.length > 0 && (
+        <ul className="-mx-1 space-y-0.5 overflow-y-auto px-1">
+          {row(
+            ALL,
+            selected === ALL,
+            <>
+              <span className="flex-1 truncate text-sm font-medium">{t.following.allAccounts}</span>
+              {totalNew > 0 && <NewPill n={totalNew} />}
+            </>,
+            () => onSelect(ALL),
+          )}
+          {watches.map((w) =>
+            row(
+              String(w.id),
+              selected === String(w.id),
+              <>
+                <SiteDot site={w.site} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{watchName(w)}</span>
+                  <span className={cn("block truncate text-xs", w.last_error ? "text-destructive" : "text-muted-foreground")} title={w.last_error ?? undefined}>
+                    {t.clips.sites[w.site] ?? w.site}
+                    {" · "}
+                    {w.last_error ? t.following.error : w.last_checked ? t.age(w.last_checked) : t.watches.notChecked}
+                  </span>
+                </span>
+                {w.enabled && w.new_count > 0 && <NewPill n={w.new_count} />}
+              </>,
+              () => onSelect(String(w.id)),
+              <span className="flex items-center pr-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`${w.enabled ? t.following.pause : t.following.resume}: ${watchName(w)}`}
+                  title={w.enabled ? t.following.pause : t.following.resume}
+                  onClick={() => patch.mutate({ id: w.id, enabled: !w.enabled })}
+                >
+                  {w.enabled ? <Pause /> : <Play />}
+                </Button>
+                <Button variant="ghost" size="icon-sm" aria-label={`${t.watches.remove}: ${watchName(w)}`} title={t.watches.remove} onClick={() => setRemoving(w)}>
+                  <Trash2 />
+                </Button>
+              </span>,
+              !w.enabled,
+            ),
+          )}
         </ul>
       )}
       <ConfirmAction
@@ -233,9 +268,21 @@ function WatchesCard({ api, watches }: { api: Api; watches: Watch[] }) {
           setRemoving(null);
         }}
       />
-    </CardContent>
+    </aside>
   );
 }
+
+const SITE_COLORS: Record<string, string> = {
+  youtube: "bg-red-500",
+  tiktok: "bg-cyan-400",
+  bilibili: "bg-sky-400",
+  douyin: "bg-pink-500",
+  facebook: "bg-blue-500",
+};
+const SiteDot = ({ site }: { site: string }) => <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", SITE_COLORS[site] ?? "bg-muted-foreground")} />;
+const NewPill = ({ n }: { n: number }) => (
+  <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">{n}</span>
+);
 
 /** Hide (or show again) many videos at once: all of those shown, or those under a hot threshold. */
 function BulkBar({ api, tab, list }: { api: Api; tab: ClipStatus; list: Clip[] }) {
@@ -251,15 +298,15 @@ function BulkBar({ api, tab, list }: { api: Api; tab: ClipStatus; list: Clip[] }
     },
   });
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button variant="secondary" onClick={() => run.mutate(list.map((c) => c.id))} disabled={run.isPending}>
+    <div className="flex flex-wrap items-center gap-1">
+      <Button variant="ghost" size="sm" onClick={() => run.mutate(list.map((c) => c.id))} disabled={run.isPending}>
         {run.isPending ? <Loader2 className="animate-spin" /> : tab === "hidden" ? <Eye /> : <EyeOff />}
         {tab === "hidden" ? t.clips.showAll(list.length) : t.clips.hideAll(list.length)}
       </Button>
       {tab === "new" && (
         <div className="flex items-center gap-2">
           <Select value={below} onValueChange={(v) => v != null && setBelow(v)}>
-            <SelectTrigger className="w-24" aria-label={t.clips.belowLabel}>
+            <SelectTrigger className="h-8 w-20" aria-label={t.clips.belowLabel}>
               <SelectValue>{(v: string) => `< ${v}`}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -270,7 +317,7 @@ function BulkBar({ api, tab, list }: { api: Api; tab: ClipStatus; list: Clip[] }
               ))}
             </SelectContent>
           </Select>
-          <Button variant="outline" onClick={() => run.mutate(low.map((c) => c.id))} disabled={run.isPending || !low.length}>
+          <Button variant="ghost" size="sm" onClick={() => run.mutate(low.map((c) => c.id))} disabled={run.isPending || !low.length}>
             <EyeOff />
             {t.clips.hideBelow(Number(below), low.length)}
           </Button>
@@ -283,13 +330,13 @@ function BulkBar({ api, tab, list }: { api: Api; tab: ClipStatus; list: Clip[] }
 
 type Layout = "list" | "grid" | "focus";
 const LAYOUTS: Layout[] = ["list", "grid", "focus"];
-const LAYOUT_STORE = "motio.clipsLayout";
+const LAYOUT_STORE = "motio.followingLayout"; // new key 2026-12-29: the redesign opens on the grid
 function savedLayout(): Layout {
   try {
     const v = localStorage.getItem(LAYOUT_STORE);
-    return LAYOUTS.includes(v as Layout) ? (v as Layout) : "list";
+    return LAYOUTS.includes(v as Layout) ? (v as Layout) : "grid";
   } catch {
-    return "list";
+    return "grid";
   }
 }
 
@@ -308,7 +355,6 @@ export default function ClipsPage() {
   const [tab, setTab] = useState<ClipStatus>("new");
   const [watchId, setWatchId] = useState<string>(ALL);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const [showWatches, setShowWatches] = useState<boolean | null>(null); // null = mở khi chưa có nguồn
 
   const watches = useQuery({ queryKey: ["watches"], queryFn: () => api.watches() });
   const state = useQuery({
@@ -323,7 +369,22 @@ export default function ClipsPage() {
     queryFn: () => api.clips(tab, watchId === ALL ? undefined : Number(watchId), filters.sort),
   });
   const followed = clips.data?.filter((c) => !c.watch_kind || ACCOUNT_KINDS.includes(c.watch_kind as WatchKind));
-  const shown = followed ? applyFilters(followed, filters) : undefined;
+  const filtered = followed ? applyFilters(followed, filters) : undefined;
+  // endless scroll: videos already on screen keep their place, the ones a "load more" brings go after them
+  const order = useRef({ key: "", at: new Map<string, number>() });
+  const orderKey = `${tab}|${watchId}|${JSON.stringify(filters)}`;
+  if (order.current.key !== orderKey) order.current = { key: orderKey, at: new Map() };
+  const shown = useMemo(() => {
+    if (!filtered) return undefined;
+    const at = order.current.at;
+    for (const c of filtered) if (!at.has(c.id)) at.set(c.id, at.size);
+    return [...filtered].sort((a, b) => at.get(a.id)! - at.get(b.id)!);
+  }, [filtered]);
+  const endless = useEndless(async () => {
+    const r = await api.moreWatchVideos(watchId === ALL ? undefined : Number(watchId));
+    await Promise.all([qc.invalidateQueries({ queryKey: ["clips"] }), qc.invalidateQueries({ queryKey: ["watches"] })]);
+    return { added: r.added };
+  }, `${watchId}|${tab}`);
 
   // Kiểm tra xong → tải lại nguồn và video.
   useEffect(() => {
@@ -339,9 +400,10 @@ export default function ClipsPage() {
   });
 
   const list = (watches.data ?? []).filter((w) => ACCOUNT_KINDS.includes(w.kind));
-  const open = showWatches ?? (watches.isSuccess && list.length === 0);
   const last = state.data?.last_watch_result;
   const errors = Object.keys(last?.errors ?? {}).length;
+
+  const current = list.find((w) => String(w.id) === watchId);
 
   return (
     <>
@@ -349,112 +411,86 @@ export default function ClipsPage() {
         <PageTitle>{t.nav.discover}</PageTitle>
         <SectionTabs section="discover" />
         <div className="ml-auto flex flex-wrap items-center gap-3">
-          <Select value={watchId} onValueChange={(v) => setWatchId(v ?? ALL)}>
-            <SelectTrigger className="w-52">
-              <SelectValue>
-                {(v: string) => {
-                  const w = list.find((x) => String(x.id) === v);
-                  return w ? watchName(w) : t.clips.allWatches;
-                }}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>{t.clips.allWatches}</SelectItem>
-              {list.map((w) => (
-                <SelectItem key={w.id} value={String(w.id)}>
-                  {watchName(w)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <span className="hidden text-xs text-muted-foreground lg:inline" title={state.data?.refresh_every_min ? t.clips.autoCheck(state.data.refresh_every_min) : t.clips.manualCheck}>
+            {t.clips.lastCheck}: {t.age(state.data?.last_watch)}
+            {state.data?.next_watch ? ` · ${t.clips.next} ${t.clock(state.data.next_watch)}` : ""}
+          </span>
           <Button onClick={() => check.mutate()} disabled={watching || check.isPending || list.length === 0}>
             {watching ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             {watching ? t.clips.checking : t.clips.check}
           </Button>
         </div>
       </TopBar>
-      <div className="mx-auto max-w-5xl space-y-5 p-6">
+      <div className="mx-auto grid max-w-[1600px] gap-6 p-6 md:grid-cols-[17rem_minmax(0,1fr)]">
+        <AccountsPanel api={api} watches={list} selected={watchId} onSelect={setWatchId} />
 
-        <p className="text-sm text-muted-foreground">
-          {t.clips.lastCheck}: {t.age(state.data?.last_watch)}
-          {" · "}
-          {state.data?.refresh_every_min ? (
-            <>
-              {t.clips.autoCheck(state.data.refresh_every_min)}
-              {state.data.next_watch && ` (${t.clips.next} ${t.clock(state.data.next_watch)})`}
-            </>
-          ) : (
-            t.clips.manualCheck
-          )}
-          {last?.new !== undefined && ` · ${t.clips.found(last.new)}`}
-          {last?.error && <span className="text-destructive"> · {t.clips.checkError}: {last.error}</span>}
-          {errors > 0 && <span className="text-destructive"> · {t.clips.checkError}: {errors}</span>}
-        </p>
-
-        <Card className={cn(!open && "gap-0 pb-0")}>
-          <CardHeader>
-            <CardTitle>
-              {t.watches.title} ({list.length})
-            </CardTitle>
-            <CardAction>
-              <Button variant="ghost" size="icon" aria-expanded={open} aria-label={t.watches.title} onClick={() => setShowWatches(!open)}>
-                <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
-              </Button>
-            </CardAction>
-          </CardHeader>
-          {open && (
-            <>
-              <WatchesCard api={api} watches={list} />
-            </>
-          )}
-        </Card>
-
-        <div className="flex items-end gap-1 border-b">
-          {TABS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={tab === s}
-              onClick={() => setTab(s)}
-              className={cn(
-                "-mb-px border-b-2 px-3 py-2 text-sm transition-colors",
-                tab === s ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground",
+        <section className="min-w-0 space-y-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h2 className="min-w-0 truncate text-lg font-semibold">
+              {current ? (
+                <Link to={`/clips/${current.id}`} className="underline-offset-4 hover:underline" title={t.account.open}>
+                  {watchName(current)}
+                </Link>
+              ) : (
+                t.following.allAccounts
               )}
-            >
-              {t.clips.tabs[s]}
-            </button>
-          ))}
-          <Segmented
-            label={t.clips.layout}
-            value={layout}
-            onChange={setLayout}
-            options={LAYOUTS.map((v) => ({ value: v, label: t.clips.layouts[v] }))}
-            className="mb-1 ml-auto h-8"
-          />
-        </div>
+            </h2>
+            <div className="flex items-center gap-1 rounded-lg bg-muted/50 p-0.5">
+              {TABS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={tab === s}
+                  onClick={() => setTab(s)}
+                  className={cn("rounded-md px-3 py-1 text-sm transition-colors", tab === s ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {t.clips.tabs[s]}
+                  {s === "new" && !!followed && tab === "new" ? ` (${followed.length})` : ""}
+                </button>
+              ))}
+            </div>
+            <Segmented
+              label={t.clips.layout}
+              value={layout}
+              onChange={setLayout}
+              options={LAYOUTS.map((v) => ({ value: v, label: t.clips.layouts[v] }))}
+              className="ml-auto h-8"
+            />
+          </div>
+          {(last?.error || errors > 0 || current?.last_error) && (
+            <p className="text-sm text-destructive">
+              {t.clips.checkError}: {current?.last_error ?? last?.error ?? errors}
+            </p>
+          )}
 
-        {clips.error && <p className="text-sm text-destructive">{clips.error.message}</p>}
-        {!!followed?.length && <FilterBar list={followed} value={filters} onChange={setFilters} />}
-        {!!shown?.length && <BulkBar key={tab} api={api} tab={tab} list={shown} />}
-        <div className={cn(layout === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4" : "space-y-3")}>
-          {clips.isLoading && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28 w-full rounded-xl" />)}
-          {followed?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.clips.empty[tab]}</p>}
-          {!!followed?.length && shown?.length === 0 && <p className="py-12 text-center text-muted-foreground">{t.feed.noMatch}</p>}
-          {layout === "list" && shown?.map((c) => <ClipCard key={c.id} api={api} clip={c} />)}
-          {layout === "grid" && tab === "hidden" && shown?.map((c) => <ClipTile key={c.id} api={api} clip={c} />)}
-        </div>
-        {layout === "focus" && tab === "hidden" && !!shown?.length && <ClipFocus key={`${tab}-${watchId}-${JSON.stringify(filters)}`} api={api} list={shown} />}
-        {layout !== "list" && tab === "new" && !!shown?.length && (
-          <div className="space-y-3">
+          {clips.error && <p className="text-sm text-destructive">{clips.error.message}</p>}
+          {!!followed?.length && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card/50 px-3 py-2">
+              <FilterBar list={followed} value={filters} onChange={setFilters} />
+              {!!shown?.length && <BulkBar key={tab} api={api} tab={tab} list={shown} />}
+            </div>
+          )}
+          <div className={cn(layout === "grid" && tab === "hidden" ? "grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3" : "space-y-3")}>
+            {clips.isLoading && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28 w-full rounded-xl" />)}
+            {list.length === 0 && watches.isSuccess && <p className="py-16 text-center text-muted-foreground">{t.following.start}</p>}
+            {list.length > 0 && followed?.length === 0 && <p className="py-16 text-center text-muted-foreground">{t.clips.empty[tab]}</p>}
+            {!!followed?.length && shown?.length === 0 && <p className="py-16 text-center text-muted-foreground">{t.feed.noMatch}</p>}
+            {layout === "list" && shown?.map((c) => <ClipCard key={c.id} api={api} clip={c} />)}
+            {layout === "grid" && tab === "hidden" && shown?.map((c) => <ClipTile key={c.id} api={api} clip={c} />)}
+          </div>
+          {layout === "focus" && tab === "hidden" && !!shown?.length && <ClipFocus key={`${tab}-${watchId}-${JSON.stringify(filters)}`} api={api} list={shown} />}
+          {layout !== "list" && tab === "new" && !!shown?.length && (
             <VideoBrowser
               key={`${watchId}-${JSON.stringify(filters)}`}
               api={api}
               groups={[{ key: "followed", clips: shown }]}
               mode={layout === "grid" ? "grid" : "quick"}
               hideSeen={false}
+              onNearEnd={endless.run}
             />
-          </div>
-        )}
+          )}
+          {tab === "new" && list.length > 0 && followed && !(layout === "focus" && shown?.length) && <EndlessFooter endless={endless} />}
+        </section>
       </div>
     </>
   );

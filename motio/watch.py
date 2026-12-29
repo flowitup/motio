@@ -30,6 +30,8 @@ TRENDING_TAKE = 20  # bảng xếp hạng mới thêm: hiện 20 video đầu b�
 PER_LIST = 15  # mỗi lần kiểm tra đọc tối đa 15 mục đầu của mỗi danh sách
 MAX_DETAILS = 20  # số trang video tối đa đọc thêm mỗi lượt (Bilibili chỉ trả link, không có tiêu đề)
 MAX_WATCHES = 50
+MORE_STEP = 20  # Following's endless scroll: read this many older videos of an account each time
+MORE_MAX = 300  # nor deeper than this
 YT_TABS = ("videos", "shorts")  # kênh YouTube: theo dõi cả video thường và Shorts
 # Tìm kiếm YouTube đã bỏ sắp xếp theo ngày: lọc "tải lên tháng này" + chỉ video (tuần này hay trả về rỗng)
 YT_THIS_MONTH = "EgQIBBAB"
@@ -279,17 +281,19 @@ def _short(e: Exception, site: str) -> str:
     return msg[:300]
 
 
-def check(w: dict) -> dict:
-    """Đọc lại một nguồn, lưu video chưa thấy. Lần đầu: 10 video mới nhất mỗi danh sách, phần còn lại = đã thấy."""
+def check(w: dict, depth: int | None = None) -> dict:
+    """Đọc lại một nguồn, lưu video chưa thấy. Lần đầu: 10 video mới nhất mỗi danh sách, phần còn lại = đã thấy.
+    `depth`: read the `depth` newest of each list instead (see `more`), and every unseen one is new."""
     if w["site"] in DROPPED:  # one added while the engine runs (db deletes them at start): say so
         error = tr(DROPPED_SITE, site=w["site"].capitalize())
         db.update_watch(w["id"], last_error=error)
         return {"new": [], "error": error}
-    first = not w["last_checked"]
+    first = not w["last_checked"] and not depth
+    n = depth or PER_LIST
     found: dict[str, dict] = {}
     owner, errors, ok = None, [], False
     dates: dict[str, float] = {}
-    if w["kind"] == "trending":
+    if w["kind"] == "trending" and not depth:
         try:
             batch = FEEDS.get(w["site"], trending).fetch(w["target"])
         except (trending.TrendingError, douyin_feed.FeedError, ValueError) as e:
@@ -300,14 +304,14 @@ def check(w: dict) -> dict:
                 found[c["id"]] = {**c, "watch_id": w["id"], "status": "old" if first and i >= TRENDING_TAKE else "new"}
     if w["kind"] == "account":
         try:
-            owner, batch = accounts.fetch(w["site"], accounts.split(w["target"])[1], PER_LIST * 2)
+            owner, batch = accounts.fetch(w["site"], accounts.split(w["target"])[1], depth or PER_LIST * 2)
         except (accounts.AccountError, TypeError, ValueError) as e:
             errors.append(str(e)[:300])
         else:
             ok = True
             for i, c in enumerate(batch):
                 found[c["id"]] = {**c, "watch_id": w["id"], "status": "old" if first and i >= FIRST_TAKE else "new"}
-    if (w["site"], w["kind"]) in BROWSER_SOURCES:
+    if (w["site"], w["kind"]) in BROWSER_SOURCES and not depth:  # a page read in Chrome only shows its top
         read = {("facebook", "search"): facebook.search_videos, ("facebook", "channel"): facebook.page_videos,
                 ("tiktok", "search"): tiktok.tag_videos}[(w["site"], w["kind"])]
         try:
@@ -320,7 +324,7 @@ def check(w: dict) -> dict:
                 found[c["id"]] = {**c, "status": "old" if first and i >= FIRST_TAKE else "new"}
     for url in _urls(w):
         try:
-            with YoutubeDL(_opts(w["site"], PER_LIST)) as y:
+            with YoutubeDL(_opts(w["site"], n)) as y:
                 info = y.extract_info(url, download=False) or {}
         except Exception as e:
             errors.append(_short(e, w["site"]))
@@ -332,7 +336,7 @@ def check(w: dict) -> dict:
             owner = owner or info.get("channel") or info.get("uploader") or info.get("title")
             if w["site"] == "tiktok" and owner and not owner.startswith("@"):
                 owner = f"@{owner}"  # a TikTok list has no uploader: its title is the handle
-        batch = [c for c in (_clip(e, w, owner) for e in _entries(info)[:PER_LIST]) if c]
+        batch = [c for c in (_clip(e, w, owner) for e in _entries(info)[:n]) if c]
         for i, c in enumerate(batch):
             c["status"] = "old" if first and i >= FIRST_TAKE else "new"
             if c["id"] not in found or c["status"] == "new":
@@ -360,6 +364,29 @@ def check(w: dict) -> dict:
         fields["name"] = owner
     db.update_watch(w["id"], **fields)
     return {"new": [c["id"] for c in fresh if c["status"] == "new"], "error": fields["last_error"]}
+
+
+def more(ids: list[int] | None = None, step: int = MORE_STEP) -> dict:
+    """Older videos of followed accounts, for the Following page's endless scroll (owner, 2026-12-29: "tôi cần cứ kéo
+    xuống (scroll down) thì load liên tục như douyin top pick"). Each account (`ids`, else every enabled account) is
+    read `step` videos deeper than what is stored from it; unseen ones are stored as new, and videos stored as "old"
+    when it was added are shown again first. {"added": n, "errors": {id: text}}."""
+    watches = [w for w in db.list_watches() if w["kind"] in ACCOUNT_KINDS
+               and (w["id"] in ids if ids is not None else w["enabled"])]
+    added, errors = db.reopen_old_clips([w["id"] for w in watches], step), {}
+
+    def one(w: dict) -> list[str]:
+        if (w["site"], w["kind"]) in BROWSER_SOURCES:  # a Facebook Page shows its top only
+            return []
+        r = check(w, depth=min(db.count_watch_clips(w["id"]) + step, MORE_MAX))
+        if r["error"]:
+            errors[w["id"]] = r["error"]
+        return r["new"]
+
+    if not added:
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            added = sum(len(x) for x in ex.map(one, watches))
+    return {"added": added, "errors": errors}
 
 
 def _resting(w: dict, now: float) -> bool:

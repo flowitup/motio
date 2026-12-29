@@ -306,6 +306,11 @@ export function makeApi(url: string, token: string) {
       call<Watch>("PATCH", `/api/watches/${id}`, body),
     deleteWatch: (id: number) => call<{ deleted: number }>("DELETE", `/api/watches/${id}`),
     checkWatches: () => call<{ started: boolean }>("POST", "/api/watches/check"),
+    /** Following's endless scroll: older videos of one account, or of every enabled one. */
+    moreWatchVideos: (watchId?: number) =>
+      call<{ added: number; errors: Record<string, string> }>("POST", "/api/watches/more", watchId ? { watch_id: watchId } : {}),
+    /** The Market's endless scroll: the next videos of one list. */
+    marketMore: (key: string) => call<{ added: number; end: boolean }>("POST", "/api/market/more", { key }),
     scanOptions: () => call<ScanOptions>("GET", "/api/scan/options"),
     marketOptions: () => call<MarketOptions>("GET", "/api/market/options"),
     market: (country: string, category = "0", force = false) =>

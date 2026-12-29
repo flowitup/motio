@@ -135,7 +135,10 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     owner, 2026-12-29: "phần đang theo dõi bây giờ tập trung là theo dõi account trên các nền tảng, vì nó duplicate với
     douyin và bilibili ở phần thị trường", and on the card "Chỉ còn tài khoản"): a followed list (kind `trending`) and a
     saved search (kind `search`) are no longer in the round nor shown, the Market shows the lists and Scan searches
-    keywords; `POST /api/watches` refuses them; saved rows stay in the database and `check_all([id])` still reads one
+    keywords; `POST /api/watches` refuses them; saved rows stay in the database and `check_all([id])` still reads one.
+    Following's endless scroll: `POST /api/watches/more {watch_id?}` → `watch.more` shows again the videos stored as
+    "old" when an account was added, then reads each account `MORE_STEP` (20) videos deeper than it holds (`check(w,
+    depth=…)`, 300 at most; a Facebook Page has no more), storing them as new
   - `market.py` + `youtube_api.py` the Feed's Market (owner, 2026-12-28: "phải lấy các video trending, xu hướng từ các
     nguồn như Youtube, bilibili, Tiktok, Facebook reels để đánh giá được thị trường", "phải chia theo quốc gia nữa nhá"):
     one country at a time (`COUNTRIES` FR, DE, VN, US, CN), each a few lists keyed `<site>:<country>[:<category>]`:
@@ -150,7 +153,12 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     `REST` (3 h) or on "Refresh"; `db.market_save` keeps the ranked list (`market`, `market_rank`) and the rank each
     video had at the read before, so the app shows new and climbing videos (the first read shows none as moved); a
     failed read keeps the last list and its error. New videos are stored with status `market`, so they stay out of
-    Following's "New". `GET /api/market/options`, `GET /api/market?country=&category=&force=`. `youtube_api.search` is
+    Following's "New". `GET /api/market/options`, `GET /api/market?country=&category=&force=`. Endless scroll (owner,
+    2026-12-29: "tôi cần cứ kéo xuống (scroll down) thì load liên tục như douyin top pick", "cả ở phần thị trường
+    nữa"): `POST /api/market/more {key}` → `market.more` appends the next videos to one list (`db.market_append`,
+    ranks go on, none counts as new or moved): YouTube deeper into its chart (200 at most), Bilibili its next popular
+    page, Douyin 精选 another round of its feed; TikTok and Facebook have no more; a list holds 300 at most and the
+    next scheduled read starts it over. `youtube_api.search` is
     the YouTube keyword search in one country (`search.list regionCode= relevanceLanguage=`, 100 units), which Scan uses
     when a key is set. The key goes in the query string to googleapis.com only; an error carries Google's reason, never
     the URL

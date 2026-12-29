@@ -198,6 +198,12 @@ const en = {
     rankUp: (n: number) => `Up ${n} since the last read`,
     rankDown: (n: number) => `Down ${n} since the last read`,
   },
+  endless: {
+    loading: "Loading more videos…",
+    end: "That's all this source has.",
+    nothingNew: "Nothing new this time.",
+    more: "Load more",
+  },
   browse: {
     grid: "Grid",
     quick: "Quick view",
@@ -211,6 +217,15 @@ const en = {
     openBrowser: "Open in browser",
     allDone: "Nothing left here: every video was skipped or seen. Turn off “Hide seen” to see them again.",
     position: (i: number, n: number) => `${i} / ${n}`,
+  },
+  following: {
+    accounts: "Accounts",
+    allAccounts: "All accounts",
+    add: "Add",
+    pause: "Pause this account",
+    resume: "Follow again",
+    error: "check failed",
+    start: "Follow an account: press Add and paste a channel, playlist or account link.",
   },
   clips: {
     layout: "Layout",
@@ -753,6 +768,12 @@ const vi: Messages = {
     rankUp: (n: number) => `Lên ${n} hạng từ lần đọc trước`,
     rankDown: (n: number) => `Xuống ${n} hạng từ lần đọc trước`,
   },
+  endless: {
+    loading: "Đang tải thêm video…",
+    end: "Nguồn này hết video rồi.",
+    nothingNew: "Lần này không có video mới.",
+    more: "Tải thêm",
+  },
   browse: {
     grid: "Lưới",
     quick: "Xem nhanh",
@@ -766,6 +787,15 @@ const vi: Messages = {
     openBrowser: "Mở trong trình duyệt",
     allDone: "Hết video: mọi video ở đây đã bỏ qua hoặc đã xem. Tắt “Ẩn video đã xem” để xem lại.",
     position: (i: number, n: number) => `${i} / ${n}`,
+  },
+  following: {
+    accounts: "Tài khoản",
+    allAccounts: "Tất cả tài khoản",
+    add: "Thêm",
+    pause: "Tạm dừng tài khoản này",
+    resume: "Theo dõi lại",
+    error: "kiểm tra lỗi",
+    start: "Theo dõi một tài khoản: bấm Thêm rồi dán link kênh, playlist hoặc tài khoản.",
   },
   clips: {
     layout: "Bố cục",

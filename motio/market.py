@@ -24,6 +24,10 @@ COUNTRIES = ("FR", "DE", "VN", "US", "CN")  # owner's plan 2026-12-28; more can 
 LANGUAGE = {"FR": "fr", "DE": "de", "VN": "vi", "US": "en", "CN": "zh"}  # a scan in that country keeps this language
 REST = 3 * 3600
 TAKE = 50
+MORE_STEP = 50  # the endless scroll reads this many more videos of a list each time
+MORE_MAX = 300  # a list never holds more
+YOUTUBE_MAX = 200  # YouTube's most popular chart has at most 200 videos
+BILIBILI_PAGES = 10  # Bilibili's popular list: 50 a page
 FACEBOOK = "facebook:reels"
 CHINA = ["douyin:featured", "bilibili:popular"]  # the same lists whatever the country
 
@@ -117,6 +121,46 @@ def view(country: str, category: str = "0", force: bool = False, now: float | No
         with _lock:
             busy = k in _reading
         out.append({"key": k, "site": k.split(":")[0], "checked_at": m.get("checked_at"), "error": m.get("error"),
-                    "reading": busy, "videos": db.market_clips(k, TAKE)})
+                    "reading": busy, "videos": db.market_clips(k, MORE_MAX)})
     return {"country": check_country(country), "category": category, "lists": out,
             "reading": any(x["reading"] for x in out)}
+
+
+def more(key: str) -> dict:
+    """The next videos of one list, after those it holds, for the Market's endless scroll (owner, 2026-12-29: "tôi cần
+    cứ kéo xuống (scroll down) thì load liên tục như douyin top pick", "cả ở phần thị trường nữa"). YouTube reads
+    deeper into its chart (200 at most), Bilibili its next popular page, Douyin's 精选 another round of its feed (new
+    picks each time). TikTok (3 hashtags for a visitor) and Facebook (one page of Reels) have no more.
+    {"added": n, "end": bool}; the source's own error is raised."""
+    site, _, rest = key.partition(":")
+    country, _, category = rest.partition(":")
+    have = db.market_ids(key)
+    if site not in ("youtube", "bilibili", "douyin") or len(have) >= MORE_MAX:
+        return {"added": 0, "end": True}
+    with _lock:
+        if key in _reading:  # a read of the whole list is on: it brings its own videos
+            return {"added": 0, "end": False}
+        _reading.add(key)
+    try:
+        end = False
+        if site == "youtube":
+            take = min(len(have) + MORE_STEP, YOUTUBE_MAX)
+            rows = youtube_api.most_popular(check_country(country), category or "0", take)
+            end = take >= YOUTUBE_MAX or len(rows) < take
+        elif key == "bilibili:popular":
+            rows = []
+            for page in range(2, BILIBILI_PAGES + 1):  # the first page unread yet (most of a page may be left out)
+                rows = trending.fetch(f"{trending.PREFIX}{trending.POPULAR}", TAKE, page)
+                if not rows or any(r["id"] not in have for r in rows):
+                    break
+            end = not rows or page == BILIBILI_PAGES
+        elif key == "douyin:featured":
+            rows = douyin_feed.fetch(douyin_feed.FEATURED, MORE_STEP)
+        else:
+            return {"added": 0, "end": True}
+        fresh = [r for r in rows if r["id"] not in have][:MORE_MAX - len(have)]
+        db.market_append(key, fresh)
+        return {"added": len(fresh), "end": end or not fresh and site != "douyin"}
+    finally:
+        with _lock:
+            _reading.discard(key)

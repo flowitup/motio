@@ -9,6 +9,7 @@ import { FilterChip, PageTitle, Segmented, TopBar } from "@/components/studio";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { EndlessFooter, useEndless } from "@/components/endless";
 import { VideoBrowser, saveMode, savedMode, type BrowseGroup, type BrowseMode } from "@/components/video-browser";
 import { useApi, type MarketList } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -123,6 +124,13 @@ export default function MarketPage() {
   const reading = !!market.data?.reading;
   const one = lists.find((l) => l.key.split(":")[0] === site);
   const chosen = site === ALL ? lists : one ? [one] : lists;
+  // endless scroll on one platform's list (the overview of all shows a few each, with "See all")
+  const endless = useEndless(async () => {
+    if (!one) return { added: 0, end: true };
+    const r = await api.marketMore(one.key);
+    await qc.invalidateQueries({ queryKey: ["market", country, category] });
+    return r;
+  }, `${country}:${category}:${site}`);
   const groups: BrowseGroup[] = chosen.map((l) => ({
     key: l.key,
     header: (
@@ -202,7 +210,17 @@ export default function MarketPage() {
         ) : market.error ? (
           <p className="text-sm text-destructive">{market.error.message}</p>
         ) : (
-          <VideoBrowser key={`${country}:${category}:${site}`} api={api} groups={groups} mode={mode} hideSeen={hideSeen} />
+          <>
+            <VideoBrowser
+              key={`${country}:${category}:${site}`}
+              api={api}
+              groups={groups}
+              mode={mode}
+              hideSeen={hideSeen}
+              onNearEnd={one && !one.reading ? endless.run : undefined}
+            />
+            {one && !one.reading && !!one.videos.length && mode === "grid" && <EndlessFooter endless={endless} />}
+          </>
         )}
       </div>
     </>
