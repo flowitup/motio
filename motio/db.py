@@ -42,6 +42,14 @@ CREATE TABLE IF NOT EXISTS clip_views (  -- a video's view count at each read (m
 CREATE TABLE IF NOT EXISTS channel_base (  -- a channel's typical views: median of its recent videos (motio/growth.py)
   channel TEXT PRIMARY KEY, median REAL, n INTEGER, checked_at REAL
 );
+CREATE TABLE IF NOT EXISTS scan_run (  -- a finished scan of the Scan screen (motio/scan_history.py), its rows as JSON
+  id TEXT PRIMARY KEY, site TEXT, mode TEXT, lines TEXT, query TEXT, status TEXT, total INTEGER, read INTEGER,
+  rows TEXT, errors TEXT, params TEXT, created_at REAL, finished_at REAL
+);
+CREATE INDEX IF NOT EXISTS scan_run_query ON scan_run (site, mode, query, created_at);
+CREATE TABLE IF NOT EXISTS word_tr (  -- a keyword translated by Claude Haiku (motio/zh.py): asked once, kept
+  src TEXT, lang TEXT, out TEXT, at REAL, PRIMARY KEY (src, lang)
+);
 CREATE TABLE IF NOT EXISTS connector_client (  -- OAuth client của connector MCP (motio/connector_auth.py)
   client_id TEXT PRIMARY KEY, data TEXT, created_at REAL
 );
@@ -64,7 +72,8 @@ NEW_COLUMNS = {"clip": {"likes": "INTEGER", "pubdate": "REAL", "category": "TEXT
                         "picked_at": "REAL", "comments": "INTEGER", "pick_note": "TEXT", "target_lang": "TEXT",
                         "taken_at": "REAL", "done_at": "REAL", "done_url": "TEXT", "seen_at": "REAL",
                         # growth (motio/growth.py): "<site>:<channel id>", its followers, the source's own tags (JSON)
-                        "channel_id": "TEXT", "followers": "INTEGER", "tags": "TEXT"},
+                        "channel_id": "TEXT", "followers": "INTEGER", "tags": "TEXT",
+                        "saved_at": "REAL"},  # "Save for later": kept in the Saved tab, not handed to Content
                }
 LANGS = ("fr", "de")  # languages Content makes videos in: French first (owner, 2026-12-28)
 PICK_STATES = ("waiting", "taken", "done")
@@ -263,6 +272,18 @@ def set_clip_picked(cid: str, picked: bool, note: str | None = None, lang: str |
         else:
             c.execute("UPDATE clip SET picked_at=NULL, pick_note=NULL, target_lang=NULL, taken_at=NULL, done_at=NULL, "
                       "done_url=NULL WHERE id=?", (cid,))
+
+
+def set_clip_saved(cid: str, saved: bool) -> None:
+    """Saved for later (the Saved tab), or not any more: nothing is handed to Content."""
+    with _lock, conn() as c:
+        c.execute("UPDATE clip SET saved_at=? WHERE id=?", (time.time() if saved else None, cid))
+
+
+def list_saved_clips(limit: int = 300) -> list[dict]:
+    """Videos saved for later, last saved first."""
+    with conn() as c:
+        return _rows(c, f"{_SELECT} WHERE clip.saved_at IS NOT NULL ORDER BY clip.saved_at DESC LIMIT ?", (limit,))
 
 
 def set_clip_taken(cid: str) -> None:

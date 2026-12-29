@@ -1,0 +1,118 @@
+"""Settings → App & engine → Tools: what the dub and the downloads need on this machine, checked in one place (owner,
+2026-12-29, from Poiiky's "Quản lý Model AI"): FFmpeg and FFprobe (path and version), the JavaScript runtime yt-dlp
+needs for YouTube, Google Chrome (TikTok, Facebook, Douyin pages), the Whisper model, the MDX-Net model that separates
+the voice from the music, and the GPU. "Download models now" fetches the two models before the first dub instead of
+during it. Nothing is installed outside Motio's own data and cache folders.
+"""
+import subprocess
+import threading
+import time
+
+from . import asr, config, separate
+
+_lock = threading.Lock()
+_fetch: dict = {"status": "idle", "message": None, "error": None, "at": None}
+
+
+def _version(path: str | None, flag: str = "-version") -> str | None:
+    if not path:
+        return None
+    try:
+        out = subprocess.run([path, flag], capture_output=True, text=True, timeout=15,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    line = (out.stdout or out.stderr or "").strip().splitlines()
+    return line[0][:120] if line else None
+
+
+def _whisper_repo() -> tuple[str, str]:
+    """(engine, Hugging Face repo or faster-whisper name) of the model the dub uses."""
+    return asr.engine_name(), asr.model_name()
+
+
+def whisper_ready() -> bool:
+    engine, name = _whisper_repo()
+    try:
+        if engine == "mlx-whisper":
+            from huggingface_hub import snapshot_download
+            snapshot_download(name, local_files_only=True)
+        else:
+            from faster_whisper.utils import download_model
+            download_model(name, local_files_only=True)
+        return True
+    except Exception:
+        return False
+
+
+def gpu() -> dict:
+    """{"kind": "cuda" | "metal" | None, "name"}: what Whisper can run on."""
+    if config.IS_APPLE_SILICON:
+        return {"kind": "metal", "name": "Apple Silicon"}
+    device, _ = asr.faster_device()
+    if device == "cuda":
+        return {"kind": "cuda", "name": "NVIDIA CUDA"}
+    return {"kind": None, "name": None}
+
+
+def check() -> dict:
+    """Every tool's state now. Each: {ok, path, version, note}."""
+    ffmpeg = config.find("ffmpeg")
+    ffprobe = config.find("ffprobe")
+    js = next(iter(config.js_runtimes().items()), (None, {}))
+    try:
+        from . import chrome
+        browser = chrome.find()
+    except Exception:
+        browser = None
+    engine, name = _whisper_repo()
+    g = gpu()
+    with _lock:
+        fetch = dict(_fetch)
+    return {
+        "ffmpeg": {"ok": bool(ffmpeg), "path": ffmpeg, "version": _version(ffmpeg)},
+        "ffprobe": {"ok": bool(ffprobe), "path": ffprobe, "version": _version(ffprobe)},
+        "js_runtime": {"ok": bool(js[0]), "path": js[1].get("path"), "version": _version(js[1].get("path"),
+                                                                                         "--version"),
+                       "name": js[0]},
+        "chrome": {"ok": bool(browser), "path": str(browser) if browser else None},
+        "whisper": {"ok": whisper_ready(), "engine": engine, "model": name},
+        "separation": {"ok": separate.model_ready(), "model": separate.MODEL_FILE,
+                       "size_mb": round(separate.MODEL_BYTES / 1e6)},
+        "gpu": {"ok": bool(g["kind"]), **g},
+        "download": fetch,
+        "checked_at": time.time(),
+    }
+
+
+def _set(**kw) -> None:
+    with _lock:
+        _fetch.update(kw, at=time.time())
+
+
+def _download() -> None:
+    try:
+        _set(status="running", message="separation", error=None)
+        separate.ensure_model()
+        engine, name = _whisper_repo()
+        _set(message="whisper")
+        if engine == "mlx-whisper":
+            from huggingface_hub import snapshot_download
+            snapshot_download(name)
+        else:
+            from faster_whisper.utils import download_model
+            download_model(name)
+        _set(status="done", message=None)
+    except Exception as e:
+        _set(status="failed", message=None, error=str(e)[:300])
+
+
+def download_models() -> dict:
+    """Fetch the Whisper and separation models in the background (once at a time)."""
+    with _lock:
+        if _fetch["status"] == "running":
+            return dict(_fetch)
+        _fetch.update(status="running", message=None, error=None, at=time.time())
+    threading.Thread(target=_download, daemon=True, name="motio-models").start()
+    with _lock:
+        return dict(_fetch)

@@ -103,6 +103,16 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   font choice (one dark look), the list and one-video layouts, Scan's platform chips and its "Scan next" button. The
   Optimize screen is drawn in the new look too. Rules: `docs/DESIGN.md`. The app icon is
   still the paper plane of 2026-11-23; a new logo is a separate choice.
+- **Six features from Poiiky's "Xưởng Video"** (owner, 2026-12-29: "Làm hết cả 6 cái", then "Phần quét phải chọn
+  platform rồi tìm, không tìm cùng 1 lúc như vậy, nếu ở platform trung quốc thì phải dịch sang tiếng trung rồi hẵng
+  quét", "có option dịch hay không", and "thêm 1 tab trending để hiện cách từ khoá đang trending trên các nền tảng"):
+  Scan chooses one platform again and reads up to 1000 videos as a numbered table (select by number, download, save or
+  pick many), with a "Translate to Chinese" switch for Douyin and Bilibili; a Scan history by platform with "Scan
+  again" and the views gained; a **Trending** screen of hot keywords (Douyin, Bilibili, Baidu, Toutiao, Google per
+  country, TikTok hashtags); quick tags (Short, Vertical, High engagement) and "Save for later" (Picked → Saved); a
+  **Downloads** screen for many links under a batch name, to Drive `Motio/<batch>/`; a **Jobs** board of every job;
+  Settings → Tools (FFmpeg, Chrome, models, GPU). Left out on purpose: Poiiky's proxy rotation, its "0% copyright"
+  merging and its algorithm screen.
 
 The sections below are the history of the video-making app. Their features were removed on 28/12/2026; the code is in
 git history before that change.

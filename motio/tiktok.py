@@ -235,6 +235,15 @@ TRENDING_SCRIPT = r"""
     return out;
   };
   for (let i = 0; i < 20 && !names().length; i++) await new Promise((r) => setTimeout(r, 500));
+  // signed in, the page lists 20 and a "View more" button adds 20 more, up to 100; a visitor gets 3 and no button
+  for (let i = 0; i < 4; i++) {
+    const more = [...document.querySelectorAll("button, div[role=button]")]
+      .find((b) => /^\s*(view more|xem thêm|voir plus|mehr anzeigen)\s*$/i.test(b.textContent || ""));
+    if (!more) break;
+    const before = names().length;
+    more.click();
+    for (let j = 0; j < 10 && names().length === before; j++) await new Promise((r) => setTimeout(r, 500));
+  }
   return {tags: names(), href: location.href};
 })()
 """
@@ -255,10 +264,17 @@ def _keep(card: dict | None, lang: str | None, since: float) -> bool:
 
 
 def trending_tags(country: str) -> list[str]:
-    """The hashtags Creative Center shows a visitor as trending in `country` (ISO code) over 7 days, in its order."""
+    """The hashtags Creative Center shows as trending in `country` (ISO code) over 7 days, in its order.
+
+    A visitor sees the top 3. With the owner's own TikTok For Business login in their cookies.txt (tiktok.com
+    cookies: Creative Center is on ads.tiktok.com) the page lists up to 100, and the script presses its own "View
+    more" button. No request of its own, no signature: what the owner's session shows (owner, 2026-12-29: "có thể dùng
+    cookie được không")."""
     country = country.upper()
+    cookies = search.site_cookies("tiktok.com")
     try:
-        answer = chrome.evaluate(TRENDING_PAGE.format(country=country), TRENDING_SCRIPT, timeout=90)
+        answer = chrome.evaluate(TRENDING_PAGE.format(country=country), TRENDING_SCRIPT, timeout=120,
+                                 cookies=cookies or None, cookie_domain="tiktok.com")
     except chrome.Missing as e:
         raise FeedError(tr("TikTok trending needs Google Chrome, Chromium or Edge installed")) from e
     except chrome.ChromeError as e:

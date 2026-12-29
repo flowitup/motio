@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from . import (
     __version__,
+    batch,
     config,
     connector,
     db,
@@ -31,15 +32,20 @@ from . import (
     drive,
     dub,
     feeds,
+    jobs,
     llm,
     market,
     optimize,
     scan,
+    scan_history,
     search,
     settings,
+    tools,
     trending,
+    trends,
     watch,
     youtube_api,
+    zh,
 )
 from .i18n import tr
 
@@ -71,6 +77,17 @@ class ScanIn(BaseModel):
     lang: str = ""  # optional: keep only titles in this language (vi, fr, de, en, zh)
     days: int = 0  # optional: keep only videos posted in the last 7, 30 or 90 days
     country: str = ""  # optional: FR, DE, VN, US, CN (a YouTube keyword uses it through the YouTube API key)
+    translate: bool = True  # Douyin, Bilibili: search a keyword in Chinese (Claude Haiku), unless False
+
+
+class BatchIn(BaseModel):
+    links: str = ""  # video links, one per line (or separated by spaces)
+    rows: list[dict] = []  # Scan rows to download
+    name: str = ""  # the batch's name: the Drive folder Motio/<name>/
+
+
+class SaveIn(BaseModel):
+    row: dict | None = None  # a Scan or Market row that is not stored yet
 
 
 class WatchPatch(BaseModel):
@@ -380,7 +397,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     def scan_start(body: ScanIn):
         try:
             return scan.start(body.site, body.mode, body.text, body.limit, body.keyword, body.lang, body.days,
-                              country=body.country)
+                              country=body.country, translate=body.translate)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
@@ -392,6 +409,88 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             raise HTTPException(404, tr("Scan not found")) from e
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
+
+    @app.get("/api/scan/history", dependencies=[Depends(auth)])
+    def scan_runs(site: str = ""):
+        """The scans kept (newest first, without their rows), with how many each platform has."""
+        return {"runs": scan_history.runs(site or None), "counts": scan_history.counts()}
+
+    @app.get("/api/scan/history/{run_id}", dependencies=[Depends(auth)])
+    def scan_run(run_id: str):
+        try:
+            return scan_history.get(run_id)
+        except KeyError:
+            raise HTTPException(404, tr("Scan not found")) from None
+
+    @app.post("/api/scan/history/{run_id}/again", status_code=202, dependencies=[Depends(auth)])
+    def scan_again(run_id: str):
+        """The same scan once more: its rows then say how many views each video gained since."""
+        try:
+            r = scan_history.get(run_id)
+        except KeyError:
+            raise HTTPException(404, tr("Scan not found")) from None
+        try:
+            return scan.start(r["site"], r["mode"], "\n".join(r["lines"]), r.get("limit") or scan.DEFAULT_LIMIT,
+                              r.get("keyword") or "", r.get("lang") or "", r.get("days") or 0,
+                              country=r.get("country") or "", translate=r.get("translate"))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.post("/api/translate/zh", dependencies=[Depends(auth)])
+    def translate_zh(body: dict):
+        """A keyword in Chinese, before a scan: shown under the search box."""
+        words = [str(w) for w in (body or {}).get("words") or []][:20]
+        try:
+            return {"words": zh.translate(words, "zh")}
+        except zh.TranslateError as e:
+            raise HTTPException(400, str(e)) from e
+
+    # ---------- trending keywords (motio/trends.py) ----------
+    @app.get("/api/keywords", dependencies=[Depends(auth)])
+    def trends_view(board: str = "douyin", country: str = "FR", force: bool = False):
+        try:
+            return trends.view(board, country, force)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.post("/api/keywords/translate", dependencies=[Depends(auth)])
+    def trends_translate(board: str = "douyin", country: str = "FR"):
+        try:
+            return trends.translate(board, country)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        except zh.TranslateError as e:
+            raise HTTPException(400, str(e)) from e
+
+    # ---------- bulk download, jobs, tools ----------
+    downloads = ThreadPoolExecutor(max_workers=3, thread_name_prefix="batch")  # a bulk download: 3 videos at once
+
+    @app.post("/api/batch", status_code=202, dependencies=[Depends(auth)])
+    def batch_start(body: BatchIn):
+        try:
+            return batch.start(body.links, body.rows, body.name,
+                               lambda cid, name: connector.start_download(cid, downloads.submit, name))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.get("/api/jobs", dependencies=[Depends(auth)])
+    def jobs_list(kind: str = "", status: str = ""):
+        return jobs.collect(kind, status)
+
+    @app.post("/api/jobs/download/{cid}/retry", dependencies=[Depends(auth)])
+    def jobs_retry(cid: str):
+        """A failed download (or Drive upload) once more."""
+        _clip(cid)
+        st = connector.fetch(cid, downloads.submit)
+        return {"download": st["status"]}
+
+    @app.get("/api/tools", dependencies=[Depends(auth)])
+    def tools_check():
+        return tools.check()
+
+    @app.post("/api/tools/models", status_code=202, dependencies=[Depends(auth)])
+    def tools_models():
+        return tools.download_models()
 
     @app.get("/api/scan/latest", dependencies=[Depends(auth)])
     def scan_latest():
@@ -530,6 +629,27 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     def drive_sign_out():
         drive.sign_out()
         return drive.status()
+
+    @app.get("/api/saved", dependencies=[Depends(auth)])
+    def saved():
+        """Saved for later: kept here, not handed to Content."""
+        return db.list_saved_clips()
+
+    @app.post("/api/clips/{cid}/save", dependencies=[Depends(auth)])
+    def save_clip(cid: str, body: SaveIn | None = None):
+        if not db.get_clip(cid):
+            row = (body.row if body else None) or {}
+            if row.get("id") != cid or not str(row.get("url") or "").startswith(("https://", "http://")):
+                raise HTTPException(404, tr("Video not found"))
+            db.insert_clips([{**row, "watch_id": None, "status": "old"}])
+        db.set_clip_saved(cid, True)
+        return _clip(cid)
+
+    @app.delete("/api/clips/{cid}/save", dependencies=[Depends(auth)])
+    def unsave_clip(cid: str):
+        _clip(cid)
+        db.set_clip_saved(cid, False)
+        return _clip(cid)
 
     @app.delete("/api/clips/{cid}/pick", dependencies=[Depends(auth)])
     def unpick_clip(cid: str):

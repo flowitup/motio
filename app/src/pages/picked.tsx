@@ -9,6 +9,7 @@ import { usePick, usePicked } from "@/components/pick-for-content";
 import { Button } from "@/components/ui/button";
 import { useBrowse, type Browse } from "@/components/use-browse";
 import { Cover } from "@/components/video-cover";
+import { VideoGrid } from "@/components/video-grid";
 import { Viewer } from "@/components/viewer";
 import { useApi, type Api, type Clip, type Lang, type PickState } from "@/lib/api";
 import { useDubFilm } from "@/lib/dub";
@@ -20,6 +21,45 @@ import { coverOf, length } from "@/lib/video";
 import { t } from "@/i18n";
 
 const STATES: PickState[] = ["waiting", "taken", "done"];
+type Tab = PickState | "saved";
+
+/** Saved for later (owner, 2026-12-29, from Poiiky): kept to look at again, nothing handed to Content. */
+function SavedTab({ api }: { api: Api }) {
+  const navigate = useNavigate();
+  const saved = useQuery({ queryKey: ["saved"], queryFn: () => api.saved() });
+  const dub = useDubFilm();
+  const browse = useBrowse(api, saved.data ?? [], { all: true });
+  if (saved.error)
+    return (
+      <div className="px-4 pb-4 min-[1140px]:pr-6 min-[1140px]:pl-5">
+        <Notice tone="danger" icon={<WarningIcon weight="bold" className="size-[18px]" />}>
+          {saved.error.message}
+        </Notice>
+      </div>
+    );
+  if (saved.isSuccess && !saved.data.length)
+    return (
+      <Empty
+        icon={<BookmarkSimpleIcon />}
+        title={t.saved.empty}
+        action={
+          <Button variant="secondary" onClick={() => navigate("/scan")}>
+            {t.nav.scan}
+          </Button>
+        }
+      >
+        {t.saved.emptyText}
+      </Empty>
+    );
+  return (
+    <>
+      <div className="px-4 pb-24 min-[1140px]:pr-6 min-[1140px]:pl-5">
+        <VideoGrid browse={browse} hero={false} byline onDub={dub} />
+      </div>
+      {browse.open && <Viewer browse={browse} onDub={dub} />}
+    </>
+  );
+}
 
 /** Where the file is: on its way, in the owner's Google Drive, or what went wrong. Nothing while there is nothing to say. */
 function FileState({ clip }: { clip: Clip }) {
@@ -154,10 +194,13 @@ function PickedRow({ api, clip, browse, driveOn, onDub, onRemove }: { api: Api; 
 export default function PickedPage() {
   const api = useApi()!;
   const navigate = useNavigate();
-  const [state, setState] = useState<PickState>("waiting");
+  const [tab, setTab] = useState<Tab>("waiting");
+  const state: PickState = tab === "saved" ? "waiting" : tab;
+  const savedList = useQuery({ queryKey: ["saved"], queryFn: () => api.saved(), staleTime: 30_000 });
   const picked = useQuery({
     queryKey: ["picked", state],
     queryFn: () => api.picked(state),
+    enabled: tab !== "saved",
     // a download is running: look again soon, to show when it is in Drive
     refetchInterval: (q) => (q.state.data?.videos.some((v) => v.download === "downloading") ? 4_000 : 30_000),
   });
@@ -176,9 +219,18 @@ export default function PickedPage() {
     <>
       <PageHead>
         <HeadRow>
-          <HeadTabs label={t.picked.label} value={state} onChange={setState} tabs={STATES.map((id) => ({ id, label: t.pick.states[id], count: counts?.[id] }))} />
+          <HeadTabs<Tab>
+            label={t.picked.label}
+            value={tab}
+            onChange={setTab}
+            tabs={[...STATES.map((id) => ({ id: id as Tab, label: t.pick.states[id], count: counts?.[id] })), { id: "saved", label: t.saved.tab, count: savedList.data?.length }]}
+          />
         </HeadRow>
       </PageHead>
+      {tab === "saved" ? (
+        <SavedTab api={api} />
+      ) : (
+      <>
       {picked.error && (
         <div className="px-4 pb-4 min-[1140px]:pr-6 min-[1140px]:pl-5">
           <Notice tone="danger" icon={<WarningIcon weight="bold" className="size-[18px]" />}>
@@ -222,6 +274,8 @@ export default function PickedPage() {
         )
       )}
       {browse.open && <Viewer browse={browse} onDub={dub} />}
+      </>
+      )}
       <ConfirmAction
         open={!!asking}
         onOpenChange={(open) => !open && setAsking(null)}

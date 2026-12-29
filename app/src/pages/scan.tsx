@@ -1,12 +1,28 @@
-import { ArrowSquareOutIcon, CheckIcon, CircleNotchIcon, FileCsvIcon, MagnifyingGlassIcon, StopIcon, UserPlusIcon, WarningIcon } from "@phosphor-icons/react";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  ArrowClockwiseIcon,
+  ArrowSquareOutIcon,
+  BookmarkSimpleIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CheckIcon,
+  CircleNotchIcon,
+  DownloadSimpleIcon,
+  FileCsvIcon,
+  MagnifyingGlassIcon,
+  PaperPlaneTiltIcon,
+  StopIcon,
+  TranslateIcon,
+  UserPlusIcon,
+  WarningIcon,
+} from "@phosphor-icons/react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { EndlessFooter, useEndless } from "@/components/endless";
-import { ActionItem, ActionMenu, Chip, ChipRow, Empty, FilterMenu, FilterPanel, Filters, HeadRow, Notice, PageHead, PanelItem, PanelTitle, SearchBox, type FilterGroup } from "@/components/page";
-import { RisingChips, RisingPanel } from "@/components/rising-searches";
+import { ActionItem, ActionMenu, Chip, ChipRow, Empty, FilterMenu, FilterPanel, Filters, HeadRow, HeadTabs, Notice, PageHead, SearchBox, type FilterGroup } from "@/components/page";
+import { ScanTable, valueOf, type TableSort } from "@/components/scan-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useBrowse } from "@/components/use-browse";
 import { GridSkeleton, VideoGrid } from "@/components/video-grid";
 import { Viewer } from "@/components/viewer";
@@ -14,43 +30,35 @@ import { useApi, type ScanJob, type ScanMode, type ScanRow, type Site } from "@/
 import { useDubFilm } from "@/lib/dub";
 import { openExternal } from "@/lib/engine";
 import { LANGUAGES } from "@/lib/language";
-import { SITES, asClip, inChina, planScans, saveCsv, siteOfLink, sitesWith } from "@/lib/scan";
-import { useGlow } from "@/lib/shell";
-import { useStableOrder } from "@/lib/stable-order";
-import { savedCountry, store } from "@/lib/store";
+import { SITES, asClip, saveCsv, siteOfLink } from "@/lib/scan";
+import { store } from "@/lib/store";
 import { holds, isLink, wordsOf } from "@/lib/text";
-import { coverOf, isTall } from "@/lib/video";
+import { isTall } from "@/lib/video";
 import { t } from "@/i18n";
 
 const BOX = "scan-box";
-const AUTO = "__country__"; // the title language follows the country; Chinese platforms keep every title
 const ANY = "__any__";
-const DAYS = 30;
 const LIMIT = 100;
-const ENOUGH = 12; // a batch that brings fewer videos than this waits for a click before the next one
+const PAGE = 50; // rows a table page shows, like Xưởng Video
+type View = "table" | "grid";
+type Tab = "results" | "history";
 
-type Sort = "hot" | "new" | "views";
-const number = (r: ScanRow, sort: Sort) => (sort === "hot" ? r.hot : sort === "new" ? r.pubdate : (r.views ?? r.likes)) ?? -1;
 const saved = (key: string, fallback: string) => store.get(`motio.scan.${key}`, fallback);
 const save = (key: string, value: string) => store.set(`motio.scan.${key}`, value);
-const savedJobs = (): string[] => {
-  try {
-    const v = JSON.parse(saved("jobs", "[]"));
-    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-};
-/** Scan's own country, else the Market's. China is not one here: its platforms have their own tabs. */
-const firstCountry = () => {
-  const c = saved("country", savedCountry());
-  return c === "CN" ? "FR" : c;
-};
+
+/** What a line asks for on one platform: an account (a link, or @name), a #hashtag, else a keyword. */
+function modeOf(text: string, modes: ScanMode[]): ScanMode | null {
+  const s = text.trim();
+  if (isLink(s) || /^@[\w.-]+$/.test(s)) return modes.includes("account") ? "account" : null;
+  if (s.startsWith("#") || s.startsWith("＃")) return modes.includes("hashtag") ? "hashtag" : modes.includes("keyword") ? "keyword" : null;
+  return modes.includes("keyword") ? "keyword" : modes.includes("hashtag") ? "hashtag" : null;
+}
 
 /**
- * Scan: one box (a keyword, a #hashtag or an account's link), then the videos found, one platform at a time. A search
- * reads the platforms of one side of the world together (YouTube, TikTok, Reels or Douyin, Bilibili); another platform
- * is read when its chip is clicked. The filters work on what was read, so they answer at once.
+ * Scan: pick one platform, then search it (owner, 2026-12-29: "phải chọn platform rồi tìm, không tìm cùng 1 lúc").
+ * Douyin and Bilibili search a keyword in Chinese, unless the switch is off. Up to 1000 videos come into a table like
+ * Poiiky's Xưởng Video (# order, cover, numbers, select a range, download the selected into one Drive folder), or a
+ * grid. Every finished scan is kept in History; scanning the same words again shows the views each video gained.
  */
 export default function ScanPage() {
   const api = useApi()!;
@@ -58,398 +66,445 @@ export default function ScanPage() {
   const navigate = useNavigate();
   const { state: arrived } = useLocation();
   const options = useQuery({ queryKey: ["scan", "options"], queryFn: () => api.scanOptions() });
-  const market = useQuery({ queryKey: ["market", "options"], queryFn: () => api.marketOptions() });
-  const [searched, setSearched] = useState(() => saved("text", "")); // what the videos below were searched with
-  const [text, setText] = useState(searched);
+  const drive = useQuery({ queryKey: ["drive"], queryFn: () => api.drive() });
   const [site, setSiteState] = useState<Site>(() => {
     const s = saved("site", "youtube") as Site;
     return SITES.includes(s) ? s : "youtube";
   });
-  const [jobIds, setJobIds] = useState<string[]>(savedJobs);
-  const [round, setRound] = useState(0);
-  const [country, setCountryState] = useState(firstCountry);
-  const [days, setDaysState] = useState(() => Number(saved("days", String(DAYS))));
-  const [language, setLanguageState] = useState(() => saved("langChoice", AUTO));
+  const [text, setText] = useState(() => saved("text", ""));
+  const [jobId, setJobId] = useState<string | null>(() => saved("job", "") || null);
+  const [opened, setOpened] = useState<ScanJob | null>(null); // a scan opened from History
+  const [tab, setTab] = useState<Tab>("results");
+  const [view, setViewState] = useState<View>(() => (saved("view", "table") === "grid" ? "grid" : "table"));
   const [limit, setLimitState] = useState(() => Number(saved("limit", String(LIMIT))));
+  const [translateOff, setTranslateOff] = useState(() => saved("translateOff", "0") === "1");
+  const [days, setDays] = useState(0);
+  const [language, setLanguage] = useState(ANY);
   const [title, setTitle] = useState("");
-  const [sort, setSortState] = useState<Sort>(() => saved("sort", "hot") as Sort);
-  const [hideSeen, setHideSeenState] = useState(() => saved("hideSeen", "0") === "1");
-  const [notice, setNotice] = useState<string | null>(null);
+  const [sort, setSort] = useState<TableSort>({ col: "n", up: true });
+  const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [batchName, setBatchName] = useState("");
+  const [notice, setNotice] = useState<{ text: string; tone: "plain" | "danger"; jobs?: boolean } | null>(null);
 
-  const rising = useQuery({ queryKey: ["market", "rising", country, "0"], queryFn: () => api.marketRising(country, "0"), staleTime: 15 * 60_000 });
-  const modes = useMemo(
-    () => Object.fromEntries((options.data?.platforms ?? []).map((p) => [p.site, p.modes])) as Record<string, ScanMode[]>,
-    [options.data],
-  );
+  const platform = options.data?.platforms.find((p) => p.site === site);
+  const modes = platform?.modes ?? [];
+  const translates = !!platform?.translate;
+  const translate = translates && !translateOff;
 
-  const jobs = useQueries({
-    queries: jobIds.map((id) => ({
-      queryKey: ["scan", "job", id],
-      queryFn: () => api.scan(id),
-      retry: false,
-      refetchInterval: (q: { state: { data?: ScanJob } }) => (q.state.data?.status === "running" ? 1000 : false),
-      refetchIntervalInBackground: true,
-    })),
-  }).flatMap((q) => (q.data ? [q.data] : []));
-  const bySite = new Map(jobs.map((j) => [j.site, j]));
-  const account = jobs.find((j) => j.mode === "account"); // a link is read alone: one account of one platform
-  const job = account ?? bySite.get(site);
-  const running = jobs.filter((j) => j.status === "running");
+  const live = useQuery({
+    queryKey: ["scan", "job", jobId],
+    queryFn: () => api.scan(jobId!),
+    enabled: !!jobId && !opened,
+    retry: false,
+    refetchInterval: (q) => (q.state.data?.status === "running" || (q.state.data?.status === "done" && !q.state.data.saved) ? 1000 : false),
+    refetchIntervalInBackground: true,
+  });
+  const job: ScanJob | undefined = opened ?? (live.data && live.data.site === site ? live.data : undefined);
+  const running = live.data?.status === "running";
+  const history = useQuery({ queryKey: ["scan", "history", site], queryFn: () => api.scanRuns(site), refetchInterval: running ? 5000 : false });
 
-  const top = () => document.querySelector("main")?.scrollTo(0, 0);
   const setSite = (s: Site) => {
     setSiteState(s);
     save("site", s);
-    top();
+    setOpened(null);
+    setSelected(new Set());
+    setPage(0);
   };
-  const keepJobs = (ids: string[]) => {
-    setJobIds(ids);
-    save("jobs", JSON.stringify(ids));
+  const setView = (v: View) => {
+    setViewState(v);
+    save("view", v);
   };
-  // with an API key, YouTube itself searches in that country and since that day; the others are only filtered here
-  const byApi = (s: Site, mode: ScanMode) => s === "youtube" && mode === "keyword" && !!market.data?.youtube_key;
+  const setLimit = (n: number) => {
+    setLimitState(n);
+    save("limit", String(n));
+  };
+  const keep = (j: ScanJob) => {
+    qc.setQueryData(["scan", "job", j.id], j);
+    setJobId(j.id);
+    save("job", j.id);
+    setOpened(null);
+    setSelected(new Set());
+    setPage(0);
+    setTab("results");
+    setSort({ col: "n", up: true });
+  };
 
   const start = useMutation({
-    mutationFn: async ({ text, sites, since = days, where = country }: { text: string; sites: Site[]; add?: boolean; since?: number; where?: string }) => {
-      const made = await Promise.allSettled(
-        planScans(text, sites, modes).map((p) =>
-          api.startScan({ site: p.site, mode: p.mode, text: p.text, limit, keyword: "", lang: "", days: byApi(p.site, p.mode) ? since : 0, country: where }),
-        ),
-      );
-      return {
-        ok: made.flatMap((x) => (x.status === "fulfilled" ? [x.value] : [])),
-        failed: made.flatMap((x) => (x.status === "rejected" ? [(x.reason as Error).message] : [])),
-      };
+    mutationFn: ({ what, on }: { what: string; on: Site }) => {
+      const p = options.data?.platforms.find((x) => x.site === on);
+      const mode = modeOf(what, p?.modes ?? []);
+      if (!mode) throw new Error(t.scan.unknownLink);
+      const line = mode === "hashtag" ? what.replace(/\s+/g, "") : what;
+      return api.startScan({ site: on, mode, text: line, limit, keyword: "", lang: "", days: 0, translate: p?.translate ? !translateOff : undefined });
     },
-    onSuccess: ({ ok, failed }, { text, add }) => {
-      for (const j of ok) qc.setQueryData(["scan", "job", j.id], j);
-      const others = add ? jobs.filter((j) => !ok.some((o) => o.site === j.site)).map((j) => j.id) : [];
-      keepJobs([...others, ...ok.map((j) => j.id)]);
-      setNotice(failed.length ? failed.join(" · ") : null);
-      setRound((n) => n + 1);
-      if (add) return;
-      setSearched(text);
-      save("text", text);
+    onSuccess: (j) => {
+      keep(j);
+      setNotice(null);
     },
-    onError: (e) => setNotice(e.message),
+    onError: (e) => setNotice({ text: e.message, tone: "danger" }),
   });
-  const stop = () =>
-    Promise.all(running.map((j) => api.stopScan(j.id).then((x) => qc.setQueryData(["scan", "job", x.id], x)))).catch((e: unknown) => setNotice(e instanceof Error ? e.message : String(e)));
+  const stop = () => jobId && api.stopScan(jobId).then((x) => qc.setQueryData(["scan", "job", x.id], x)).catch((e: Error) => setNotice({ text: e.message, tone: "danger" }));
   const search = (what: string, on: Site = site) => {
     const s = what.trim();
+    if (!s) return;
     const link = isLink(s) ? siteOfLink(s) : null;
-    if (!s || (isLink(s) && !link)) return;
+    if (isLink(s) && !link) return setNotice({ text: t.scan.unknownLink, tone: "danger" });
+    if (link && link !== on) setSite(link);
     setText(s);
-    setSite(link ?? on);
-    (document.activeElement as HTMLElement | null)?.blur(); // closes the box's panel, and the video keys work
-    stop();
-    start.mutate({ text: s, sites: sitesWith(link ?? on) });
+    save("text", s);
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (running) stop();
+    start.mutate({ what: s, on: link ?? on });
   };
-  const look = (s: Site) => {
-    setSite(s);
-    // a platform not read yet for these words is read now
-    if (jobs.length && !account && !bySite.has(s) && !start.isPending) start.mutate({ text: searched, sites: [s], add: true });
-  };
+  const again = useMutation({
+    mutationFn: (id: string) => api.scanAgain(id),
+    onSuccess: (j) => keep(j),
+    onError: (e) => setNotice({ text: e.message, tone: "danger" }),
+  });
+  const open = useMutation({
+    mutationFn: (id: string) => api.scanRun(id),
+    onSuccess: (j) => {
+      setOpened(j);
+      setText(j.lines.join(" "));
+      setSelected(new Set());
+      setPage(0);
+      setTab("results");
+    },
+    onError: (e) => setNotice({ text: e.message, tone: "danger" }),
+  });
 
-  // another screen sent something to scan
+  // another screen sent something to scan (Trending, the Market)
   const sent = arrived as { text?: string; site?: Site } | null;
   const asked = useRef("");
   useEffect(() => {
     if (!sent?.text || !options.data || asked.current === sent.text) return;
     asked.current = sent.text;
     navigate("/scan", { replace: true });
+    if (sent.site) setSite(sent.site);
     search(sent.text, sent.site ?? site);
   });
 
-  // ---------- what is shown of what was read ----------
+  // ---------- what is shown ----------
   const words = wordsOf(title);
-  const lang = (s: Site) => (language === ANY ? "" : language === AUTO ? (inChina(s) ? "" : (market.data?.languages[country] ?? "")) : language);
   const now = Date.now() / 1000;
-  const keptOf = (j: ScanJob) =>
-    j.rows.filter(
-      (r) =>
-        holds(`${r.title} ${r.uploader}`, words) &&
-        // an account is read whole; a video with no date is kept, some lists do not say
-        (j.mode === "account" || ((!lang(j.site) || r.language === lang(j.site)) && (!days || !r.pubdate || now - r.pubdate <= days * 86_400))),
-    );
-  const kept = job ? keptOf(job) : [];
+  const numbers = useMemo(() => new Map((job?.rows ?? []).map((r, i) => [r.id, i + 1])), [job?.rows]);
+  const kept = (job?.rows ?? []).filter(
+    (r) => holds(`${r.title} ${r.uploader}`, words) && (language === ANY || r.language === language) && (!days || !r.pubdate || now - r.pubdate <= days * 86_400),
+  );
+  const sorted = [...kept].sort((a, b) => {
+    const [x, y] = [valueOf(a, sort.col, numbers.get(a.id) ?? 0), valueOf(b, sort.col, numbers.get(b.id) ?? 0)];
+    const d = typeof x === "string" ? x.localeCompare(String(y)) : x - (y as number);
+    return sort.up ? d : -d;
+  });
   const picked = useQuery({ queryKey: ["picked"], queryFn: () => api.picked() });
   const pickedMap = useMemo(() => new Map((picked.data?.videos ?? []).map((c) => [c.id, c])), [picked.data]);
-  const videos = useStableOrder(
-    [...kept].sort((a, b) => number(b, sort) - number(a, sort)).map((r) => asClip(r, pickedMap)),
-    [job?.site, round, sort, days, language, country, words.join(" ")].join("|"),
-  );
+  const clips = useMemo(() => sorted.map((r) => asClip(r, pickedMap)), [sorted, pickedMap]);
+  const clipMap = useMemo(() => new Map(clips.map((c) => [c.id, c])), [clips]);
+  const pages = Math.max(1, Math.ceil(sorted.length / PAGE));
+  const at = Math.min(page, pages - 1);
+  const pageRows = sorted.slice(at * PAGE, at * PAGE + PAGE);
+  const browse = useBrowse(api, view === "table" ? pageRows.map((r) => clipMap.get(r.id)!) : clips, { all: true });
+  const dub = useDubFilm();
+  const compared = !!job?.versus;
+  const chosen = (job?.rows ?? []).filter((r) => selected.has(r.id));
 
-  const here = useRef(true);
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
-  const endless = useEndless(async () => {
-    if (!job?.more) return { added: 0, end: true };
-    const next = await api.moreScan(job.id); // a new job: the next videos, with the ones read so far
-    qc.setQueryData(["scan", "job", next.id], next);
-    keepJobs(jobIds.map((id) => (id === job.id ? next.id : id)));
-    let done = next;
-    while (here.current && done.status === "running") {
-      await new Promise((r) => setTimeout(r, 400)); // the page's own polling reads the job
-      done = qc.getQueryData<ScanJob>(["scan", "job", next.id]) ?? done;
-    }
-    const added = keptOf(done).length - kept.length;
-    return { added: added >= ENOUGH ? added : 0, end: !done.more };
-  }, `${job?.site}|${round}|${days}|${language}|${country}|${title}`);
-  const loads = !!job && (job.more || endless.busy) && job.rows.length > 0;
-  const browse = useBrowse(api, videos, { hideSeen, onNearEnd: loads ? endless.run : undefined });
-  useGlow(browse.shown[0] && coverOf(browse.shown[0], "card"));
+  const select = (id: string, on: boolean) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (on) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  const selectPage = (on: boolean) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      for (const r of pageRows) on ? n.add(r.id) : n.delete(r.id);
+      return n;
+    });
+  const selectRange = () => {
+    const [a, b] = [Number(from) || 1, Number(to) || job?.rows.length || 0];
+    const [lo, hi] = a <= b ? [a, b] : [b, a];
+    setSelected(new Set((job?.rows ?? []).filter((r) => (numbers.get(r.id) ?? 0) >= lo && (numbers.get(r.id) ?? 0) <= hi).map((r) => r.id)));
+  };
 
+  const download = useMutation({
+    mutationFn: (rows: ScanRow[]) => api.startBatch({ rows, name: batchName.trim() || job?.lines.join(" ").slice(0, 60) || "" }),
+    onSuccess: (r) => {
+      setNotice({ text: [t.scan.batchStarted(r.count, r.batch), r.drive ? "" : t.scan.batchLocal].filter(Boolean).join(" "), tone: "plain", jobs: true });
+      setSelected(new Set());
+    },
+    onError: (e) => setNotice({ text: e.message, tone: "danger" }),
+  });
+  const keepFor = useMutation({
+    mutationFn: async ({ rows, how }: { rows: ScanRow[]; how: "save" | "pick" }) => {
+      for (const r of rows) await (how === "save" ? api.saveClip(r.id, r) : api.pickClip(r.id, { row: r }));
+    },
+    onSuccess: () => {
+      setSelected(new Set());
+      for (const k of ["picked", "saved"]) qc.invalidateQueries({ queryKey: [k] });
+    },
+    onError: (e) => setNotice({ text: e.message, tone: "danger" }),
+  });
   const follow = useMutation({
     mutationFn: (j: ScanJob) => api.addWatch({ target: j.lines[0] ?? "", site: j.site }),
     onSuccess: () => {
-      setNotice(null);
       for (const k of ["watches", "state"]) qc.invalidateQueries({ queryKey: [k] });
     },
-    onError: (e) => setNotice(e.message),
+    onError: (e) => setNotice({ text: e.message, tone: "danger" }),
   });
-  const followed = follow.isSuccess && follow.variables?.id === account?.id;
 
-  // ---------- filters ----------
-  const setCountry = (c: string) => {
-    setCountryState(c);
-    save("country", c);
-    top();
-    if (byApi("youtube", bySite.get("youtube")?.mode ?? "account")) start.mutate({ text: searched, sites: ["youtube"], add: true, where: c });
-  };
-  const setDays = (n: number) => {
-    setDaysState(n);
-    save("days", String(n));
-    top();
-    if (byApi("youtube", bySite.get("youtube")?.mode ?? "account")) start.mutate({ text: searched, sites: ["youtube"], add: true, since: n });
-  };
-  const setLanguage = (v: string) => {
-    setLanguageState(v);
-    save("langChoice", v);
-    top();
-  };
-  const setLimit = (n: number) => {
-    setLimitState(n);
-    save("limit", String(n));
-  };
-  const setHideSeen = (on: boolean) => {
-    setHideSeenState(on);
-    save("hideSeen", on ? "1" : "0");
-  };
-  const reset = () => {
-    if (days !== DAYS) setDays(DAYS);
-    setLanguage(AUTO);
-    setLimit(LIMIT);
-    setTitle("");
-  };
-  const showAll = () => {
-    if (days) setDays(0);
-    setLanguage(ANY);
-    setTitle("");
-  };
-  const auto = market.data?.languages[country];
-  const groups: FilterGroup[] = [
-    ...(account
-      ? []
-      : [
-          { label: t.scan.days, value: String(days), onChange: (v: string) => setDays(Number(v)), options: (options.data?.days ?? [0, 7, 30, 90]).map((d): [string, string] => [String(d), t.scan.daysOption(d)]) },
-          {
-            label: t.page.language,
-            hint: t.page.languageHint,
-            value: inChina(site) && language === AUTO ? ANY : language,
-            onChange: setLanguage,
-            options: [
-              ...(auto && !inChina(site) ? [[AUTO, t.scan.countryLanguage(t.page.languages[auto] ?? auto)] as [string, string]] : []),
-              [ANY, t.page.anyLanguage] as [string, string],
-              ...LANGUAGES.filter((l) => l !== auto || inChina(site)).map((l): [string, string] => [l, t.page.languages[l] ?? l]),
-            ],
-          },
-        ]),
-    { label: t.scan.limit, value: String(limit), onChange: (v) => setLimit(Number(v)), options: (options.data?.limits ?? [20, 50, 100]).map((n): [string, string] => [String(n), t.scan.found(n)]) },
-  ];
-  const changed = (account ? [] : [days !== DAYS, language !== AUTO]).concat(limit !== LIMIT, words.length > 0).filter(Boolean).length;
-
-  // ---------- the page ----------
+  // ---------- the head ----------
   const draft = text.trim();
-  const known = isLink(draft) ? siteOfLink(draft) : null;
-  const names = (sites: Site[]) => sites.map((s) => t.market.tabs[s] ?? s).join(", ");
-  const countryName = t.market.countries[country] ?? country;
-  const tall = isTall(job?.site ?? site);
-  const reading = start.isPending || job?.status === "running";
-  // nothing kept: the page itself says so
-  const said = !job
+  const mode = modeOf(draft, modes);
+  const siteName = t.market.tabs[site] ?? site;
+  const reading = start.isPending || (!opened && job?.status === "running");
+  const searchedAs = Object.values(job?.translated ?? {});
+  const groups: FilterGroup[] = [
+    { label: t.scan.days, value: String(days), onChange: (v) => setDays(Number(v)), options: (options.data?.days ?? [0, 7, 30, 90]).map((d): [string, string] => [String(d), t.scan.daysOption(d)]) },
+    {
+      label: t.page.language,
+      hint: t.page.languageHint,
+      value: language,
+      onChange: setLanguage,
+      options: [[ANY, t.page.anyLanguage] as [string, string], ...LANGUAGES.map((l): [string, string] => [l, t.page.languages[l] ?? l])],
+    },
+  ];
+  const changed = [days !== 0, language !== ANY, words.length > 0].filter(Boolean).length;
+  const status = !job
     ? null
-    : !job.rows.length || !kept.length
-      ? reading && t.scan.reading
+    : reading
+      ? job.message ?? t.scan.reading
       : job.status === "stopped"
         ? t.scan.stopped(kept.length)
         : kept.length < job.rows.length
           ? t.scan.foundOf(kept.length, job.rows.length)
           : t.scan.found(kept.length);
-  const dub = useDubFilm();
-  const allKept = jobs.flatMap(keptOf);
-
-  let panel: ReactNode = null;
-  if (isLink(draft))
-    panel = known ? (
-      <>
-        <PanelItem onClick={() => search(draft)}>
-          <MagnifyingGlassIcon />
-          {t.market.linkScan}
-        </PanelItem>
-        <PanelItem onClick={() => navigate("/clips", { state: { follow: draft } })}>
-          <UserPlusIcon />
-          {t.market.linkFollow}
-        </PanelItem>
-        {known === "facebook" && <PanelTitle>{t.scan.facebookLink}</PanelTitle>}
-      </>
-    ) : (
-      <PanelTitle>{t.scan.unknownLink}</PanelTitle>
-    );
-  else if (draft && draft !== searched)
-    panel = (
-      <PanelItem onClick={() => search(draft)}>
-        <MagnifyingGlassIcon />
-        <span className="min-w-0 truncate">{t.market.scanFor(draft, names(sitesWith(site)))}</span>
-      </PanelItem>
-    );
-  else if (!draft && jobs.length) panel = <RisingPanel items={rising.data?.google.items} country={countryName} onPick={(term) => search(term, "youtube")} />;
+  const ago = (ts: number) => t.since(ts, "long");
 
   return (
     <>
       <PageHead>
-        <HeadRow className="gap-2.5">
-          <SearchBox wide id={BOX} autoFocus={!jobIds.length} value={text} onChange={setText} onSubmit={() => search(draft)} placeholder={t.scan.box} label={t.scan.boxLabel}>
-            {panel}
-          </SearchBox>
-          {running.length > 0 && draft === searched ? (
+        <HeadRow>
+          <ChipRow label={t.scan.pickPlatform}>
+            {SITES.map((s) => (
+              <Chip key={s} on={site === s} onClick={() => setSite(s)}>
+                {t.market.tabs[s] ?? s}
+                {!!history.data?.counts[s] && site !== s && <span className="font-normal text-ink-3">{history.data.counts[s]}</span>}
+              </Chip>
+            ))}
+          </ChipRow>
+        </HeadRow>
+        <HeadRow className="flex-wrap gap-2.5">
+          <SearchBox wide id={BOX} autoFocus={!jobId} value={text} onChange={setText} onSubmit={() => search(draft)} placeholder={t.scan.boxFor(siteName)} label={t.scan.boxLabel} />
+          {draft && mode && <span className="shrink-0 text-[13px] text-ink-3">{t.scan.modes[mode]}</span>}
+          {translates && (
+            <label className="flex shrink-0 items-center gap-2 text-[13.5px]" title={options.data?.translate_ready ? t.scan.translateHint : t.scan.translateNoKey}>
+              <Switch checked={translate} onCheckedChange={(on) => { setTranslateOff(!on); save("translateOff", on ? "0" : "1"); }} disabled={!options.data?.translate_ready} />
+              <TranslateIcon className="size-4 text-ink-3" />
+              {t.scan.translate}
+            </label>
+          )}
+          <FilterMenu label={t.scan.count} value={String(limit)} onChange={(v) => setLimit(Number(v))} options={(options.data?.limits ?? [50, 100]).map((n): [string, string] => [String(n), t.scan.countOption(n)])} />
+          {running ? (
             <Button variant="secondary" onClick={stop}>
               <StopIcon weight="fill" />
               {t.scan.stop}
             </Button>
           ) : (
-            <Button onClick={() => search(draft)} disabled={!draft || (isLink(draft) && !known) || !options.data || start.isPending}>
+            <Button onClick={() => search(draft)} disabled={!draft || !mode || !options.data || start.isPending}>
               {t.scan.start}
             </Button>
           )}
-          {said && <p className="ml-auto min-w-0 truncate pl-2 text-[13.5px] text-ink-3">{said}</p>}
         </HeadRow>
+        {translates && !options.data?.translate_ready && <p className="px-4 pb-2 text-[12.5px] text-ink-3 min-[1140px]:pl-5">{t.scan.translateNoKey}</p>}
         <HeadRow>
-          {account ? (
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <p className="min-w-0 truncate text-[15px] leading-[34px] font-semibold">
-                {account.rows[0]?.uploader || account.lines[0].replace(/^https?:\/\/(www\.)?/, "")}
-                <span className="ml-2 text-[13.5px] font-normal text-ink-3">{t.market.tabs[account.site] ?? account.site}</span>
-              </p>
-              <Button variant="secondary" size="sm" className="shrink-0" disabled={follow.isPending || followed} onClick={() => follow.mutate(account)}>
-                {follow.isPending ? <CircleNotchIcon className="animate-spin" /> : followed ? <CheckIcon weight="bold" /> : <UserPlusIcon weight="bold" />}
-                {followed ? t.scan.followed : t.scan.follow}
-              </Button>
-            </div>
-          ) : (
-            <ChipRow label={t.scan.platforms}>
-              {SITES.map((s) => {
-                const j = bySite.get(s);
-                const n = j && keptOf(j).length;
-                return (
-                  <Chip key={s} on={site === s} onClick={() => look(s)}>
-                    {t.market.tabs[s] ?? s}
-                    {j?.status === "running" && !j.rows.length ? (
-                      <CircleNotchIcon weight="bold" className="size-3.5 animate-spin" />
-                    ) : (
-                      !!j && <span className={site === s ? "font-normal text-on-primary/65" : "font-normal text-ink-3"}>{j.status === "failed" ? "!" : n}</span>
-                    )}
-                  </Chip>
-                );
-              })}
-            </ChipRow>
-          )}
-          <Filters>
-            {!account && !inChina(site) && (
+          <HeadTabs<Tab>
+            label={siteName}
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { id: "results", label: t.scan.tabs.results, count: job?.rows.length },
+              { id: "history", label: t.scan.tabs.history, count: history.data?.runs.length },
+            ]}
+          />
+          {tab === "results" && (
+            <Filters>
+              <FilterMenu<View> label={t.scan.viewLabel} value={view} onChange={setView} options={[["table", t.scan.views.table], ["grid", t.scan.views.grid]]} />
               <FilterMenu
-                label={t.market.country}
-                value={country}
-                onChange={setCountry}
-                options={(market.data?.countries ?? ["FR", "DE", "VN", "US"]).filter((c) => c !== "CN").map((c): [string, string] => [c, t.market.countries[c] ?? c])}
+                label={t.market.sort}
+                value={`${sort.col}`}
+                onChange={(c) => setSort({ col: c as TableSort["col"], up: c === "n" })}
+                options={[
+                  ["n", t.scan.cols.n],
+                  ["hot", t.following.sorts.hot],
+                  ["posted", t.following.sorts.new],
+                  ["views", t.market.sorts.views],
+                  ...(compared ? [["gain", t.scan.sortGain] as [string, string]] : []),
+                ]}
               />
-            )}
-            <FilterMenu<Sort>
-              label={t.market.sort}
-              value={sort}
-              onChange={(s) => {
-                setSortState(s);
-                save("sort", s);
-                top();
-              }}
-              options={[
-                ["hot", t.following.sorts.hot],
-                ["new", t.following.sorts.new],
-                ["views", t.market.sorts.views],
-              ]}
-              checks={[{ label: t.browse.hideSeen, on: hideSeen, onChange: setHideSeen }]}
-            />
-            <FilterPanel groups={groups} changed={changed} onReset={reset}>
-              <label className="block">
-                <span className="mb-2 block text-[12.5px] leading-4 text-ink-3">{t.scan.titleWords}</span>
-                <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.scan.titleWordsPlaceholder} />
-              </label>
-            </FilterPanel>
-            <ActionMenu label={t.scan.more}>
-              <ActionItem disabled={!allKept.length} onClick={() => saveCsv(allKept)}>
-                <FileCsvIcon />
-                {t.scan.csv(allKept.length)}
-              </ActionItem>
-              {account && (
-                <ActionItem onClick={() => openExternal(account.lines[0])}>
-                  <ArrowSquareOutIcon />
-                  {t.following.openPage}
+              <FilterPanel groups={groups} changed={changed} onReset={() => { setDays(0); setLanguage(ANY); setTitle(""); }}>
+                <label className="block">
+                  <span className="mb-2 block text-[12.5px] leading-4 text-ink-3">{t.scan.titleWords}</span>
+                  <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.scan.titleWordsPlaceholder} />
+                </label>
+              </FilterPanel>
+              <ActionMenu label={t.scan.more}>
+                <ActionItem disabled={!kept.length} onClick={() => saveCsv(sorted)}>
+                  <FileCsvIcon />
+                  {t.scan.csv(kept.length)}
                 </ActionItem>
-              )}
-            </ActionMenu>
-          </Filters>
+                {job?.mode === "account" && (
+                  <ActionItem onClick={() => follow.mutate(job)} disabled={follow.isPending || follow.isSuccess}>
+                    {follow.isSuccess ? <CheckIcon /> : <UserPlusIcon />}
+                    {follow.isSuccess ? t.scan.followed : t.scan.follow}
+                  </ActionItem>
+                )}
+                {job?.mode === "account" && isLink(job.lines[0]) && (
+                  <ActionItem onClick={() => openExternal(job.lines[0])}>
+                    <ArrowSquareOutIcon />
+                    {t.following.openPage}
+                  </ActionItem>
+                )}
+              </ActionMenu>
+            </Filters>
+          )}
         </HeadRow>
-      </PageHead>
-      <section aria-label={t.market.tabs[site] ?? site} aria-busy={reading}>
-        {(notice || (!!job?.errors.length && job.rows.length > 0)) && (
-          <div className="px-4 pb-4 min-[1140px]:pr-6 min-[1140px]:pl-5">
-            <Notice tone="danger" icon={<WarningIcon weight="bold" className="size-[18px]" />}>
-              {notice ?? job?.errors.join(" · ")}
-            </Notice>
-          </div>
+        {tab === "results" && job && (
+          <HeadRow className="flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-3">
+            {status && <span>{reading && <CircleNotchIcon className="mr-1 inline size-3.5 animate-spin" />}{status}</span>}
+            {searchedAs.length > 0 && <span>{t.scan.searchedAs(searchedAs.join(", "))}</span>}
+            {job.versus && <span>{t.scan.compared(ago(job.versus.at))}</span>}
+          </HeadRow>
         )}
-        {reading && !browse.shown.length ? (
-          <GridSkeleton tall={tall} />
-        ) : !job ? (
-          jobs.length ? (
-            <Empty icon={<MagnifyingGlassIcon />} title={t.market.scanFor(searched, t.market.tabs[site] ?? site)} action={<Button onClick={() => look(site)}>{t.scan.start}</Button>} />
+      </PageHead>
+
+      {tab === "history" ? (
+        <section aria-label={t.scan.tabs.history} className="px-4 pb-8 min-[1140px]:pr-6 min-[1140px]:pl-5">
+          {!history.data?.runs.length ? (
+            <Empty title={t.scan.historyEmpty} />
           ) : (
+            <ul className="divide-y divide-line">
+              {history.data.runs.map((r) => (
+                <li key={r.id} className="flex items-center gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-medium">
+                      {r.lines.join(", ")}
+                      {Object.values(r.translated).length > 0 && <span className="ml-2 font-normal text-ink-3">{Object.values(r.translated).join(", ")}</span>}
+                    </p>
+                    <p className="text-[13px] text-ink-3">
+                      {t.scan.modes[r.mode]} · {t.scan.historyRun(r.total, ago(r.finished_at ?? r.created_at))}
+                    </p>
+                  </div>
+                  <Button variant="secondary" size="sm" onClick={() => open.mutate(r.id)} disabled={open.isPending}>
+                    {t.scan.openRun}
+                  </Button>
+                  <Button size="sm" title={t.scan.runAgainHint} onClick={() => again.mutate(r.id)} disabled={again.isPending || running}>
+                    <ArrowClockwiseIcon weight="bold" />
+                    {t.scan.runAgain}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <section aria-label={siteName} aria-busy={reading}>
+          {(notice || (!!job?.errors.length && job.rows.length > 0)) && (
+            <div className="px-4 pb-4 min-[1140px]:pr-6 min-[1140px]:pl-5">
+              <Notice
+                tone={notice?.tone ?? "danger"}
+                icon={notice?.tone === "plain" ? <DownloadSimpleIcon weight="bold" className="size-[18px]" /> : <WarningIcon weight="bold" className="size-[18px]" />}
+                action={notice?.jobs && <Button variant="secondary" size="sm" onClick={() => navigate("/jobs")}>{t.scan.openJobs}</Button>}
+              >
+                {notice?.text ?? job?.errors.join(" · ")}
+              </Notice>
+            </div>
+          )}
+          {selected.size > 0 || (job && job.rows.length > 0 && view === "table") ? (
+            <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-[13.5px] min-[1140px]:pr-6 min-[1140px]:pl-5">
+              <span className="text-ink-3">{t.scan.range}</span>
+              <Input aria-label={t.scan.range} inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ""))} placeholder="1" className="h-8 w-16" />
+              <span className="text-ink-3">{t.scan.rangeTo}</span>
+              <Input aria-label={t.scan.rangeTo} inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ""))} placeholder={String(job?.rows.length ?? "")} className="h-8 w-16" />
+              <Button variant="secondary" size="sm" onClick={selectRange} disabled={!job?.rows.length}>
+                {t.scan.rangeGo}
+              </Button>
+              {selected.size > 0 && (
+                <>
+                  <span className="ml-2 font-medium">{t.scan.selected(selected.size)}</span>
+                  <Input aria-label={t.scan.batchName} title={t.scan.batchHint} value={batchName} onChange={(e) => setBatchName(e.target.value)} placeholder={job?.lines.join(" ").slice(0, 40) || t.scan.batchName} className="h-8 w-44" />
+                  <Button size="sm" onClick={() => download.mutate(chosen)} disabled={download.isPending}>
+                    <DownloadSimpleIcon weight="bold" />
+                    {t.scan.download(chosen.length)}
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => keepFor.mutate({ rows: chosen, how: "save" })} disabled={keepFor.isPending}>
+                    <BookmarkSimpleIcon weight="bold" />
+                    {t.scan.saveSome(chosen.length)}
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => keepFor.mutate({ rows: chosen, how: "pick" })} disabled={keepFor.isPending}>
+                    <PaperPlaneTiltIcon weight="bold" />
+                    {t.scan.pickSome(chosen.length)}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
+                    {t.scan.clear}
+                  </Button>
+                </>
+              )}
+              {!drive.data?.signed_in && selected.size > 0 && <span className="text-[12.5px] text-ink-3">{t.scan.batchLocal}</span>}
+            </div>
+          ) : null}
+          {reading && !job?.rows.length ? (
+            <GridSkeleton tall={isTall(site)} />
+          ) : !job ? (
             <Empty title={t.scan.startTitle}>
               <p>{t.scan.startText}</p>
-              <RisingChips items={rising.data?.google.items} country={countryName} onPick={(term) => search(term, "youtube")} />
             </Empty>
-          )
-        ) : browse.shown.length ? (
-          <VideoGrid browse={browse} tall={tall} byline={!account} onDub={dub} />
-        ) : job.rows.length > kept.length ? (
-          <Empty icon={<MagnifyingGlassIcon />} title={t.scan.noneMatch(job.rows.length)} action={<Button variant="secondary" onClick={showAll}>{t.scan.showAll}</Button>} />
-        ) : job.rows.length ? (
-          <Empty title={t.browse.allDone} action={hideSeen && <Button variant="secondary" onClick={() => setHideSeen(false)}>{t.browse.showSeen}</Button>} />
-        ) : (
-          <Empty
-            icon={job.errors.length ? <WarningIcon /> : <MagnifyingGlassIcon />}
-            title={job.errors.length ? t.market.failed(t.market.tabs[job.site] ?? job.site) : job.status === "stopped" ? t.scan.stoppedEmpty : t.scan.none(account ? "" : job.lines[0])}
-            action={(job.errors.length > 0 || job.status === "stopped") && <Button variant="secondary" onClick={() => start.mutate({ text: searched, sites: [job.site], add: true })}>{t.scan.again}</Button>}
-          >
-            {job.errors.join(" · ")}
-          </Empty>
-        )}
-        {loads && <EndlessFooter endless={endless} />}
-      </section>
+          ) : !job.rows.length ? (
+            <Empty
+              icon={job.errors.length ? <WarningIcon /> : <MagnifyingGlassIcon />}
+              title={job.errors.length ? t.market.failed(siteName) : job.status === "stopped" ? t.scan.stoppedEmpty : t.scan.none(job.mode === "account" ? "" : job.lines[0])}
+            >
+              {job.errors.join(" · ")}
+            </Empty>
+          ) : !kept.length ? (
+            <Empty icon={<MagnifyingGlassIcon />} title={t.scan.noneMatch(job.rows.length)} action={<Button variant="secondary" onClick={() => { setDays(0); setLanguage(ANY); setTitle(""); }}>{t.scan.showAll}</Button>} />
+          ) : view === "table" ? (
+            <>
+              <ScanTable
+                rows={pageRows}
+                numbers={numbers}
+                clips={clipMap}
+                selected={selected}
+                onSelect={select}
+                onSelectPage={selectPage}
+                sort={sort}
+                onSort={setSort}
+                onOpen={browse.show}
+                compared={compared}
+                cursor={browse.keyed ? browse.clip?.id : undefined}
+              />
+              {pages > 1 && (
+                <div className="flex items-center justify-center gap-2 py-5 text-[13.5px] text-ink-2">
+                  <Button variant="ghost" size="sm" aria-label={t.scan.prev} disabled={at === 0} onClick={() => setPage(at - 1)}>
+                    <CaretLeftIcon weight="bold" />
+                  </Button>
+                  {t.scan.pageOf(at + 1, pages)}
+                  <Button variant="ghost" size="sm" aria-label={t.scan.next} disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
+                    <CaretRightIcon weight="bold" />
+                  </Button>
+                </div>
+              )}
+            </>
+          ) : (
+            <VideoGrid browse={browse} tall={isTall(site)} byline={job.mode !== "account"} onDub={dub} />
+          )}
+        </section>
+      )}
       {browse.open && <Viewer browse={browse} onDub={dub} />}
     </>
   );
 }
+

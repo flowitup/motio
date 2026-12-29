@@ -82,8 +82,8 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     reads a Douyin account (f2 signs it); `watch.py` follows such an account (kind `account`, target
     `<site>:user:<id>`, `accounts.identify` reads the link); a source followed earlier on Kuaishou or Weibo is deleted at start with its unpicked videos (`db.DROPPED_SITES`,
     owner 2026-12-28: "xoá Kuaishou ở phần following"; a video picked for Content stays). `scan.py` is the Scan screen's engine (one platform of YouTube, Bilibili,
-    Douyin, TikTok, Facebook + mode account / hashtag / keyword, 1–10 lines, a background job read by polling, nothing
-    saved or made). Every row carries `hot` (`hot.py`) and `language`. Filters, all optional, because a scan of every
+    Douyin, TikTok, Facebook + mode account / hashtag / keyword, 1–10 lines, a background job read by polling; a finished scan is
+    kept by `scan_history.py`, nothing made). Every row carries `hot` (`hot.py`) and `language`. Filters, all optional, because a scan of every
     language and age was too thin to find a video in (owner, 2026-12-28): a keyword filter (titles that hold every
     word), the video's language (`lang`, one of `language.LANGUAGES`, from the title) and "posted within" (`days`, 0 / 7 /
     30 / 90; a row with no date is kept). The job keeps `read`, the count before the filters. A scan reads one batch
@@ -95,14 +95,34 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     2026-12-29 the app sends `days` only for a YouTube keyword asked through the API key and never `lang` or
     `keyword`: it filters what was read, so another filter needs no new scan. yt-dlp lists start at the offset (`playliststart`); Douyin and Bilibili
     searches and Douyin accounts read the earlier pages again; a TikTok tag page is scrolled (`tiktok.MAX_SCROLL_IDS`)
-    and only the batch is read video by video; Facebook shows a visitor about 30 and no more. The app sorts by hot by
-    default, remembers the filters and the last jobs, and starts one job per platform: YouTube, TikTok and Facebook
-    together, Douyin and Bilibili when their tab is opened. YouTube / Bilibili go through yt-dlp and `trending.py`; Douyin
+    and only the batch is read video by video; Facebook shows a visitor about 30 and no more. Since 2026-12-29 (owner: "Phần quét phải chọn
+    platform rồi tìm, không tìm cùng 1 lúc như vậy, nếu ở platform trung quốc thì phải dịch sang tiếng trung rồi hẵng
+    quét") the app scans one platform at a time, as a table with a # column, up to 1000 videos in one go (`LIMITS`;
+    Bilibili is read 100 at a time, `PAGED`, the others in one read); a Douyin or Bilibili keyword is first put into
+    Chinese by `zh.py` unless the scan says `translate: false` (the owner's switch, for English words that Douyin uses
+    as they are), and the job keeps `translated` (word → Chinese words searched). YouTube / Bilibili go through yt-dlp and `trending.py`; Douyin
     keyword and hashtag through its own search, f2-signed with a douyin.com login, or its public `so.douyin.com` search
     page in a headless Chrome with no account; TikTok scans accounts and hashtags (`tiktok.py`), Facebook keywords and
     Pages (`facebook.py`, a Page with the owner's Facebook cookies). A scan can name a country (`country`, one of `market.COUNTRIES`): a YouTube
     keyword then goes through the owner's YouTube API key in that country (`_youtube_in`) when a key is set, and the
     app shows titles in the country's language for the other platforms (an account is shown whole)
+  - Features from Poiiky's "Xưởng Video" (owner, 2026-12-29: "Làm hết cả 6 cái"): `zh.py` puts keywords into Chinese
+    (or Vietnamese) with Claude Haiku on the dubbing key (`llm.ask_json(light=True)`, the owner's pick for the Market's
+    translations), cached in the `word_tr` table; translating a search word is not judging an idea. `trends.py` the
+    Trending screen (owner: "thêm 1 tab trending để hiện cách từ khoá đang trending trên các nền tảng"): one board at a
+    time, read at most every 30 min, the last good read kept on an error, the rank at the read before: Douyin's hot
+    board (f2), Bilibili's hot words (`s.search.bilibili.com/main/hotword`), Baidu's realtime board, Toutiao's hot board,
+    Google Trends for a country (YouTube has no list since its Trending page closed) and TikTok's hashtags from Creative
+    Center (`tiktok.trending_tags`: a visitor sees 3 a country; with the owner's TikTok For Business cookies the page's
+    "View more" is pressed to show more, untested on the owner's PC). A word opens a scan of it (`SCAN_SITE`: Baidu and
+    Toutiao on Douyin, Google on YouTube). `scan_history.py` keeps the last 200 finished scans (`scan_run`), reopens one
+    and compares a scan with the same scan before it (gain and gain per hour of each video, `fresh` for a new one).
+    `batch.py` many links (or Scan rows) downloaded under a batch name; `connector._download` writes `batch` into the
+    file's state and `drive.copy_in` puts the video in `Motio/<batch>/`. `jobs.py` one board of downloads, Drive copies,
+    dubs and their parts, optimize jobs and scans, counted by status; a failed download can be tried again.
+    `tools.py` Settings → Tools: FFmpeg, ffprobe, JavaScript runtime, Chrome, Whisper and separation models on disk,
+    the GPU, and "Download models now" in a thread. `db.set_clip_saved` / `list_saved_clips` "Save for later" (`clip.saved_at`),
+    nothing handed to Content
   - `bilibili_dl.py` a Bilibili video through the site's own JSON API (guest, `wbi/view` + `wbi/playurl`, one mp4 up to 720p with its
     sound; `BV…`, old `av<n>`, `?p=`, `b23.tv`): yt-dlp's Bilibili extractor no longer reads the video page (2026-10-23, also on the newest
     release), so `search.download` tries yt-dlp first (a cookie session may still work) and falls back to this; a series, a film or a

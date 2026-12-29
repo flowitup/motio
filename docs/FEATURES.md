@@ -51,22 +51,44 @@ in the search box (or a bare `@name` for TikTok) to follow it. Lists are in Mark
   account. A Facebook Page is read with your own Facebook cookies and at most every 3 hours.
 - Hide many videos at once, or everything under a hotness; the *Hidden* tab brings them back.
 
+## Trending
+
+The keywords people search for right now, one platform at a time: Douyin, Bilibili, Baidu and Toutiao (China), Google
+(per country, in the filter; YouTube has no such list since its Trending page closed) and TikTok's hashtags. Each line
+shows its rank, how hot it is and how it moved since the read before. *Translate into Vietnamese* puts the Chinese words
+into Vietnamese (Claude Haiku on the dubbing key). Click a keyword to scan it: Baidu's and Toutiao's on Douyin, Google's
+on YouTube. TikTok shows a visitor 3 hashtags a country; with your TikTok For Business cookies (Settings → Advanced) it
+shows more.
+
 ## Scan
 
-One box: a keyword, a `#hashtag` or an account's link.
+Choose one platform, then search it: a keyword, a `#hashtag` or an account's link.
 
-- A keyword is read on YouTube, TikTok and Reels together, on Douyin and Bilibili when you open their tab. TikTok reads
-  it as a hashtag, since its search shows a visitor nothing. An account's link reads that account, whatever the age of
-  its videos.
-- 100 videos are read at a time and more as you scroll, up to 1000. *Stop* ends it at once and keeps what was read. The
-  last results are still there when you come back.
-- **Filters** work on what was already read, so changing one does not scan again: posted within (30 days unless you
-  change it), title language (the country's), words in the title, hide videos already opened. With a YouTube API key a
-  YouTube keyword is searched in the chosen country and period by YouTube itself, so changing those reads it again.
-- *Follow* the account, or save everything as a CSV. Nothing is stored until you pick or follow.
+- **Douyin and Bilibili:** a keyword is put into Chinese before the scan (Claude Haiku on the dubbing key). Turn
+  *Translate to Chinese* off for English words that Douyin uses as they are.
+- 20 to 1000 videos in one scan, shown as a table with a number on each row (or as a grid). Select rows one by one, all
+  at once or by number (*Select #1 to 50*), then *Download* them under a batch name, *Save* them for later or *Pick*
+  them for Content. *Stop* ends a scan at once and keeps what was read.
+- **History** keeps every scan by platform. Open one to see its results again, or *Scan again*: each video then shows
+  how many views it gained since the last time and per hour, and the new ones are marked.
+- **Filters** work on what was already read, so changing one does not scan again: posted within, title language,
+  words in the title.
+- *Follow* the account, or save everything as a CSV.
 - TikTok and Facebook are read in a headless Chrome: the engine's computer needs Chrome, Chromium or Edge. Douyin shows
   a visitor no search results since late 2026, so a Douyin keyword needs your own douyin.com cookies (Settings →
   Advanced).
+
+Cards carry quick tags: **Short** (one minute or less), **Vertical** (TikTok, Shorts, Reels) and **High engagement**
+(likes and comments are 8% of the views or more). *Save for later* keeps a video in Picked → Saved without handing it to
+Content.
+
+## Downloads and Jobs
+
+**Downloads:** paste many links (one per line) and a batch name. Each video is downloaded and, with Google Drive signed
+in, copied to `Motio/<batch name>/` in your Drive.
+
+**Jobs:** every download, Drive copy, dub, part, optimize job and scan on one board, counted by running, waiting, done,
+failed and stopped. A failed download has *Try again*.
 
 Douyin accounts and videos need no login: Motio uses [f2](https://github.com/Johnserf-Seed/f2) first, then yt-dlp.
 Details: [DOUYIN_F2.md](DOUYIN_F2.md), [CN_PLATFORMS.md](CN_PLATFORMS.md).
@@ -120,7 +142,8 @@ maxrate to the frame. Jobs use CPU libx264; nothing is posted automatically.
 ## Settings
 
 *General* (language, download quality, how often accounts are checked, Google Drive, YouTube key), *Content* (the
-connector), *Dubbing* (Claude, ElevenLabs, Whisper), *App & engine* (where the engine runs, its state, updates),
+connector), *Dubbing* (Claude, ElevenLabs, Whisper), *App & engine* (where the engine runs, its state, updates, and **Tools**: FFmpeg, Chrome, the Whisper and separation
+models, the GPU, with *Check again* and *Download models now*),
 *Advanced* (the signed-in browser or cookies.txt, for sites that only answer someone signed in). A bar at the bottom
 saves the changes of every tab at once.
 

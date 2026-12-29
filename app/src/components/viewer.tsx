@@ -2,10 +2,11 @@ import { ArrowSquareOutIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, Microphon
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PickNote } from "@/components/pick-for-content";
+import { SaveButton } from "@/components/save-for-later";
 import { Button } from "@/components/ui/button";
 import type { Browse } from "@/components/use-browse";
 import { Cover } from "@/components/video-cover";
-import { CardLine } from "@/components/video-grid";
+import { CardLine, Tags } from "@/components/video-grid";
 import { VideoPlayer } from "@/components/video-player";
 import type { Clip } from "@/lib/api";
 import { openExternal } from "@/lib/engine";
@@ -126,12 +127,14 @@ export function Viewer({ browse, topic, onDub }: { browse: Browse; topic?: { tag
           {said && `${said[0].toUpperCase()}${said.slice(1)}. `}
           {up != null && <b className="font-semibold text-rise">{t.video.rising(t.times(up))}.</b>}
         </p>
+        <Tags clip={clip} className="mt-2" />
         <PickNote clip={clip} className="mt-2 text-sm" />
         <div className="mt-5 flex shrink-0 flex-wrap gap-2">
           <Button onClick={() => browse.togglePick(clip)} aria-pressed={picked} title={picked ? t.video.unpick : undefined} className={cn(picked && "bg-rise text-on-rise not-disabled:hover:bg-rise/90")}>
             <CheckIcon weight="bold" />
             {picked ? t.video.picked : t.video.pick}
           </Button>
+          <SaveButton clip={clip} />
           <Button variant="glass" onClick={() => onDub(clip)}>
             <MicrophoneIcon weight="fill" />
             {t.video.dub}
