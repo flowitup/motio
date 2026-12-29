@@ -30,7 +30,7 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     nothing reads them, nothing drops them); every clip row it returns carries `hot`, `language` and `pick_state` ·
     `hot.py` how hot a video is, 0-100, from its own numbers only (views per hour since posted, likes and comments per
     view; owner 2026-12-28: no model call) · `language.py` the language of a title (vi, fr, de, en, zh, or "" when
-    unsure) from its letters and common words, no model, no download: the Feed, Scan and `list_new_videos` filter on
+    unsure) from its letters and common words, no model, no download: Following, Scan and `list_new_videos` filter on
     it, because no site lets a visitor choose a country (owner, 2026-12-28, picked "filter by language" over a
     YouTube API key for a real country); a scan row carries it too
   - `search.py` yt-dlp download of one source video (cookies: `YTDLP_COOKIES_FILE` per-thread copy, else browser;
@@ -86,17 +86,22 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     language and age was too thin to find a video in (owner, 2026-12-28): a keyword filter (titles that hold every
     word), the video's language (`lang`, one of `language.LANGUAGES`, from the title) and "posted within" (`days`, 0 / 7 /
     30 / 90; a row with no date is kept). The job keeps `read`, the count before the filters. A scan reads one batch
-    per line (100 by default); "Scan next" (`scan.more`, `POST /api/scan/{id}/more`) reads the next batch from
-    `offset` with the same lines and filters and keeps the rows so far, up to the 1000th video of a line (owner,
-    2026-12-28: "quét 100 video 1 lần"). yt-dlp lists start at the offset (`playliststart`); Douyin and Bilibili
+    per line (100 by default); the page asks for the next one as it is scrolled (`scan.more`, `POST
+    /api/scan/{id}/more`; owner, 2026-12-29: "tôi cần cứ kéo xuống (scroll down) thì load liên tục"), from `offset`
+    with the same lines and filters, keeping the rows so far, up to the 1000th video of a line (owner, 2026-12-28:
+    "quét 100 video 1 lần"); the job that goes on takes the place of the one before. `scan.stop` ends a job at once
+    with the rows it has: the line being read finishes in its thread and its answer is dropped. Since the redesign of
+    2026-12-29 the app sends `days` only for a YouTube keyword asked through the API key and never `lang` or
+    `keyword`: it filters what was read, so another filter needs no new scan. yt-dlp lists start at the offset (`playliststart`); Douyin and Bilibili
     searches and Douyin accounts read the earlier pages again; a TikTok tag page is scrolled (`tiktok.MAX_SCROLL_IDS`)
     and only the batch is read video by video; Facebook shows a visitor about 30 and no more. The app sorts by hot by
-    default and remembers the last language and age. YouTube / Bilibili go through yt-dlp and `trending.py`; Douyin
+    default, remembers the filters and the last jobs, and starts one job per platform: YouTube, TikTok and Facebook
+    together, Douyin and Bilibili when their tab is opened. YouTube / Bilibili go through yt-dlp and `trending.py`; Douyin
     keyword and hashtag through its own search, f2-signed with a douyin.com login, or its public `so.douyin.com` search
     page in a headless Chrome with no account; TikTok scans accounts and hashtags (`tiktok.py`), Facebook keywords and
     Pages (`facebook.py`, a Page with the owner's Facebook cookies). A scan can name a country (`country`, one of `market.COUNTRIES`): a YouTube
     keyword then goes through the owner's YouTube API key in that country (`_youtube_in`) when a key is set, and the
-    app keeps the country's language for the other platforms
+    app shows titles in the country's language for the other platforms (an account is shown whole)
   - `bilibili_dl.py` a Bilibili video through the site's own JSON API (guest, `wbi/view` + `wbi/playurl`, one mp4 up to 720p with its
     sound; `BV…`, old `av<n>`, `?p=`, `b23.tv`): yt-dlp's Bilibili extractor no longer reads the video page (2026-10-23, also on the newest
     release), so `search.download` tries yt-dlp first (a cookie session may still work) and falls back to this; a series, a film or a
@@ -147,7 +152,7 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     Following's endless scroll: `POST /api/watches/more {watch_id?}` → `watch.more` shows again the videos stored as
     "old" when an account was added, then reads each account `MORE_STEP` (20) videos deeper than it holds (`check(w,
     depth=…)`, 300 at most; a Facebook Page has no more), storing them as new
-  - `market.py` + `youtube_api.py` the Feed's Market (owner, 2026-12-28: "phải lấy các video trending, xu hướng từ các
+  - `market.py` + `youtube_api.py` the Market (owner, 2026-12-28: "phải lấy các video trending, xu hướng từ các
     nguồn như Youtube, bilibili, Tiktok, Facebook reels để đánh giá được thị trường", "phải chia theo quốc gia nữa nhá"):
     one country at a time (`COUNTRIES` FR, DE, VN, US, CN), each a few lists keyed `<site>:<country>[:<category>]`:
     `youtube:FR:0` YouTube's most popular videos in that country for one YouTube category (`youtube_api.most_popular`,
@@ -199,7 +204,8 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     review when the owner asked for it (`status` "review": the app edits lines, speakers, voices before any voice is
     paid for) → `voice` (`tts.py`, one ElevenLabs voice per speaker) → `background` (`separate.py`, the film without its
     voices) → `mix` (numpy, in windows; a line too long is read up to 1.25× faster, the background ducked under it) →
-    `render` (libx264, French captions burned in through `captions.py` or not, `.srt` always, `subtitles.py`). `edit()`
+    `render` (libx264, French captions burned in through `captions.py` or not, `.srt` always, `subtitles.py`). The
+    download also keeps a still of the film (`cover.jpg`) for the app's list; a dub made before 2026-12-29 has none. `edit()`
     marks the first step a change makes stale, and Make again starts there. The box over the film's own subtitles is
     applied only where the owner set it on that one film (a blurred, darkened band; never automatic). Parts are cut
     from the dubbed film afterwards ("lồng tiếng nguyên phim rồi cắt phim ra sau"): split every N s, or Claude suggests
@@ -255,7 +261,8 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
   - `i18n.py` engine messages in the UI language (`tr`, Vietnamese in `VI`, `UI_LANG`); `tests/test_i18n.py` fails when
     a message has no Vietnamese or a Vietnamese entry is no longer used
   - `api.py` the JSON API the app calls (token in the `Authorization` header): health, state, settings, followed sources,
-    clips (pick with note and language / unpick / hide / seen, `sort=hot|new`), picked videos by state (`/api/picked`),
+    clips (pick with note and language / unpick / hide / seen, `sort=hot|new`; an empty `note` removes the note, a
+    pick with none keeps it), picked videos by state (`/api/picked`),
     the Market (`/api/market`), Scan jobs, connector status, dubs (`/api/dubs`, `/api/voices`) and the signed `/media/`
     links to their files (HMAC of the engine token per file, 6-12 h, only inside `data/dubs/`); the scheduled check of
     followed sources. One page needs no token: `/embed/youtube/<id>`, YouTube's player in an http page, because the
@@ -267,11 +274,19 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
     prints `{"event": "error", "message": …}` in place of the ready line and exits with code 3; the app shows that
     message. Two engines on one folder share one SQLite file: on Windows the app that the installer reopened after an
     in-app update started its own engine next to the background one (2026-12-29)
-- `app/` — Tauri 2 + React + TypeScript desktop shell: Discover (Market by country, Following, Scan), Picked, Dub (a
-  list and one page per film: player with the original or dubbed sound, lines, voices, captions and band, parts, log),
-  a followed account's page, Settings, the in-app updater. Market, Following and Scan share one video browser
-  (`components/video-browser.tsx`: a grid or one large video at a time, an embedded player, keys Space / J / K / P / X,
-  seen and skipped videos remembered in `localStorage` and hidden).
+- `app/` — Tauri 2 + React + TypeScript desktop shell. Redesigned on 2026-12-29 after Douyin's Top picks page (owner: "bỏ
+  các cái hàng ngang cho từng source như này đi thiết kế kiểu khác nhé, sao cho hiện 1 source 1 lúc thôi", then "ok
+  đấy, bạn implement cho tôi đi" on the drawn design): one dark look (the ten themes and the font choice are gone), a
+  rail on the left, one source at a time, small covers seven in a row at 1440 px; the rules are in `docs/DESIGN.md`.
+  - `pages/`: `market.tsx`, `clips.tsx` (Following), `account.tsx` (one account, a date line where the day changes),
+    `scan.tsx`, `picked.tsx`, `dubs.tsx` (the films), `dub.tsx` (one film), `settings.tsx`
+  - `components/`: `page.tsx` (sticky head, tabs, chips, filters menu, search box: every screen starts from these),
+    `video-grid.tsx` (the cards and the large first one), `viewer.tsx` + `video-player.tsx` (a video in its site's own
+    player), `use-browse.ts` (what is shown, the cursor, keys J / K / arrows / Space / P / X; opened and skipped
+    videos are remembered in `localStorage` and hidden), `endless.tsx`, `pick-bar.tsx`, `dub-*.tsx`, `ui/` (shadcn on
+    Base UI)
+  - `lib/`: `api.ts` (client and types), `engine.tsx`, `store.ts` (what the app remembers), `scan.ts` (what was typed →
+    one scan per platform, CSV), `stable-order.ts` (videos keep their place while a list loads more), `video.ts`
 - `deploy/` + `Dockerfile` — Hetzner server stack (engine + optional Postiz + Caddy), runbook `docs/DEPLOY.md`.
 - `tools/windows/motio-server.ps1` — runs the installed engine 24/7 on a Windows PC at home (`docs/WINDOWS_SERVER.md`).
 - `tools/` — dev and build scripts (`build_engine.py` freezes the engine for the installers). `docs/` — plans and notes.
@@ -283,7 +298,7 @@ projects and pipeline; the other video modes, AI films and the masking, mirror a
 
 ### Trending
 
-- Trending (owner, 2026-10-16): the Feed's Trending sources are videos by category or tag from Chinese video platforms
+- Trending (owner, 2026-10-16; shown in the Market since 2026-12-28): videos by category or tag from Chinese video platforms
   (Bilibili by category or tag; Douyin's home feed is a fresh draw, not
   a ranking, with no category; Kuaishou and Weibo were dropped on 2026-12-28; Xiaohongshu, Xigua and Haokan have no public list).
 

@@ -28,7 +28,7 @@ tool that posts, deletes, changes a setting, makes a video or spends money; a du
 `hot` (0-100) comes from the video's own numbers (`motio/hot.py`): views per hour since it was posted, plus likes and
 comments per view. Motio makes no model call to judge ideas; Content judges them.
 
-The app shows the same "Picked for Content" mark: a pick in the app (Feed, Scan) shows in `list_picked`, and a
+The app shows the same "Picked for Content" mark: a pick in the app (Market, Following, Scan) shows in `list_picked`, and a
 pick in the chat shows in the app. The app's Picked page lists the picks by where they stand.
 
 ## How it is reached
@@ -56,7 +56,7 @@ claude.ai connects to a custom connector with OAuth. Motio is its own small OAut
    characters, a secret: the app shows `••••1234`). Five wrong passwords within 15 minutes lock the page until the oldest of them is 15 minutes old.
 3. Code (5 min, single use, PKCE S256) → access token (1 hour) + refresh token (30 days, rotated on each use).
 
-Tokens are stored only as sha256 hashes in SQLite (`connector_token`). Settings → Publishing → Connector →
+Tokens are stored only as sha256 hashes in SQLite (`connector_token`). Settings → Content →
 "Sign out everywhere" deletes every token and registration; claude.ai then asks for the password again.
 
 ## Download links
@@ -82,7 +82,7 @@ The address to paste in claude.ai is `CONNECTOR_URL` + `/mcp` (Settings shows it
 
 1. The engine runs on the server behind Caddy (`docs/DEPLOY.md`) with `MOTIO_DOMAIN` pointing at it, or on the home PC
    behind Tailscale Funnel (next section).
-2. In the Motio app (pointed at the server) → Settings → Publishing → Connector: turn it on, set the server address and a
+2. In the Motio app (pointed at the server) → Settings → Content: turn the connector on, set the server address and a
    password, save.
 3. claude.ai → Settings → Connectors → Add custom connector → paste the address → sign in with the password. Then attach
    the connector to the Content project.
@@ -104,7 +104,7 @@ Motio apps ─tailnet─▶ Serve :8443 ──▶ 127.0.0.1:8765   everything, e
 1. **One engine, at a fixed address.** The desktop app starts its own engine on a random port, which Funnel can't
    point at. Run the engine as the scheduled task instead (`docs/WINDOWS_SERVER.md`) with
    `--host 127.0.0.1 --port 8765` and the app's data folder (`%APPDATA%\Motio`, the default when `MOTIO_DATA` is not
-   set). Then set the PC's app to Settings → Engine → Remote engine, `http://127.0.0.1:8765` with that token, so that
+   set). Then set the PC's app to Settings → App & engine → *Another computer*, `http://127.0.0.1:8765` with that token, so that
    only one engine uses the database.
 2. **Tailscale** (admin console, once): turn on HTTPS certificates and Funnel. The PC's name then appears in the public
    certificate log.
@@ -124,7 +124,7 @@ Motio apps ─tailnet─▶ Serve :8443 ──▶ 127.0.0.1:8765   everything, e
    `/.well-known/` is published as a whole because Tailscale matches by path; the engine sends only
    `/.well-known/oauth-*` to the connector, and any other `/.well-known/` path to its own API, which needs the engine
    token. Never funnel `/` or port 8443. `tailscale funnel --https=443 off` takes the connector off the internet again.
-4. **Settings → Publishing → Connector**: on, address `https://<pc>.<tailnet>.ts.net` (no port), a password. Then
+4. **Settings → Content**: connector on, address `https://<pc>.<tailnet>.ts.net` (no port), a password. Then
    steps 3 and 4 of "Set up" above, with that address + `/mcp`.
 
 Checked on the PC (2026-12-29, Motio 0.7.36 installed, Tailscale 1.104.5): the installed engine serves the connector
