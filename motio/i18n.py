@@ -194,9 +194,11 @@ VI = {
     "Facebook showed no video on this Page (your cookies may have expired)":
         "Facebook không trả video nào trên Page này (có thể cookie của anh đã hết hạn)",
     "A TikTok hashtag is one word, like #nauan": "Hashtag TikTok là một từ, ví dụ #nauan",
-    "TikTok hashtags need Google Chrome, Chromium or Edge installed":
-        "Hashtag TikTok cần cài Google Chrome, Chromium hoặc Edge",
-    "TikTok hashtag failed: {error}": "Đọc hashtag TikTok lỗi: {error}",
+    "TikTok needs Google Chrome, Chromium or Edge installed": "Đọc TikTok cần cài Google Chrome, Chromium hoặc Edge",
+    "TikTok page failed: {error}": "Đọc trang TikTok lỗi: {error}",
+    "Not a TikTok account: {text}": "Không phải tài khoản TikTok: {text}",
+    "TikTok showed no video for this account (private, empty, or it changed its page)":
+        "TikTok không trả video nào cho tài khoản này (riêng tư, chưa có video, hoặc TikTok đã đổi trang)",
     "TikTok showed no video for this hashtag (it may have changed its page)":
         "TikTok không trả video nào cho hashtag này (có thể TikTok đã đổi trang)",
     "TikTok's trending hashtags for {country} ({tags}) had no recent video in its language":
@@ -304,6 +306,10 @@ VI = {
         "Douyin từ chối tìm kiếm (request trông giống bot). Mở douyin.com trên trình duyệt đã đăng nhập rồi thử lại",
     "Type a keyword to search Douyin": "Nhập từ khoá để tìm trên Douyin",
     "Douyin gave no videos for this keyword": "Douyin không trả video nào cho từ khoá này",
+    "Douyin no longer shows search results to a visitor without an account. Set your own douyin.com cookies in "
+    "Settings → Browser cookies to search Douyin":
+        "Douyin không còn cho khách chưa đăng nhập xem kết quả tìm kiếm. Đặt cookie douyin.com của anh ở Cài đặt → "
+        "Cookie trình duyệt để tìm trên Douyin",
     "Douyin's hot board gave no topics": "Bảng nóng Douyin không trả chủ đề nào",
     "Douyin's hot board needs Google Chrome (or Chromium / Edge) installed to read its videos. Install it, then try "
     "again":

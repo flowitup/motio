@@ -1,10 +1,10 @@
 """Nguồn theo dõi: kênh / playlist YouTube, không gian Bilibili, tài khoản và hashtag TikTok, Page Facebook, tìm kiếm
 đã lưu (YouTube, Bilibili, Facebook), xếp hạng → trang "Video mới".
 
-yt-dlp liệt kê kênh và tìm kiếm trên YouTube, Bilibili và tài khoản TikTok (`tiktok.com/@tên`, không cần đăng nhập);
+yt-dlp liệt kê kênh và tìm kiếm trên YouTube, Bilibili; tài khoản TikTok (`tiktok.com/@tên`, không cần đăng nhập),
 từ khoá và Page Facebook, hashtag TikTok đọc trong Chrome không giao diện (facebook.py, tiktok.py; Page Facebook cần
-cookie của chính anh). Danh sách phẳng
-(extract_flat) của YouTube không có ngày đăng, nên "mới" = chưa thấy bao giờ.
+cookie của chính anh). Danh sách phẳng (extract_flat) của YouTube chỉ có ngày đăng gần đúng ("3 ngày trước", tuỳ chọn
+`approximate_date` của yt-dlp); "mới" = chưa thấy bao giờ.
 Bảng xếp hạng / thịnh hành / "mỗi tuần một xem" của Bilibili (kind "trending") đọc qua API công khai, xem trending.py.
 """
 import re
@@ -157,6 +157,10 @@ def _opts(site: str, n: int | None = None) -> dict:
     opts = {**search._base(), "skip_download": True, "logger": _Silent()}
     if n:
         opts |= {"extract_flat": "in_playlist", "playlistend": n}
+    if site == "youtube":
+        # A flat channel list has no upload date, so a followed channel's videos showed "1 minute ago" (the time Motio
+        # first saw them) and were scored as a week old. yt-dlp can read the list's "3 days ago" into a timestamp.
+        opts["extractor_args"] = {"youtubetab": {"approximate_date": [""]}}
     if site == "bilibili":
         opts |= search._cookie_opts()  # không gian Bilibili hay chặn (412 / -352) khi chưa đăng nhập
     return opts
@@ -164,6 +168,8 @@ def _opts(site: str, n: int | None = None) -> dict:
 
 def _urls(w: dict) -> list[str]:
     if w["kind"] in ("trending", "account") or (w["site"], w["kind"]) in BROWSER_SOURCES:  # không qua yt-dlp
+        return []
+    if w["site"] == "tiktok" and w["kind"] == "channel":  # read in Chrome (tiktok.account_videos)
         return []
     if w["kind"] == "channel" and w["site"] == "youtube":
         return [f"{w['target']}/{tab}" for tab in YT_TABS]
@@ -311,6 +317,16 @@ def check(w: dict, depth: int | None = None) -> dict:
             ok = True
             for i, c in enumerate(batch):
                 found[c["id"]] = {**c, "watch_id": w["id"], "status": "old" if first and i >= FIRST_TAKE else "new"}
+    if w["site"] == "tiktok" and w["kind"] == "channel":  # the account page in Chrome, scrolled `n` deep
+        try:
+            batch = tiktok.account_videos(w["target"], n, w["id"])
+        except (tiktok.FeedError, ValueError) as e:
+            errors.append(str(e)[:300])
+        else:
+            ok = True
+            owner = f"@{tiktok.clean_handle(w['target'])}"
+            for i, c in enumerate(batch):
+                found[c["id"]] = {**c, "status": "old" if first and i >= FIRST_TAKE else "new"}
     if (w["site"], w["kind"]) in BROWSER_SOURCES and not depth:  # a page read in Chrome only shows its top
         read = {("facebook", "search"): facebook.search_videos, ("facebook", "channel"): facebook.page_videos,
                 ("tiktok", "search"): tiktok.tag_videos}[(w["site"], w["kind"])]
@@ -344,7 +360,8 @@ def check(w: dict, depth: int | None = None) -> dict:
     for cid, ts in dates.items():
         if cid in found and not found[cid].get("pubdate"):
             found[cid]["pubdate"] = ts
-    db.fill_pubdates(dates)  # videos seen before the feed was read
+    # videos stored before their date was known (the feed, or a flat list read before approximate_date)
+    db.fill_pubdates({**{cid: c["pubdate"] for cid, c in found.items() if c.get("pubdate")}, **dates})
     known = db.known_clip_ids(list(found))
     fresh = [c for c in found.values() if c["id"] not in known]
     missing = [c for c in fresh if not c["title"] or (w["site"] == "bilibili" and not c.get("pubdate"))]

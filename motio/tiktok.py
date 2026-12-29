@@ -24,6 +24,7 @@ from . import chrome, search
 from .i18n import tr
 
 TAG_PAGE = "https://www.tiktok.com/tag/"
+USER_PAGE = "https://www.tiktok.com/@"
 MAX_IDS = 30  # what the tag page shows before it is scrolled (a followed hashtag reads only these)
 MAX_SCROLL_IDS = 1000  # a scan scrolls the page for more, up to this many
 _TAG = re.compile(r"^[^\s#/?&]{1,100}$")
@@ -33,7 +34,7 @@ HOOK = r"""
 (() => {
   const cards = (window.__motioCards = {});
   const keep = (url, text) => {
-    if (!/\/api\/challenge\/item_list\//.test(String(url || ""))) return;
+    if (!/\/api\/(challenge|post)\/item_list\//.test(String(url || ""))) return;
     try {
       for (const it of JSON.parse(text).itemList || []) {
         const st = it.stats || {}, v2 = it.statsV2 || {}, vid = it.video || {}, au = it.author || {};
@@ -96,26 +97,56 @@ def clean_tag(text: str) -> str:
     return tag
 
 
-def tag_items(tag: str, want: int = MAX_IDS) -> list[tuple[str, str, dict | None]]:
-    """(user, video id, card) of the videos TikTok's tag page shows for `tag`, scrolled until `want` show (or no
-    more). card: that video's numbers from the page's own answers (HOOK), None when the page gave only the link."""
+def _page_items(url: str, want: int, empty: str) -> list[tuple[str, str, dict | None]]:
+    """(user, video id, card) of the videos a TikTok page (a tag or an account) links to, scrolled until `want` show
+    (or no more). card: that video's numbers from the page's own answers (HOOK), None when the page gave only the
+    link. FeedError with `empty` (already translated) when the page showed none."""
     want = max(1, min(int(want), MAX_SCROLL_IDS))
     script = SCRIPT.replace("WANT", str(want)).replace("SCROLLS", str(want // 8 + 3))
     cookies = search.site_cookies("tiktok.com")
     try:
-        answer = chrome.evaluate(TAG_PAGE + quote(tag, safe=""), script, timeout=90 + want // 4,
+        answer = chrome.evaluate(url, script, timeout=90 + want // 4,
                                  cookies=cookies or None, cookie_domain="tiktok.com", before=HOOK)
     except chrome.Missing as e:
-        raise FeedError(tr("TikTok hashtags need Google Chrome, Chromium or Edge installed")) from e
+        raise FeedError(tr("TikTok needs Google Chrome, Chromium or Edge installed")) from e
     except chrome.ChromeError as e:
-        raise FeedError(tr("TikTok hashtag failed: {error}", error=str(e)[:200])) from e
+        raise FeedError(tr("TikTok page failed: {error}", error=str(e)[:200])) from e
     items = [(u, i, c if isinstance(c, dict) else None)
              for u, i, c in ((x[0], x[1], x[2] if len(x) > 2 else None) for x in (answer or {}).get("items") or []
                              if isinstance(x, list) and len(x) >= 2)
              if re.fullmatch(r"[\w.-]{2,30}", str(u)) and re.fullmatch(r"\d{15,25}", str(i))]
     if not items:
-        raise FeedError(tr("TikTok showed no video for this hashtag (it may have changed its page)"))
+        raise FeedError(empty)
     return items
+
+
+def tag_items(tag: str, want: int = MAX_IDS) -> list[tuple[str, str, dict | None]]:
+    """The videos TikTok's tag page shows for `tag` (`_page_items`)."""
+    return _page_items(TAG_PAGE + quote(tag, safe=""), want,
+                       tr("TikTok showed no video for this hashtag (it may have changed its page)"))
+
+
+def clean_handle(text: str) -> str:
+    """"@khaby.lame", "khaby.lame" or "https://www.tiktok.com/@khaby.lame" → "khaby.lame". ValueError otherwise."""
+    m = re.search(r"@?([\w.-]{2,30})/?$", (text or "").strip())
+    if not m:
+        raise ValueError(tr("Not a TikTok account: {text}", text=str(text)[:80]))
+    return m[1]
+
+
+def account_videos(handle: str, limit: int = 15, watch_id: int | None = None) -> list[dict]:
+    """The newest videos of a TikTok account as its page shows them to a visitor, newest first.
+
+    yt-dlp used to read an account's list, but from the owner's Windows PC (home connection, France, 2026-12-29) every
+    run of its account extractor (2026.08.19 and 2026.10.26 as a library) ended in "Failed to parse JSON": TikTok
+    answered its list request with an empty body. The account page opened in a headless Chrome asks its own
+    `/api/post/item_list/` while it loads and scrolls, and HOOK keeps the numbers, as for a tag page. Pinned videos
+    come first on the page, so the rows are sorted by date."""
+    user = clean_handle(handle)
+    items = _page_items(USER_PAGE + user, limit,
+                        tr("TikTok showed no video for this account (private, empty, or it changed its page)"))
+    rows = [r for r in read(items[:limit], watch_id) if r]
+    return sorted(rows, key=lambda r: r.get("pubdate") or 0, reverse=True)
 
 
 def video(user: str, vid: str, watch_id: int | None = None) -> dict | None:
