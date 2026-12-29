@@ -59,7 +59,7 @@ def test_main_and_fast_models_and_aliases(monkeypatch):
 
 def test_no_key_is_a_clear_error(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    with pytest.raises(llm.LLMError, match="ANTHROPIC_API_KEY"):
+    with pytest.raises(llm.LLMError, match="No Anthropic API key: add one in Settings → Dubbing"):
         llm.complete("hi", "sys")
 
 

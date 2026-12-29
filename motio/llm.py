@@ -36,7 +36,7 @@ def complete(prompt: str, system: str, model: str | None = None, max_tokens: int
 
     key = (config.env("ANTHROPIC_API_KEY") or "").strip()
     if not key:
-        raise LLMError(tr("No Anthropic API key: add ANTHROPIC_API_KEY in Settings"))
+        raise LLMError(tr("No Anthropic API key: add one in Settings → Dubbing"))
     model_id = model_for(light, model)
     args: dict = {"model": model_id, "max_tokens": max_tokens, "system": system,
                   "messages": [{"role": "user", "content": prompt}]}
@@ -47,7 +47,7 @@ def complete(prompt: str, system: str, model: str | None = None, max_tokens: int
         with client.messages.stream(**args) as stream:  # streaming: a long answer never hits the request timeout
             msg = stream.get_final_message()
     except anthropic.AuthenticationError as e:
-        raise LLMError(tr("The Anthropic API key was refused: check ANTHROPIC_API_KEY in Settings")) from e
+        raise LLMError(tr("The Anthropic API key was refused: check it in Settings → Dubbing")) from e
     except anthropic.PermissionDeniedError as e:
         raise LLMError(tr("The Anthropic API key cannot use {model}", model=model_id)) from e
     except anthropic.NotFoundError as e:

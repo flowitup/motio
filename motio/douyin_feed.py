@@ -376,7 +376,7 @@ def _fetch_hot(take: int = 50) -> list[dict]:
                            "again in a minute"))
     if not any((t or {}).get("rows") for t in (answer or {}).get("topics") or []):  # the visitor search wall
         raise FeedError(tr("Douyin no longer shows search results to a visitor without an account. Set your own "
-                           "douyin.com cookies in Settings → Browser cookies to search Douyin"))
+                           "douyin.com cookies in Settings → Advanced to search Douyin"))
     raise FeedError(tr("Douyin gave no recent videos for its hot topics"))
 
 
@@ -431,7 +431,7 @@ def _refusal(raw: dict) -> str:
 def _refused(kind: str, raw: dict) -> FeedError:
     if kind == "login":
         return FeedError(tr("Douyin asks for a login before it shows search results. Sign in to douyin.com in your "
-                            "browser, then set the browser or the exported cookie file in Settings → Browser cookies"))
+                            "browser, then set the browser or the exported cookie file in Settings → Advanced"))
     if kind == "risk":
         return FeedError(tr("Douyin refused the search (the request looked like a bot). Open douyin.com in your "
                             "browser while signed in, then try again"))
@@ -482,7 +482,7 @@ def search_web(keyword: str, take: int = 50) -> list[dict]:
         answer = chrome.evaluate(WEB_PAGE + quote(word, safe=""), script, timeout=90)
     except chrome.Missing as e:
         raise FeedError(tr("Douyin keyword search needs Google Chrome (or Chromium / Edge) installed. Install it, or "
-                           "set your own douyin.com cookies in Settings → Browser cookies")) from e
+                           "set your own douyin.com cookies in Settings → Advanced")) from e
     except chrome.ChromeError as e:
         raise FeedError(tr("Could not run Google Chrome for the Douyin search: {error}", error=str(e)[:200])) from e
     rows, refused = _web_rows(answer)
@@ -496,7 +496,7 @@ def search_web(keyword: str, take: int = 50) -> list[dict]:
     # Since late 2026 so.douyin.com answers every visitor search with an empty list ("搜索结果为空", even for 美食,
     # checked 2026-12-29 from the owner's PC in France, any window size): the search now needs a signed-in session.
     raise FeedError(tr("Douyin no longer shows search results to a visitor without an account. Set your own douyin.com "
-                           "cookies in Settings → Browser cookies to search Douyin"))
+                           "cookies in Settings → Advanced to search Douyin"))
 
 
 def _search_api(keyword: str, take: int = 50) -> list[dict]:

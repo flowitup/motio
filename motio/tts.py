@@ -41,7 +41,7 @@ def credits(chars: int, model_id: str | None = None) -> int:
 def _headers() -> dict:
     k = key()
     if not k:
-        raise TTSUnavailable(tr("No ElevenLabs API key. Go to Settings → enter ELEVENLABS_API_KEY."))
+        raise TTSUnavailable(tr("No ElevenLabs API key: add one in Settings → Dubbing"))
     return {"xi-api-key": k}
 
 
@@ -55,7 +55,7 @@ def list_voices() -> list[dict]:
     """The account's voices as ElevenLabs gives them: {voice_id, name, labels, preview_url}."""
     r = httpx.get(f"{EL}/voices", headers=_headers(), timeout=30)
     if r.status_code == 401:
-        raise TTSUnavailable(tr("ElevenLabs refused the API key: check ELEVENLABS_API_KEY in Settings"))
+        raise TTSUnavailable(tr("ElevenLabs refused the API key: check it in Settings → Dubbing"))
     r.raise_for_status()
     return r.json().get("voices", [])
 
@@ -117,7 +117,7 @@ def read_line(text: str, voice: str, out_dir: Path, before: str = "", after: str
         body["language_code"] = "fr"
     r = _post(f"{EL}/text-to-speech/{voice}", body)
     if r.status_code == 401:
-        raise TTSUnavailable(tr("ElevenLabs refused the API key: check ELEVENLABS_API_KEY in Settings"))
+        raise TTSUnavailable(tr("ElevenLabs refused the API key: check it in Settings → Dubbing"))
     if r.status_code >= 400:
         raise RuntimeError(tr("ElevenLabs could not read the line “{text}”: {error}", text=text.strip()[:60],
                               error=f"{r.status_code} {r.text[:200]}"))

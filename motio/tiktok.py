@@ -4,7 +4,7 @@ yt-dlp reads a TikTok account's list with no login (watch.py follows those), but
 come back empty without a session. TikTok's own tag page (`tiktok.com/tag/<name>`) opened in a headless Chrome does
 carry its first videos as `/@<user>/video/<id>` links in the page (checked 2026-12-28 from a cloud machine with no
 account: "#nauan" gave 30). `chrome.py` opens the page, nothing is clicked, no login or captcha is solved; when the
-owner set their own cookies (Settings → Browser cookies) they are set for tiktok.com only.
+owner set their own cookies (Settings → Advanced) they are set for tiktok.com only.
 
 Each video's numbers (title, author, views, likes, comments, length, date, cover) come from the answers the page's own
 `/api/challenge/item_list/` requests get while it loads and scrolls: a small script (`HOOK`) keeps a copy of them in
