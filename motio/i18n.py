@@ -25,9 +25,9 @@ def tr(msg: str, **fields) -> str:
 VI = {
     # the engine (__main__.py)
     "Another Motio engine is already using {folder}. Close the other one first, or point this app at it in "
-    "Settings → Remote engine.":
+    "Settings → App & engine.":
         "Một engine Motio khác đang dùng {folder}. Hãy đóng engine kia trước, hoặc trỏ app này vào nó ở "
-        "Cài đặt → Engine từ xa.",
+        "Cài đặt → App & engine.",
     # dubbing a film (dub.py, asr.py, separate.py, tts.py, llm.py)
     "Dub not found": "Không thấy bản lồng tiếng",
     "Each part lasts 10 s to {n} min": "Mỗi đoạn dài từ 10 giây đến {n} phút",
@@ -108,14 +108,14 @@ VI = {
     "Translated: {n} French lines, {chars} characters": "Đã dịch: {n} câu tiếng Pháp, {chars} ký tự",
     "Read {done} of {n} French lines": "Đã đọc {done} trên {n} câu tiếng Pháp",
     "Invalid JSON after {n} attempts: {error}": "JSON không hợp lệ sau {n} lần: {error}",
-    "No Anthropic API key: add ANTHROPIC_API_KEY in Settings":
-        "Chưa có khoá Anthropic API: nhập ANTHROPIC_API_KEY trong Cài đặt",
+    "No Anthropic API key: add one in Settings → Dubbing":
+        "Chưa có khoá Anthropic API: thêm trong Cài đặt → Lồng tiếng",
     "Claude declined this request: change the topic or the source and try again":
         "Claude từ chối yêu cầu này: đổi chủ đề hoặc nguồn rồi thử lại",
     "Claude ran out of tokens before answering": "Claude hết token trước khi trả lời",
     "No JSON found in the reply: {text}": "Không thấy JSON trong câu trả lời: {text}",
-    "The Anthropic API key was refused: check ANTHROPIC_API_KEY in Settings":
-        "Anthropic từ chối khoá API: kiểm tra ANTHROPIC_API_KEY trong Cài đặt",
+    "The Anthropic API key was refused: check it in Settings → Dubbing":
+        "Anthropic từ chối khoá API: kiểm tra lại trong Cài đặt → Lồng tiếng",
     "The Anthropic API key cannot use {model}": "Khoá Anthropic API không dùng được model {model}",
     "Unknown Claude model: {model}": "Không có model Claude này: {model}",
     "Anthropic API rate limit reached: try again in a minute":
@@ -130,17 +130,17 @@ VI = {
     "The voice separation model was corrupt and has been deleted: {error}":
         "Mô hình tách giọng bị hỏng và đã bị xoá: {error}",
     "The ElevenLabs account has no voices": "Tài khoản ElevenLabs không có giọng nào",
-    "No ElevenLabs API key. Go to Settings → enter ELEVENLABS_API_KEY.":
-        "Chưa có ElevenLabs API key. Vào Cài đặt → nhập ELEVENLABS_API_KEY.",
-    "ElevenLabs refused the API key: check ELEVENLABS_API_KEY in Settings":
-        "ElevenLabs từ chối khoá API: kiểm tra ELEVENLABS_API_KEY trong Cài đặt",
+    "No ElevenLabs API key: add one in Settings → Dubbing":
+        "Chưa có khoá ElevenLabs: thêm trong Cài đặt → Lồng tiếng",
+    "ElevenLabs refused the API key: check it in Settings → Dubbing":
+        "ElevenLabs từ chối khoá API: kiểm tra lại trong Cài đặt → Lồng tiếng",
     "ElevenLabs could not read the line “{text}”: {error}": "ElevenLabs không đọc được câu “{text}”: {error}",
     # market (trending by country) and the YouTube API
     "Facebook showed no Reel (your cookies may have expired)":
-        "Facebook không hiện Reel nào (cookie của anh có thể đã hết hạn)",
-    "Facebook Reels need a Facebook login: set a cookies.txt (a second account is safer) in Settings → Browser cookies":
+        "Facebook không hiện Reel nào (cookie của bạn có thể đã hết hạn)",
+    "Facebook Reels need a Facebook login: set a cookies.txt (a second account is safer) in Settings → Advanced":
         "Reels Facebook cần đăng nhập Facebook: đặt cookies.txt (nên dùng tài khoản phụ) trong "
-        "Cài đặt → Cookie trình duyệt",
+        "Cài đặt → Nâng cao",
     "Unknown country: {country}": "Không có quốc gia này: {country}",
     "Google Trends sent something unreadable: {error}": "Google Trends gửi về dữ liệu không đọc được: {error}",
     "Google Trends has no list for {country}": "Google Trends không có danh sách cho {country}",
@@ -154,8 +154,8 @@ VI = {
     "TikTok Creative Center failed: {error}": "Đọc TikTok Creative Center lỗi: {error}",
     "The YouTube API said: {reason}": "YouTube API báo: {reason}",
     "Could not reach the YouTube API: {error}": "Không kết nối được YouTube API: {error}",
-    "YouTube trending needs a YouTube API key: add one in Settings → YouTube API key":
-        "Trending YouTube cần khoá YouTube API: thêm trong Cài đặt → Khoá YouTube API",
+    "YouTube trending needs a YouTube API key: add one in Settings → General":
+        "Trending YouTube cần khoá YouTube API: thêm trong Cài đặt → Chung",
     # API errors
     "Missing or invalid token": "Sai hoặc thiếu token",
     "Source not found": "Không có nguồn này",
@@ -197,11 +197,11 @@ VI = {
         "Chỉ theo dõi được kênh, playlist YouTube, không gian Bilibili, Page Facebook, tài khoản TikTok / Douyin, "
         "hashtag TikTok hoặc từ khoá tìm",
     "Motio no longer reads {site}: remove this source": "Motio không đọc {site} nữa: hãy xoá nguồn này",
-    "A Facebook Page needs your own Facebook login: set a cookies.txt (or a browser) in Settings → Browser cookies":
-        "Page Facebook cần chính tài khoản Facebook của anh: đặt file cookies.txt (hoặc trình duyệt) ở Cài đặt → "
-        "Cookie trình duyệt",
+    "A Facebook Page needs your own Facebook login: set a cookies.txt (or a browser) in Settings → Advanced":
+        "Page Facebook cần chính tài khoản Facebook của bạn: đặt file cookies.txt (hoặc trình duyệt) ở Cài đặt → "
+        "Nâng cao",
     "Facebook showed no video on this Page (your cookies may have expired)":
-        "Facebook không trả video nào trên Page này (có thể cookie của anh đã hết hạn)",
+        "Facebook không trả video nào trên Page này (có thể cookie của bạn đã hết hạn)",
     "A TikTok hashtag is one word, like #nauan": "Hashtag TikTok là một từ, ví dụ #nauan",
     "TikTok needs Google Chrome, Chromium or Edge installed": "Đọc TikTok cần cài Google Chrome, Chromium hoặc Edge",
     "TikTok page failed: {error}": "Đọc trang TikTok lỗi: {error}",
@@ -217,8 +217,8 @@ VI = {
     "Facebook search failed: {error}": "Tìm trên Facebook lỗi: {error}",
     "Facebook showed no video for this search (it may have changed its page)":
         "Facebook không trả video nào cho từ khoá này (có thể Facebook đã đổi trang)",
-    "Bilibili blocks requests without a login: pick a browser or set a cookie file in Settings → Browser cookies":
-        "Bilibili chặn khi chưa đăng nhập: chọn trình duyệt hoặc đặt file cookie ở Cài đặt → Cookie trình duyệt",
+    "Bilibili blocks requests without a login: pick a browser or set a cookie file in Settings → Advanced":
+        "Bilibili chặn khi chưa đăng nhập: chọn trình duyệt hoặc đặt file cookie ở Cài đặt → Nâng cao",
     "Cookie file not found: {path}": "Không thấy file cookie: {path}",
     "Not a cookies.txt file (Netscape format): {path}": "Không phải file cookies.txt (định dạng Netscape): {path}",
     "Paste a channel / playlist link or enter search keywords": "Dán link kênh / playlist hoặc nhập từ khoá tìm",
@@ -307,18 +307,18 @@ VI = {
         "Douyin không trả video nào cho tài khoản này (riêng tư, trống, hoặc cần đăng nhập)",
     "Douyin gave no videos": "Douyin không trả video nào",
     "Douyin asks for a login before it shows search results. Sign in to douyin.com in your browser, then set the "
-    "browser or the exported cookie file in Settings → Browser cookies":
+    "browser or the exported cookie file in Settings → Advanced":
         "Douyin đòi đăng nhập trước khi hiện kết quả tìm kiếm. Đăng nhập douyin.com trên trình duyệt, rồi chọn trình "
-        "duyệt hoặc file cookie đã xuất trong Cài đặt → Cookie trình duyệt",
+        "duyệt hoặc file cookie đã xuất trong Cài đặt → Nâng cao",
     "Douyin refused the search (the request looked like a bot). Open douyin.com in your browser while signed in, then "
     "try again":
         "Douyin từ chối tìm kiếm (request trông giống bot). Mở douyin.com trên trình duyệt đã đăng nhập rồi thử lại",
     "Type a keyword to search Douyin": "Nhập từ khoá để tìm trên Douyin",
     "Douyin gave no videos for this keyword": "Douyin không trả video nào cho từ khoá này",
     "Douyin no longer shows search results to a visitor without an account. Set your own douyin.com cookies in "
-    "Settings → Browser cookies to search Douyin":
-        "Douyin không còn cho khách chưa đăng nhập xem kết quả tìm kiếm. Đặt cookie douyin.com của anh ở Cài đặt → "
-        "Cookie trình duyệt để tìm trên Douyin",
+    "Settings → Advanced to search Douyin":
+        "Douyin không còn cho khách chưa đăng nhập xem kết quả tìm kiếm. Đặt cookie douyin.com của bạn ở Cài đặt → "
+        "Nâng cao để tìm trên Douyin",
     "Douyin's hot board gave no topics": "Bảng nóng Douyin không trả chủ đề nào",
     "Douyin's hot board needs Google Chrome (or Chromium / Edge) installed to read its videos. Install it, then try "
     "again":
@@ -327,9 +327,9 @@ VI = {
         "Không chạy được Google Chrome cho bảng nóng Douyin: {error}",
     "Douyin gave no recent videos for its hot topics": "Douyin không trả video mới nào cho các chủ đề nóng",
     "Douyin keyword search needs Google Chrome (or Chromium / Edge) installed. Install it, or set your own douyin.com "
-    "cookies in Settings → Browser cookies":
+    "cookies in Settings → Advanced":
         "Tìm kiếm Douyin cần cài Google Chrome (hoặc Chromium / Edge). Hãy cài, hoặc đặt cookie douyin.com của chính "
-        "bạn trong Cài đặt → Cookie trình duyệt",
+        "bạn trong Cài đặt → Nâng cao",
     "Could not run Google Chrome for the Douyin search: {error}":
         "Không chạy được Google Chrome cho lần tìm kiếm Douyin: {error}",
     "Douyin asked for a browser verification for this search (it looked like a bot). Try again in a minute":

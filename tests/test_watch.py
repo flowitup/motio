@@ -170,7 +170,7 @@ def test_bilibili_space_reads_titles_and_explains_block(monkeypatch):
     FakeYDL.pages = {url: Exception("ERROR: [BilibiliSpaceVideo] 42: Request is blocked by server (412)")}
     r = watch.check(db.get_watch(wid))
     w = db.get_watch(wid)
-    assert r["new"] == [] and "Browser cookies" in w["last_error"] and w["last_checked"] is None
+    assert r["new"] == [] and "Settings → Advanced" in w["last_error"] and w["last_checked"] is None
     assert FakeYDL.opts[0]["cookiesfrombrowser"] == ("firefox",)
 
     video = "https://www.bilibili.com/video/BV1a"
@@ -203,7 +203,7 @@ def test_bilibili_search_keeps_videos_and_dedupes_av_ids():
     FakeYDL.pages = {"bilisearch15:熊猫": Exception("ERROR: [BiliBiliSearch] 熊猫: Unable to download JSON metadata: "
                                                    "HTTP Error 412: Precondition Failed")}
     watch.check(db.get_watch(wid))
-    assert "Browser cookies" in db.get_watch(wid)["last_error"]  # lỗi không nhắc "bilibili" vẫn được giải thích
+    assert "Settings → Advanced" in db.get_watch(wid)["last_error"]  # lỗi không nhắc "bilibili" vẫn được giải thích
 
     FakeYDL.pages = {"bilisearch15:熊猫": {"entries": [
         {"id": "170001", "ie_key": "BiliBili", "url": "http://www.bilibili.com/video/av170001"},

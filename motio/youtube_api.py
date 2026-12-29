@@ -25,7 +25,7 @@ PAGE = 50  # the API's largest page
 CATEGORIES = {"0": "All", "1": "Film & animation", "2": "Cars", "10": "Music", "15": "Pets & animals", "17": "Sports",
               "20": "Gaming", "22": "People & blogs", "23": "Comedy", "24": "Entertainment", "25": "News",
               "26": "Howto & style", "27": "Education", "28": "Science & tech"}
-NO_KEY = "YouTube trending needs a YouTube API key: add one in Settings → YouTube API key"
+NO_KEY = "YouTube trending needs a YouTube API key: add one in Settings → General"
 _DURATION = re.compile(r"^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$")
 _transport: httpx.BaseTransport | None = None  # tests swap in an httpx.MockTransport
 

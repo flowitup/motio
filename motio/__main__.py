@@ -121,7 +121,7 @@ def engine(argv: list[str]) -> None:
     if not lock_data():
         # Thay cho dòng ready: app đọc dòng này và hiện lỗi, rồi engine thoát.
         msg = tr("Another Motio engine is already using {folder}. Close the other one first, or point this app at it "
-                 "in Settings → Remote engine.", folder=str(config.DATA))
+                 "in Settings → App & engine.", folder=str(config.DATA))
         print(json.dumps({"event": "error", "message": msg}), flush=True)
         sys.exit(3)
     token = a.token or secrets.token_urlsafe(24)

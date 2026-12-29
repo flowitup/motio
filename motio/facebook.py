@@ -7,7 +7,7 @@ Chrome with the installed Chrome's own user agent, and the page's own HTML is re
 is clicked, no login, no captcha solved. Each video is then read by yt-dlp on its public `watch/?v=` page (title,
 author, views, reactions, length, date), which needs no account either. A Reel's `/reel/<id>` page and a Page's videos
 ask for a login, so a Page is followed with the owner's own Facebook cookies (owner, 2026-12-28: "làm cho tôi đi"),
-from the cookies.txt or browser set in Settings → Browser cookies: they are set for facebook.com only, in the
+from the cookies.txt or browser set in Settings → Advanced: they are set for facebook.com only, in the
 throwaway Chrome profile, and the Page's `/videos` (then `/reels`) page is read the same way.
 
 Facebook changes its pages often; when the search gives no id at all the check reports it as an error, so the owner
@@ -43,7 +43,7 @@ SCRIPT = r"""
 
 
 NEEDS_COOKIES = ("A Facebook Page needs your own Facebook login: set a cookies.txt (or a browser) in Settings → "
-                 "Browser cookies")
+                 "Advanced")
 
 
 class FeedError(RuntimeError):
@@ -162,4 +162,4 @@ def reels_videos(limit: int = 20) -> list[dict]:
 
 
 NEEDS_REELS_COOKIES = ("Facebook Reels need a Facebook login: set a cookies.txt (a second account is safer) in "
-                       "Settings → Browser cookies")
+                       "Settings → Advanced")
