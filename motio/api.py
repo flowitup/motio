@@ -7,7 +7,6 @@ cả một bộ phim rồi cắt nó thành các đoạn (motio/dub.py).
 """
 import hashlib
 import hmac
-import json
 import platform
 import re
 import secrets
@@ -17,10 +16,10 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from . import (
     __version__,
@@ -33,7 +32,6 @@ from . import (
     feeds,
     llm,
     market,
-    optimize,
     scan,
     search,
     settings,
@@ -118,40 +116,8 @@ class RenderPartsIn(BaseModel):
     ids: list[str] | None = None
 
 
-class OptimizeIn(BaseModel):
-    link: str = ""
-    links: list[str] = Field(default_factory=list)
-    clip_id: str = ""
-    clip_ids: list[str] = Field(default_factory=list)
-    source_job_id: int | None = None
-    source_job_ids: list[int] = Field(default_factory=list)
-    options: dict = Field(default_factory=dict)
-    preset: str = ""
-    run: bool = False
-
-
-class OptimizeRun(BaseModel):
-    options: dict | None = None
-    preset: str | None = None
-
-
-class OptimizePatch(BaseModel):
-    options: dict | None = None
-    customName: str | None = None
-
-
-class OptimizePreview(BaseModel):
-    options: dict | None = None
-
-
-class OptimizeBulk(BaseModel):
-    job_ids: list[int]
-    options: dict | None = None
-    run: bool = True
-
-
 MEDIA_HOURS = 6 * 3600
-MEDIA_DIRS = ("dubs", "optimize")  # signed links only for dub and optimizer files
+MEDIA_DIRS = ("dubs",)  # /media serves only the dubbed films, their parts and the downloaded sources under data/dubs
 
 
 def create_app(token: str, headless: bool = False) -> FastAPI:
@@ -180,7 +146,6 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app):
         dub.recover()
-        optimize.recover()
         threading.Thread(target=scheduler, name="watch-scheduler", daemon=True).start()
         async with mcp.running():
             yield
@@ -636,142 +601,6 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         return [{"voice_id": v.get("voice_id"), "name": v.get("name"), "labels": v.get("labels") or {},
                  "preview_url": v.get("preview_url")} for v in vs if v.get("voice_id")]
 
-    # ---------- algorithm optimizer (motio/optimize.py) ----------
-    def _opt(jid: int) -> dict:
-        d = optimize.get(jid)
-        if not d:
-            raise HTTPException(404, tr("Optimizer job not found"))
-        return d
-
-    def ov(d: dict) -> dict:
-        v = optimize.view(d)
-        src = v.get("source") or {}
-        out = v.get("output") or {}
-        prev = v.get("preview") or {}
-        logo = (v.get("options") or {}).get("logo") or {}
-        v["urls"] = {"source": media_url(src.get("path")), "output": media_url(out.get("path")),
-                     "preview": media_url(prev.get("path"))}
-        v["logo_url"] = media_url(f"optimize/logos/{logo['logo_id']}") if logo.get("logo_id") else None
-        return v
-
-    @app.get("/api/optimize", dependencies=[Depends(auth)])
-    def optimize_jobs():
-        return [ov(d) for d in optimize.list_all()]
-
-    @app.get("/api/optimize/presets", dependencies=[Depends(auth)])
-    def optimize_presets():
-        return optimize.presets_payload()
-
-    @app.post("/api/optimize", status_code=201, dependencies=[Depends(auth)])
-    def create_optimize(body: OptimizeIn):
-        links = [x for x in ([body.link, *body.links]) if x and x.strip()]
-        clips = [x for x in ([body.clip_id, *body.clip_ids]) if x]
-        jobs = [x for x in ([body.source_job_id] if body.source_job_id is not None else []) + body.source_job_ids]
-        if not links and not clips and not jobs:
-            raise HTTPException(400, tr("Choose a video or paste a link"))
-        ids: list[int] = []
-        try:
-            for x in links:
-                ids.append(_call(optimize.create, link=x, options=body.options, preset=body.preset, run=body.run))
-            for x in clips:
-                ids.append(_call(optimize.create, clip_id=x, options=body.options, preset=body.preset, run=body.run))
-            for x in jobs:
-                ids.append(_call(optimize.create, source_job_id=x, options=body.options, preset=body.preset,
-                                 run=body.run))
-        except HTTPException:
-            raise
-        return {"jobs": [ov(_opt(jid)) for jid in ids]}
-
-    @app.post("/api/optimize/upload", status_code=201, dependencies=[Depends(auth)])
-    async def upload_optimize(files: list[UploadFile] = File(...), options: str = Form("{}"),  # noqa: B008
-                              preset: str = Form(""), run: bool = Form(False)):  # noqa: B008
-        try:
-            opts = json.loads(options or "{}")
-        except json.JSONDecodeError as e:
-            raise HTTPException(400, str(e)) from e
-        if not isinstance(opts, dict):
-            raise HTTPException(400, "options must be an object")
-        if not files:
-            raise HTTPException(400, tr("Choose a video or paste a link"))
-        ids: list[int] = []
-        try:
-            for f in files:
-                ids.append(optimize.create_upload(f.file, f.filename or "video.mp4", opts, preset, run))
-                await f.close()
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
-        except Exception as e:
-            raise HTTPException(500, str(e)) from e
-        return {"jobs": [ov(_opt(jid)) for jid in ids]}
-
-    @app.post("/api/optimize/logo", dependencies=[Depends(auth)])
-    async def upload_optimize_logo(logo: UploadFile = File(...)):  # noqa: B008
-        data = await logo.read()
-        try:
-            item = optimize.save_logo(data, logo.filename or "")
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
-        return {**item, "url": media_url(f"optimize/logos/{item['id']}")}
-
-    @app.get("/api/optimize/{jid}", dependencies=[Depends(auth)])
-    def get_optimize(jid: int):
-        return ov(_opt(jid))
-
-    @app.patch("/api/optimize/{jid}", dependencies=[Depends(auth)])
-    def patch_optimize(jid: int, body: OptimizePatch):
-        d = _opt(jid)
-        if d["status"] in ("queued", "running"):
-            raise HTTPException(409, tr("The video is already being optimized"))
-        merged = dict(d["meta"].get("options") or {})
-        if body.options:
-            merged.update(body.options)
-        if body.customName is not None:
-            merged["customName"] = body.customName
-        try:
-            d = optimize.update(jid, meta={"options": optimize.normalize_options(merged)})
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
-        return ov(d)
-
-    @app.post("/api/optimize/{jid}/preview", dependencies=[Depends(auth)])
-    def preview_optimize(jid: int, body: OptimizePreview | None = None):
-        _opt(jid)
-        try:
-            p = _call(optimize._preview, jid, body.options if body else None)
-        except LookupError as e:
-            raise HTTPException(404, str(e)) from e
-        except (RuntimeError, ValueError) as e:
-            raise HTTPException(409 if isinstance(e, RuntimeError) else 400, str(e)) from e
-        return {"preview": {**p, "url": media_url(p["path"])}}
-
-    @app.post("/api/optimize/{jid}/run", status_code=202, dependencies=[Depends(auth)])
-    def run_optimize(jid: int, body: OptimizeRun | None = None):
-        _opt(jid)
-        d = _call(optimize.start, jid, body.options if body else None, body.preset if body else None)
-        return ov(d)
-
-    @app.post("/api/optimize/{jid}/stop", dependencies=[Depends(auth)])
-    def stop_optimize(jid: int):
-        _opt(jid)
-        return ov(_call(optimize.stop, jid))
-
-    @app.delete("/api/optimize/{jid}", dependencies=[Depends(auth)])
-    def delete_optimize(jid: int):
-        _opt(jid)
-        _call(optimize.delete, jid)
-        return {"deleted": jid}
-
-    @app.post("/api/optimize/bulk", status_code=202, dependencies=[Depends(auth)])
-    def bulk_optimize(body: OptimizeBulk):
-        if not body.job_ids:
-            raise HTTPException(400, tr("Choose a video or paste a link"))
-        ids: list[int] = []
-        for jid in body.job_ids:
-            _opt(jid)
-            _call(optimize.start, jid, body.options, None)
-            ids.append(jid)
-        return {"jobs": [ov(_opt(jid)) for jid in ids]}
-
     @app.get("/media/{path:path}")
     def media(path: str, exp: int = 0, sig: str = ""):
         if not sig or exp < time.time() or not hmac.compare_digest(sig, media_sig(path, exp)):
@@ -779,8 +608,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         root = config.DATA.resolve()
         f = (root / path).resolve()
         if not f.is_relative_to(root) or f == root or f.relative_to(root).parts[0] not in MEDIA_DIRS \
-                or f.suffix.lower() not in (".mp4", ".srt", ".png", ".jpg", ".jpeg", ".webp", ".m4a", ".wav", ".webm",
-                                             ".mkv", ".mov", ".m4v", ".ts", ".avi", ".flv", ".3gp") \
+                or f.suffix.lower() not in (".mp4", ".srt", ".png", ".jpg", ".m4a", ".wav", ".webm", ".mkv", ".mov") \
                 or not f.is_file():
             raise HTTPException(404, tr("File not found"))
         return FileResponse(f, headers={"Cache-Control": "private, no-store"})

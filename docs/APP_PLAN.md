@@ -87,13 +87,6 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   hands the dubbed film and its parts to Content (`list_dubs`, `get_dub`); a dub starts only from the app because it
   spends money. Not back: the old projects and pipeline, the other video modes, AI films (Content makes the AI 3D
   films), masking, mirror and colour filters, the Stats page, Postiz posting.
-- **Algorithm optimizer** (owner, 2026-12-29: "implement vào motio cho tôi phần tối ưu thuật toán từ poiiky ... làm full
-  như trên đi", and the Motio anti-detection limits are skipped for this feature): a separate Optimize screen ports
-  POIIKY Xuong Video 2.6.8's "Tối ưu thuật toán" pipeline (`motio/optimize.py`, the `optimize_job` table,
-  `data/optimize/<id>/`, `/api/optimize/*` and `app/src/pages/optimize.tsx`). It has the six platform cards with their
-  intensity presets, the five quick presets, picture/audio/metadata/encoder layers, logo and multi-layer text overlays,
-  a 4-second preview, batch runs and signed output links. Jobs use CPU libx264; nothing is posted automatically, and
-  the 27-filter `/api/filters` service of POIIKY is not part of this screen.
 
 The sections below are the history of the video-making app. Their features were removed on 28/12/2026; the code is in
 git history before that change.

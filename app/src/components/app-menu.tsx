@@ -1,4 +1,4 @@
-import { BookmarkCheck, Compass, Download, Mic, Settings as SettingsIcon, Sparkles } from "lucide-react";
+import { BookmarkCheck, Compass, Download, Mic, Settings as SettingsIcon } from "lucide-react";
 import { Link, NavLink, useLocation } from "react-router";
 import { inSection, type SectionKey } from "@/components/section-tabs";
 import { HUE_SOLID, HUE_TILE, Led, type Hue } from "@/components/studio";
@@ -13,7 +13,6 @@ const NAV: NavItem[] = [
   { to: "/market", label: "discover", icon: Compass, hue: "amber", section: "discover" },
   { to: "/picked", label: "picked", icon: BookmarkCheck, hue: "mint" },
   { to: "/dubs", label: "dubs", icon: Mic, hue: "violet" },
-  { to: "/optimize", label: "optimize", icon: Sparkles, hue: "amber" },
 ];
 
 function Item({ to, label, icon: Icon, hue, section }: { to: string; label: string; icon: typeof Compass; hue?: Hue; section?: SectionKey }) {

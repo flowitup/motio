@@ -303,90 +303,6 @@ export type DubEdit = Partial<{
 }>;
 export type PartDraft = Pick<DubPart, "start" | "end" | "format" | "title"> & { id?: string };
 
-/** Algorithm optimizer (motio/optimize.py): POIIKY's multi-layer re-encode job. */
-export type OptimizeStatus = "draft" | "queued" | "running" | "done" | "failed" | "stopped";
-export type OptimizeStep = "source" | "render";
-export type OptimizeOptions = Record<string, any>;
-export type OptimizeLogo = { logo_id: string; x_frac: number; y_frac: number; w_frac: number; opacity: number };
-export type OptimizeText = {
-  text: string;
-  x_frac: number;
-  y_frac: number;
-  size: number;
-  color: string;
-  opacity: number;
-  outline: boolean;
-  outline_color: string;
-  shadow: boolean;
-  bg_color: string;
-};
-export type OptimizeSource = {
-  title?: string;
-  uploader?: string;
-  platform?: string;
-  url?: string;
-  path?: string;
-  width?: number;
-  height?: number;
-  duration?: number;
-  fps?: number;
-  has_audio?: boolean;
-  size?: number;
-};
-export type OptimizeOutput = {
-  path?: string;
-  width?: number;
-  height?: number;
-  duration?: number;
-  fps?: number;
-  has_audio?: boolean;
-  size?: number;
-  encoder?: string;
-};
-export type OptimizePreview = { path?: string; at?: number; duration?: number };
-export type OptimizeJob = {
-  id: number;
-  link: string | null;
-  clip_id: string | null;
-  title: string;
-  status: OptimizeStatus;
-  step: OptimizeStep;
-  pct: number;
-  message: string | null;
-  error: string | null;
-  created_at: number;
-  updated_at: number;
-  source: OptimizeSource | null;
-  output: OptimizeOutput | null;
-  preview: OptimizePreview | null;
-  options: OptimizeOptions;
-  preset: string;
-  platform: string;
-  seed: number | null;
-  filters: string[];
-  log: { at: number; text: string }[];
-  download_name: string;
-  logo_url: string | null;
-  audio_dropped: boolean;
-  warnings: string[];
-  urls: { source: string | null; output: string | null; preview: string | null };
-};
-export type OptimizePlatform = {
-  id: string;
-  name: string;
-  engine: string;
-  badge: string;
-  levels: { id: string; preset: string }[];
-  default: string;
-  platform: string;
-};
-export type OptimizePresets = {
-  platforms: OptimizePlatform[];
-  quick: { id: string; preset: string }[];
-  presets: Record<string, OptimizeOptions>;
-  default_preset: string;
-};
-
 export type SettingValue = { value: string; secret: boolean; source: "settings" | "env" | "default" };
 export type Settings = Record<string, SettingValue>;
 export class ApiError extends Error {
@@ -411,19 +327,6 @@ export function makeApi(url: string, token: string) {
         msg = (await r.json()).detail ?? msg;
       } catch {
         /* không phải JSON */
-      }
-      throw new ApiError(r.status, msg);
-    }
-    return r.json();
-  }
-  async function upload<T>(path: string, form: FormData): Promise<T> {
-    const r = await fetch(url + path, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
-    if (!r.ok) {
-      let msg = r.statusText;
-      try {
-        msg = (await r.json()).detail ?? msg;
-      } catch {
-        /* not JSON */
       }
       throw new ApiError(r.status, msg);
     }
@@ -494,45 +397,6 @@ export function makeApi(url: string, token: string) {
     suggestParts: (id: number, body: { n: number; lo: number; hi: number; format: PartFormat }) =>
       call<{ parts: PartDraft[] }>("POST", `/api/dubs/${id}/parts/suggest`, body),
     renderParts: (id: number, ids?: string[]) => call<Dub>("POST", `/api/dubs/${id}/parts/render`, ids ? { ids } : undefined),
-    optimizeJobs: () => call<OptimizeJob[]>("GET", "/api/optimize"),
-    optimizePresets: () => call<OptimizePresets>("GET", "/api/optimize/presets"),
-    optimize: (id: number) => call<OptimizeJob>("GET", `/api/optimize/${id}`),
-    createOptimize: (body: {
-      link?: string;
-      links?: string[];
-      clip_id?: string;
-      clip_ids?: string[];
-      source_job_id?: number;
-      options?: OptimizeOptions;
-      preset?: string;
-      run?: boolean;
-    }) => call<{ jobs: OptimizeJob[] }>("POST", "/api/optimize", body),
-    uploadOptimize: (files: File[], options: OptimizeOptions, run = false) => {
-      const fd = new FormData();
-      files.forEach((f) => fd.append("files", f));
-      fd.append("options", JSON.stringify(options));
-      fd.append("run", run ? "true" : "false");
-      return upload<{ jobs: OptimizeJob[] }>("/api/optimize/upload", fd);
-    },
-    uploadOptimizeLogo: (file: File) => {
-      const fd = new FormData();
-      fd.append("logo", file);
-      return upload<{ id: string; name: string; url: string }>("/api/optimize/logo", fd);
-    },
-    patchOptimize: (id: number, body: { options?: OptimizeOptions; customName?: string }) =>
-      call<OptimizeJob>("PATCH", `/api/optimize/${id}`, body),
-    previewOptimize: (id: number, options?: OptimizeOptions) =>
-      call<{ preview: { url: string; path: string; at: number; duration: number } }>(
-        "POST",
-        `/api/optimize/${id}/preview`,
-        options ? { options } : undefined,
-      ),
-    runOptimize: (id: number, options?: OptimizeOptions) =>
-      call<OptimizeJob>("POST", `/api/optimize/${id}/run`, options ? { options } : undefined),
-    stopOptimize: (id: number) => call<OptimizeJob>("POST", `/api/optimize/${id}/stop`),
-    deleteOptimize: (id: number) => call<{ deleted: number }>("DELETE", `/api/optimize/${id}`),
-    bulkOptimize: (ids: number[], options?: OptimizeOptions) =>
-      call<{ jobs: OptimizeJob[] }>("POST", "/api/optimize/bulk", { job_ids: ids, options: options ?? null }),
     voices: () => call<Voice[]>("GET", "/api/voices"),
     /** A signed /media link of the engine as a full address (for <video>, <a download>). */
     media: (path: string | null | undefined) => (path ? url + path : null),
