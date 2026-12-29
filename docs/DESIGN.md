@@ -1,63 +1,96 @@
 # Motio UI design rules
 
-The look is "Neon Studio" (owner's pick of 2026-10-19): a dark editing suite where every section has its own hue. The tokens live in `app/src/index.css`, the shared pieces in
-`app/src/components/studio.tsx` and `app/src/components/ui/*`. This file records the rules those files follow, so a
-new screen matches without copying a neighbour.
+One look, dark only. The owner accepted it on 2026-12-29 ("ok đấy, bạn implement cho tôi đi") after turning down three
+others; it replaced "Neon Studio", its ten themes and the font choice. The tokens live in `app/src/index.css`, the
+shared parts in `app/src/components/`. This file records the rules they follow, so a new screen matches without copying
+a neighbour.
 
-## Brand
+## The idea
 
-Motio, a dark workbench for turning news into videos, with colour doing the sorting. Hot pink is the one action colour
-(`primary`: Approve, Make video, selected tabs), amber means "needs you", cyan is running / links / focus, mint is done,
-coral is failed or destructive. Lime, violet and orange are for telling sections and sources apart (rail tiles, panel
-dots, filter chips, site badges). The hue helpers (`Hue`, `HUE_*`, `hueFor`, `STATUS_HUE`, `SITE_HUE`) are in
-`studio.tsx`; a hue is only ever decoration or a label, never the only sign of a state (the text says it too). The
-wordmark is the Motio logo (waveform bars) with "Motio" in mono.
+Motio is for looking at videos. Their pictures carry the colour and everything around them stays quiet.
+
+- **One thing at a time.** One source, one list of accounts or one group of settings, chosen with the big tabs at the
+  top. Never a row for each source (owner, 2026-12-29: "sao cho hiện 1 source 1 lúc thôi").
+- **Many small covers a row** ("bố trí lại grid cho nhỏ đi nhiều video 1 hàng hơn"), and the list goes on as the page is
+  scrolled ("cứ kéo xuống thì load liên tục như douyin top pick"). No pages, no "next" button.
+- **A card says little**: its title and one line of numbers. No badge, no score, no name of the site (the tab says it).
+  The rest is in the viewer, in a sentence and a few quiet lines.
+- **Green means rising**: a video that gains views faster now than on average. Its only other use is a check or a dot
+  for "done" (picked, dubbed, connected). Red is for what failed or cannot be undone. There is no third hue: a new state
+  is said in words.
+- **White is the button to press.** One in a group; the others are a quiet fill.
+
+## Colour
+
+| Token | Value | For |
+|---|---|---|
+| `ground` | `#15161D` | the window |
+| `panel` · `raised` · `pressed` | `#20222C` · `#2B2D39` · `#444757` | a block of a form · a bar that floats · a held control |
+| `menu` · `monitor` · `blank` | `#272935` · `#0D0E13` · `#23252F` | menus · behind a playing video · a cover that has not loaded |
+| `fill` · `fill-2` · `line` | white at 8 % · 14 % · 8 % | chips, inputs, quiet buttons · the same, hovered · hairlines |
+| `ink` · `ink-2` · `ink-3` | `#F5F6F8` · `#C9CBD3` · `#9599A6` | text · second text · numbers and hints |
+| `primary` · `on-primary` | `#FFFFFF` · `#15161D` | the button to press, the focus ring |
+| `rise` · `on-rise` · `rise-deep` | `#4FE0A2` · `#07301D` · `#0A7448` | rising · text on it · rising on a white chip |
+| `danger` | `#FF8F85` | failed, or cannot be undone |
+
+Text keeps 4.5:1 on what is behind it; nothing is dimmer than `ink-3`. Text on a picture sits on `melt` or on a dark
+pill, never on the picture itself. Depth comes from the fills; only what floats (menus, bars) has a shadow
+(`shadow-float`).
+
+The one decoration is the light at the top of a page (`.glow`): the first video's own picture, blurred. A page chooses
+it with `useGlow` (`lib/shell.ts`); it dims once the page is scrolled.
 
 ## Type
 
-- Fonts: Be Vietnam Pro for text and IBM Plex Mono for numbers, ids, timecode and captions over every look (owner,
-  2026-11-21). Settings → Appearance → Font switches to the look's own fonts, Inter, Plus Jakarta Sans, Lexend or
-  Archivo (`FONTS`, `DEFAULT_FONT` in `lib/theme.ts`, `:root[data-font]` in `themes.css`). All are bundled (the app
-  works offline). Chinese text uses the system font.
-- Scale: body 13 / 20 px, `text-xs` 12 px, `text-sm` 14 px, page title `text-xl`, big numbers `text-2xl`.
-- **Nothing is smaller than 12 px.** The only 11 px text is the count badge on the icon rail (a 16 px circle). Do not
-  add `text-[10px]` or `text-[11px]`.
-- Captions (panel and card titles, table heads, tile labels) are mono, 12 px, uppercase, `tracking-[0.06em]`, in
-  `text-muted-foreground`. `Kicker` and `PanelHeader` in `studio.tsx` and `CardTitle` in `ui/card.tsx` already do it.
-- Numbers that line up use `tabular-nums`; stat values and scores are mono.
-
-## Surfaces
-
-- Depth comes from the fill ladder (`ground` < `panel` < `strip` < `raised` < `lift` < `pressed`), never shadows.
-- A panel or card has a 40 px `strip` header with the caption, then the body. `Card` is the floating version (rounded,
-  ring), `Panel` the docked one (full width, bottom border). Use the same caption style in both.
-- Corners are 8 px (`--radius`), buttons are 40 px high (`h-10`), segmented controls 44 px.
-- Muted text never goes dimmer than `--muted-foreground` (`#B9B4E0`, above 4.5:1 on every fill).
+- Be Vietnam Pro for everything, numbers too (owner, 2026-11-21), in 400, 500, 600 and 700. Bundled: the app works
+  offline. Chinese uses the system's font. Figures all have one width (`tnum` on `body`).
+- Big tabs and page titles 21 px (19 px in a narrow window), the hero 23 px, a block's title 15 px, body 14 / 20 px, a
+  card's title 13.5 px, its numbers 12.5 px. **Nothing is smaller than 12 px.**
+- Sentence case. No capitals, no monospace labels, no label over a title.
+- Icons are Phosphor (`@phosphor-icons/react`), regular; `bold` under 18 px, `fill` on a picture.
 
 ## Layout
 
-- The window is 1280 x 820 by default and never smaller than 960 x 640 (`tauri.conf.json`). Check every screen at
-  1440 x 900, 1280 x 820 and 960 x 640. There is no tablet or phone layout.
-- A slim icon rail on the left, 64 px (hue-tinted tiles, the label is the tooltip, "+" for a new video on top), then the
-  page's own top bar, 56 px. Projects opens as a board (one column per stage: waiting, making, script check, video
-  check, failed, done, with the posting week from Postiz below; `components/pipeline-board.tsx`) or the poster grid. The
-  project page is an editing desk like CapCut: a one-row title bar (back, title, step chips, approve), the project's
-  material in tabs on the left (script, sources, post, check), the player in the middle (sized by the window height),
-  the video's settings on the right with the cost, and the timeline across the bottom. Page content starts at the same 24 px as the page title (never a centred column, or the title
-  and the content do not line up): `max-w-3xl` for the settings form, `max-w-4xl` (channels, tools, stats), `max-w-5xl` (new
-  videos); remove logo and the docked pages (Trending, Projects) use the full width.
-- Long forms (Settings, Channels) are `Section`s (`components/section.tsx`): a mono caption strip over a bordered body, folded
-  when `collapsible`, with the fields that need a technical eye in an "Advanced" fold. Anything that can't be undone asks
-  first with `ConfirmDialog` (never `window.confirm`), and a form with unsaved changes asks before leaving
-  (`useUnsavedGuard`; the app uses a data router for it). Tab strips and one-of-n choices are `Segmented` (`tabs` for tabs);
-  arrow keys move the choice.
-- Text that points ("on the left") must hold at every window size; prefer neutral words.
+- The window is 1280 × 820 and never smaller than 960 × 640 (`tauri.conf.json`, dark frame). There is no phone or tablet
+  layout. One breakpoint, 1140 px, gives the head more room; the video grid counts its columns from its own width
+  (`.video-grid`): 7 wide or 8 upright covers at 1440, 6 or 7 at 1280, 4 or 5 at the smallest.
+- A 76 px column on the left (`app-menu.tsx`): Market, Following, Scan, Picked, Dubbing, and Settings at the bottom,
+  icon over name. Only Picked has a count: the videos waiting for Content.
+- A page starts with `PageHead`, which sticks: big tabs or one title, the search box at the right, then a row of chips
+  and the filters. The content starts under it at the same 16 px (20 px from 1140) as the tabs.
+- Settings and other long forms are `Section`s of `Row`s: what it is on the left, its control on the right.
+- A video opens in the page's place, beside the menu (`viewer.tsx`): the site's own player, the video's numbers, Pick
+  and Dub, and what comes next. Escape goes back to the same place in the list.
+- What a click did is said in the bar at the bottom (`pick-bar.tsx`), with its undo.
+
+## The parts
+
+| Part | File |
+|---|---|
+| Head, tabs, search box, chips, filters, menus, notices, empty pages | `components/page.tsx` |
+| Grid, card, hero, skeleton | `components/video-grid.tsx`, `components/video-cover.tsx` |
+| Going through a list: cursor, keys, pick, skip | `components/use-browse.ts` |
+| Endless scroll | `components/endless.tsx` |
+| Forms: block, line, pills, choice, save bar | `components/section.tsx`, `form.tsx`, `save-bar.tsx` |
+| Button, input, select, switch, dialog (shadcn on Base UI) | `components/ui/*` |
+| Which numbers are worth saying, and how | `lib/video.ts` (the thresholds are those of `motio/growth.py`) |
+
+## Behaviour
+
+- Keys on every list of videos: J / K or the arrows move, Space opens and closes, P picks, X skips. A letter key does
+  nothing until the cursor shows. The big tabs move with the left and right arrows.
+- Filters act at once on what is there. A choice that must read again says so while it reads.
+- An empty page says what the screen is for and offers the one thing to do. An error says what failed and offers to try
+  again; what was already read stays on screen.
+- Anything that cannot be undone asks first (`ConfirmDialog`, never `window.confirm`). A form with unsaved changes asks
+  before leaving (`useUnsavedGuard`).
 
 ## Motion
 
-- State changes are `transition-colors`, 100 to 300 ms. Spinners are the only looping motion.
-- `prefers-reduced-motion: reduce` turns transitions and enter / exit animations off (`index.css`); spinners stay.
+Motion answers a click: colours change in 150 to 300 ms, a bar comes up in 220 ms, a cover grows a little under the
+mouse. Spinners are the only loop. `prefers-reduced-motion: reduce` turns the rest off (`index.css`).
 
-## Language
+## Words
 
-Every UI string goes in both catalogs of `app/src/i18n.ts` (English and Vietnamese); see the repository `CLAUDE.md`.
+Every text is in both catalogs of `app/src/i18n.ts` (English and Vietnamese). Short, plain, and about the person's work:
+"Pick", not "Send to pipeline". A text does not depend on where something sits ("on the left").

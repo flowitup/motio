@@ -7,7 +7,7 @@ work (`motio/`); a **Tauri 2 + React + TypeScript** shell is the UI. The engine 
 ```
 Motio app (Tauri + React)                    Motio engine (Python, FastAPI)
   macOS .dmg / Windows .msi   ── HTTP ──▶     follow · trending · scan · download
-  Market · Scan · Settings    127.0.0.1       scheduler · connector (MCP)      ──▶ Claude project "Content"
+  Market · Following · Scan   127.0.0.1       scheduler · connector (MCP)      ──▶ Claude project "Content"
 ```
 
 Stack decisions: Tauri 2, React 19 + Vite + TypeScript, Tailwind + shadcn/ui, TanStack Query. Engine: FastAPI, SQLite,
@@ -87,6 +87,14 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   hands the dubbed film and its parts to Content (`list_dubs`, `get_dub`); a dub starts only from the app because it
   spends money. Not back: the old projects and pipeline, the other video modes, AI films (Content makes the AI 3D
   films), masking, mirror and colour filters, the Stats page, Postiz posting.
+- **One look, redesigned** (owner, 2026-12-28: "design lại từ đầu cho tôi app Motio"; 2026-12-29: "bỏ các cái hàng
+  ngang cho từng source như này đi thiết kế kiểu khác nhé, sao cho hiện 1 source 1 lúc thôi", then "ok đấy, bạn
+  implement cho tôi đi" on the drawn design): a column on the left (Market, Following, Scan, Picked, Dubbing, Settings)
+  replaces the dock and the Discover tabs; every list shows one source at a time, many small covers a row, and goes on
+  as it is scrolled; a video opens in the page's place, in its site's own player; green only for what is picking up.
+  Scan asks one question and filters what it read, so another filter needs no new scan. Gone: the ten themes and the
+  font choice (one dark look), the list and one-video layouts, Scan's platform chips and its "Scan next" button. Rules:
+  `docs/DESIGN.md`. The app icon is still the paper plane of 2026-11-23; a new logo is a separate choice.
 
 The sections below are the history of the video-making app. Their features were removed on 28/12/2026; the code is in
 git history before that change.

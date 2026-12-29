@@ -62,7 +62,7 @@ Owner's ask: follow a channel on Douyin (Kuaishou and Weibo too, until 2026-12-2
 
 ### Keyword / hashtag search (2026-10-19, the owner's Mac)
 
-- **Douyin** (`douyin_feed.search`): two readers. With the owner's own douyin.com cookies (Settings → Browser cookies) it
+- **Douyin** (`douyin_feed.search`): two readers. With the owner's own douyin.com cookies (Settings → Advanced) it
   uses Douyin's own search API, signed by f2; that API answers an anonymous session with `status_code 2483` "please log in
   first", so it needs the login. Checked live with the owner's account (cookies exported from Chrome): 20 rows for "美食"
   and 10 for "旅行". On macOS 27 another app cannot read Chrome's cookie store even with Full Disk Access, so the cookie
