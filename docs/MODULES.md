@@ -159,6 +159,17 @@ change.
     `connector_token`; "Sign out everywhere" = `POST /api/connector/revoke`. The MCP app is built lazily for
     `CONNECTOR_URL` and rebuilt when it changes; its lifespan runs in the engine's lifespan (`Connector.running`). Tools
     return a dict, which the SDK sends as JSON text (no structured content). Runbook `docs/CONNECTOR.md`
+  - `drive.py` downloads into the owner's Google Drive (owner, 2026-12-28, Drive API on the owner's word): httpx, no
+    extra package. Google's device flow with the owner's own OAuth client (`DRIVE_CLIENT_ID`, `DRIVE_CLIENT_SECRET`,
+    scope `drive.file`), refresh token in `settings.json` (`DRIVE_REFRESH_TOKEN`, a secret). `copy_in` uploads a
+    finished connector download (video, subtitles, `info.json`) to `Motio/<date> <site> <title> - <hash>/` in My Drive:
+    resumable upload in 16 MiB chunks, then Drive's size and md5 must equal the file's (a different copy goes to Drive's
+    bin). Titles are cut to safe names and escaped in Drive queries. Folder ids are cached in memory only. The download
+    stays in `data/connector/` for the connector's links. `connector._to_drive` records the upload in the download's
+    `state.json` (`drive`: folder, link, file ids; a failed try keeps what is already up so the next sends only the
+    rest); `connector.fetch` is the app's "Download to Drive"; a pick in the app starts the download once signed in.
+    API: `GET /api/drive`, `POST /api/drive/sign-in`, `/sign-in/check`, `/sign-out`, `POST /api/clips/{id}/download`.
+    Runbook `docs/GOOGLE_DRIVE.md`
   - `notify.py` Slack alerts: one message to the owner's Incoming Webhook (`SLACK_WEBHOOK_URL`, https://hooks.slack.com
     only) when a scheduled check finds new videos in followed sources (not trending lists; the 5 hottest named) and when
     Content marks an idea done; "Send a test" in Settings

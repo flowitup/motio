@@ -145,11 +145,27 @@ export type Clip = {
   done_at?: number | null; // Content made the video
   done_url?: string | null;
   pick_state?: PickState | null;
-  download?: "not_downloaded" | "downloading" | "ready" | "failed"; // only in the Picked list
+  download?: DownloadState; // only in the Picked list
+  /** Only in the Picked list: the upload to the owner's Google Drive (folder = its name under Motio/, link = the folder). */
+  drive?: { status: "copied" | "failed"; folder?: string; link?: string; error?: string } | null;
   seen_at?: number | null; // the owner opened its preview in the app
   /** App only: a Scan row the engine has not saved; picking it sends the row along. */
   scan_row?: boolean;
 };
+
+export type DownloadState = "not_downloaded" | "downloading" | "ready" | "failed";
+
+/** Settings → Google Drive: client filled in, signed in, a sign-in waiting, and the account once known. */
+export type DriveStatus = {
+  client: boolean;
+  signed_in: boolean;
+  pending: boolean;
+  folder: string;
+  email?: string;
+  quota?: { usage?: string; limit?: string };
+  error?: string;
+};
+export type DriveSignIn = { code: string; url: string; interval: number; expires_in: number };
 
 /** The languages Content makes videos in: French first. */
 export type Lang = "fr" | "de";
@@ -230,6 +246,12 @@ export function makeApi(url: string, token: string) {
       call<Clip>("PATCH", `/api/clips/${encodeURIComponent(id)}`, { status }),
     pickClip: (id: string, body?: PickBody) => call<Clip>("POST", `/api/clips/${encodeURIComponent(id)}/pick`, body),
     unpickClip: (id: string) => call<Clip>("DELETE", `/api/clips/${encodeURIComponent(id)}/pick`),
+    downloadClip: (id: string) =>
+      call<{ download: DownloadState; drive: Clip["drive"] }>("POST", `/api/clips/${encodeURIComponent(id)}/download`),
+    drive: () => call<DriveStatus>("GET", "/api/drive"),
+    driveSignIn: () => call<DriveSignIn>("POST", "/api/drive/sign-in"),
+    driveSignInCheck: () => call<{ state: "pending" | "ok" | "denied" | "expired" }>("POST", "/api/drive/sign-in/check"),
+    driveSignOut: () => call<DriveStatus>("POST", "/api/drive/sign-out"),
     connector: () => call<ConnectorStatus>("GET", "/api/connector"),
     connectorRevoke: () => call<{ signed_out: number }>("POST", "/api/connector/revoke"),
     settings: () => call<Settings>("GET", "/api/settings"),

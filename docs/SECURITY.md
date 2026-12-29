@@ -12,6 +12,10 @@ a change to it is deliberate.
   to YouTube Data API v3 at Google. The engine sends it only to `https://www.googleapis.com/youtube/v3` and never puts
   it in a log or an error message (`motio/youtube_api.py` reports Google's reason, not the URL); the app never receives
   it back. If it leaks, delete it in Google Cloud → Credentials and make a new one.
+- Google Drive (`motio/drive.py`): `DRIVE_CLIENT_SECRET` and `DRIVE_REFRESH_TOKEN` are secrets in `settings.json`; the
+  client is the owner's own, scope `drive.file` (only the files Motio made). Tokens go only to `oauth2.googleapis.com`
+  and `www.googleapis.com`, never into a log, an error or the app. If one leaks: remove Motio at
+  myaccount.google.com/permissions and reset the client secret in Google Cloud → Credentials.
 - The updater's private key lives on the owner's machine and in the GitHub secret `TAURI_SIGNING_PRIVATE_KEY`. Whoever has
   it can push code to every installed app; if it is lost, installed apps can no longer update.
 - The repo is public, history included. A secret that was committed once is leaked: **replace it at the provider first**,

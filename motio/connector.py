@@ -30,7 +30,7 @@ import anyio
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
-from . import config, db, notify, search
+from . import config, db, drive, notify, search
 from .i18n import tr
 
 LINK_TTL = 3600
@@ -185,17 +185,64 @@ def _download(cid: str) -> None:
         info = search.download(clip["url"], d / "video", cookies=True)
         video = Path(info["path"])
         subs = _subtitles(info.get("url") or clip["url"], d / "subtitles")
-        _write_state(cid, {"status": "ready", "at": time.time(), "video": str(video.relative_to(d)),
-                           "size_mb": round(video.stat().st_size / 1e6, 1),
-                           "subtitles": [str(p.relative_to(d)) for p in subs],
-                           "title": info.get("title") or clip.get("title"), "duration": info.get("duration"),
-                           "uploader": info.get("uploader") or clip.get("uploader")})
+        st = {"status": "ready", "at": time.time(), "video": video.relative_to(d).as_posix(),
+              "size_mb": round(video.stat().st_size / 1e6, 1),
+              "subtitles": [p.relative_to(d).as_posix() for p in subs],
+              "title": info.get("title") or clip.get("title"), "duration": info.get("duration"),
+              "uploader": info.get("uploader") or clip.get("uploader")}
+        _write_state(cid, st)
+        if drive.enabled():
+            _to_drive(cid, clip, st)
     except Exception as e:
         _write_state(cid, {"status": "failed", "at": time.time(), "error": str(e)[:300]})
         print(f"motio: connector download of {cid} failed: {e}", file=sys.stderr)
     finally:
         with _lock:
             _running.discard(cid)
+
+
+def _to_drive(cid: str, clip: dict, st: dict) -> dict:
+    """Uploads a downloaded video to the owner's Google Drive and records how it went. Never fails."""
+    try:
+        st["drive"] = drive.copy_in(clip, folder(cid).name, folder(cid), st)
+    except Exception as e:
+        # what is already up stays recorded, so "Upload again" sends only the rest
+        st["drive"] = {**(getattr(e, "partial", None) or {}), "status": "failed", "at": time.time(),
+                       "error": str(e)[:300]}
+        print(f"motio: upload of {cid} to Google Drive failed: {e}", file=sys.stderr)
+    _write_state(cid, st)
+    return st
+
+
+def fetch(cid: str, submit) -> dict:
+    """The app's "Download to Drive": downloads a video (then uploads it to Drive), or uploads one already downloaded
+    whose upload failed or was not made because Drive was not signed in then."""
+    st = state(cid)
+    if st["status"] == "ready" and drive.enabled() and (st.get("drive") or {}).get("status") != "copied":
+        if (folder(cid) / st["video"]).is_file():
+            with _lock:
+                if cid in _running:
+                    return {"status": "downloading"}
+                _running.add(cid)
+
+            def copy():
+                try:
+                    _to_drive(cid, db.get_clip(cid) or {"id": cid}, st)
+                finally:
+                    with _lock:
+                        _running.discard(cid)
+
+            submit(copy)
+            return {"status": "downloading"}
+        st = {"status": "not_downloaded"}
+        _state_file(cid).unlink(missing_ok=True)
+    return start_download(cid, submit)
+
+
+def drive_of(cid: str) -> dict | None:
+    """Where the Drive copy stands: {"status": "copied" | "failed", "folder", "link", "error"}, or None."""
+    d = state(cid).get("drive")
+    return {k: v for k, v in d.items() if k in ("status", "folder", "link", "error")} if d else None
 
 
 def _iso(ts: float | None) -> str | None:
@@ -458,6 +505,9 @@ class Connector:
                 out["subtitles"] = [{"url": self.links.sign(d / s), "name": Path(s).name}
                                     for s in st.get("subtitles") or [] if (d / s).is_file()]
                 out["links_expire_in_s"] = LINK_TTL
+                if (st.get("drive") or {}).get("status") == "copied":
+                    out["google_drive"] = {"folder": f"{drive.ROOT}/{st['drive']['folder']}",
+                                           "link": st["drive"].get("link")}
             return out
 
         @mcp.tool(annotations=read)

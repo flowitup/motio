@@ -62,6 +62,12 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   Content), X (skip); seen and skipped videos are hidden. AcFun, Pear and Haokan stay followable but are not in the
   Market. This replaces the "language filter instead of a country" choice above for the Feed; Scan keeps filtering by
   the country's language, and a YouTube keyword is asked in that country when a key is set.
+- **Downloads go into Google Drive** (owner, 2026-12-28: "thêm chức năng tải video về là vào google drive mà tôi
+  setup", then "dùng Drive API đi"): Settings → General → Google Drive takes the owner's own OAuth client (ID + secret,
+  type "TVs and Limited Input devices") and signs in with Google's device flow, scope `drive.file`. Once signed in, a
+  pick in the app downloads the video at once, and every download (app or connector) is uploaded to `Motio/<video>/` in
+  My Drive with its subtitles and an `info.json`; Picked shows "in Google Drive" (a link to the folder) or a "Download
+  to Drive" button. The local copy stays for the connector's links. Runbook `docs/GOOGLE_DRIVE.md`.
 - Not in this scope: German (later), a Whisper transcript for videos without subtitles (Content listens itself), any
   tool that posts, deletes, changes a setting or spends money.
 
