@@ -9,6 +9,6 @@ export function languageOptions(list: { language?: string | null }[], all: strin
   for (const c of list) if (c.language) count.set(c.language, (count.get(c.language) ?? 0) + 1);
   return [
     [allValue, all],
-    ...LANGUAGES.filter((l) => count.has(l)).map((l): [string, string] => [l, `${t.feed.languages[l] ?? l} (${count.get(l)})`]),
+    ...LANGUAGES.filter((l) => count.has(l)).map((l): [string, string] => [l, `${t.page.languages[l] ?? l} (${count.get(l)})`]),
   ];
 }

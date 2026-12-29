@@ -1,125 +1,99 @@
-import { BookmarkCheck, Compass, Download, Mic, Settings as SettingsIcon, Sparkles } from "lucide-react";
-import { Link, NavLink, useLocation } from "react-router";
-import { inSection, type SectionKey } from "@/components/section-tabs";
-import { HUE_SOLID, HUE_TILE, Led, type Hue } from "@/components/studio";
+import {
+  BookmarkSimpleIcon,
+  DownloadSimpleIcon,
+  GearSixIcon,
+  MagnifyingGlassIcon,
+  MicrophoneIcon,
+  PaperPlaneTiltIcon,
+  TrendUpIcon,
+  UsersThreeIcon,
+  type Icon,
+} from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { Link, useLocation } from "react-router";
+import { useApi } from "@/lib/api";
 import { useEngine } from "@/lib/engine";
 import { useUpdater } from "@/lib/updater";
 import { cn } from "@/lib/utils";
 import { t, type Messages } from "@/i18n";
 
-type NavItem = { to: string; label: keyof Messages["nav"]; icon: typeof Compass; hue?: Hue; section?: SectionKey };
-/** The menu entries. Settings sits apart. A `section` entry holds several pages as tabs (Discover: Feed, Scan). */
-const NAV: NavItem[] = [
-  { to: "/market", label: "discover", icon: Compass, hue: "amber", section: "discover" },
-  { to: "/picked", label: "picked", icon: BookmarkCheck, hue: "mint" },
-  { to: "/dubs", label: "dubs", icon: Mic, hue: "violet" },
-  { to: "/optimize", label: "optimize", icon: Sparkles, hue: "amber" },
+const NAV: { to: string; label: keyof Messages["nav"]; icon: Icon; weight?: "bold" }[] = [
+  { to: "/market", label: "market", icon: TrendUpIcon, weight: "bold" },
+  { to: "/clips", label: "clips", icon: UsersThreeIcon },
+  { to: "/scan", label: "scan", icon: MagnifyingGlassIcon },
+  { to: "/picked", label: "picked", icon: BookmarkSimpleIcon },
+  { to: "/dubs", label: "dubs", icon: MicrophoneIcon },
 ];
 
-function Item({ to, label, icon: Icon, hue, section }: { to: string; label: string; icon: typeof Compass; hue?: Hue; section?: SectionKey }) {
+function Item({ to, label, icon: Icon, weight = "regular", title, children }: { to: string; label: string; icon: Icon; weight?: "regular" | "bold"; title?: string; children?: ReactNode }) {
   const { pathname } = useLocation();
-  // A section entry is lit on every page of its tabs, not only on its own route.
-  const isActive = section ? inSection(section, pathname) : pathname === to || pathname.startsWith(`${to}/`);
+  const on = pathname === to || pathname.startsWith(`${to}/`);
   return (
     <Link
       to={to}
-      title={label}
-      aria-label={label}
-      aria-current={isActive ? "page" : undefined}
+      title={title}
+      aria-current={on ? "page" : undefined}
       className={cn(
-        "dock-item relative flex h-14 w-[4.5rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors",
-        isActive ? "bg-tint/10 text-foreground" : "text-muted-foreground hover:bg-tint/5 hover:text-foreground",
+        "relative flex h-[60px] w-[68px] shrink-0 flex-col items-center justify-center gap-[5px] rounded-xl text-center text-xs leading-[14px] font-medium transition-colors focus-visible:-outline-offset-2",
+        on ? "text-white" : "text-ink-3 hover:bg-white/5 hover:text-white",
       )}
     >
-      {/* Each section keeps its hue: a tinted tile, solid while it is the open page. */}
-      <span className={cn("dock-tile flex size-8 shrink-0 items-center justify-center rounded-lg", hue ? (isActive ? HUE_SOLID[hue] : HUE_TILE[hue]) : isActive ? "bg-foreground text-ground" : "")}>
-        <Icon className="size-[18px]" />
-      </span>
-      <span className="dock-label max-w-full truncate text-[11px] font-medium">{label}</span>
+      <Icon weight={weight} className="size-6" />
+      <span className="max-w-full truncate">{label}</span>
+      {children}
     </Link>
   );
 }
 
-function EngineBadge() {
-  const { info } = useEngine();
-  const status = { ready: "done", starting: "review", error: "failed" }[info.status] as "done" | "review" | "failed";
-  const label = { ready: t.engine.ready, starting: t.engine.starting, error: t.engine.error }[info.status];
+/** How many picked videos wait for the Content project, on the bookmark. */
+function PickedCount() {
+  const api = useApi();
+  const { data } = useQuery({
+    queryKey: ["picked", "counts"],
+    queryFn: () => api!.picked("waiting"),
+    enabled: !!api,
+    refetchInterval: 60_000,
+  });
+  const n = data?.counts.waiting ?? 0;
+  if (!n) return null;
   return (
-    <NavLink
-      to="/settings"
-      className="dock-engine flex size-10 items-center justify-center rounded-lg hover:bg-tint/5"
-      title={info.error ? `${label}: ${t.native(info.error)}` : `${label} · ${info.url}`}
-      aria-label={label}
-    >
-      <Led status={status} className="size-2.5" />
-    </NavLink>
+    <b className="absolute top-[5px] left-[39px] h-[18px] min-w-[18px] rounded-full bg-ink px-[5px] text-center text-xs leading-[18px] font-semibold text-on-primary">
+      {n > 99 ? "99+" : n}
+      <span className="sr-only"> {t.nav.waiting}</span>
+    </b>
   );
 }
 
-/** Có bản mới trên GitHub: nhắc trên dock, bấm để vào Cài đặt. */
-function UpdateNotice() {
-  const { result } = useUpdater();
-  if (!result?.version) return null;
-  return (
-    <NavLink
-      to="/settings"
-      title={t.update.available(result.version)}
-      aria-label={t.update.available(result.version)}
-      className="dock-item flex size-11 items-center justify-center rounded-lg text-mint hover:bg-tint/5 hover:text-mint"
-    >
-      <Download className="size-[18px]" />
-    </NavLink>
-  );
-}
-
-/** Logo: a paper plane taking off with a ribbon trail (cyan wing, magenta wing); same drawing as the app icon, without its tile. */
-function Logo() {
-  return (
-    <svg width="30" height="30" viewBox="405 120 695 610" fill="none" aria-hidden="true" className="shrink-0">
-      <defs>
-        <linearGradient id="lg-wing" x1="570" y1="277" x2="1095" y2="122" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#22f0ff" />
-          <stop offset="1" stopColor="#d5f6ff" />
-        </linearGradient>
-        <linearGradient id="lg-pink" x1="810" y1="360" x2="1040" y2="260" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#ffc6ff" />
-          <stop offset=".45" stopColor="#ff3fe0" />
-          <stop offset="1" stopColor="#ff6fd8" />
-        </linearGradient>
-        <linearGradient id="lg-rib" x1="480" y1="710" x2="820" y2="470" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#4f1cff" />
-          <stop offset=".55" stopColor="#b21fff" />
-          <stop offset="1" stopColor="#ff3fc8" />
-        </linearGradient>
-      </defs>
-      <path d="M428 664C540 600 700 562 822 462 772 572 700 642 588 672 535 688 500 704 476 724 455 708 440 688 428 664Z" fill="url(#lg-rib)" />
-      <path d="M405 608C520 545 640 520 745 488L765 486C640 540 520 598 428 664 418 646 410 628 405 608Z" fill="#25d9ff" />
-      <polygon points="570,277 773,310 705,495 710,374" fill="#6b4dff" />
-      <polygon points="570,277 1095,122 773,310" fill="url(#lg-wing)" />
-      <polygon points="773,310 1095,122 805,355 705,495" fill="#4a14d8" />
-      <polygon points="805,355 1095,122 948,475" fill="url(#lg-pink)" />
-      <polygon points="805,355 865,405 705,495" fill="#b02cff" />
-    </svg>
-  );
-}
-
-/** The menu: a floating dock at the bottom of the window, icon over name, like a Mac dock. The page keeps the whole window. */
+/** The menu: a column on the left, icon over name. The page keeps everything to its right. */
 export function AppMenu() {
+  const { info } = useEngine();
+  const { result } = useUpdater();
+  const engineDown = info.status === "error";
   return (
-    <nav aria-label={t.studio.mainNav} className="dock fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-2xl border bg-monitor/95 px-2 py-1.5 shadow-2xl backdrop-blur">
-      <NavLink to="/market" title={t.appName} aria-label={t.appName} className="dock-brand flex size-10 shrink-0 items-center justify-center">
-        <Logo />
-      </NavLink>
-      <div className="dock-sep mx-1 h-8 w-px bg-border" />
-      <div className="dock-group flex items-center gap-1">
-        {NAV.map(({ to, label, icon, hue, section }) => (
-          <Item key={to} to={to} label={t.nav[label]} icon={icon} hue={hue} section={section} />
-        ))}
-      </div>
-      <div className="dock-sep mx-1 h-8 w-px bg-border" />
-      <UpdateNotice />
-      <Item to="/settings" label={t.nav.settings} icon={SettingsIcon} />
-      <EngineBadge />
+    <nav aria-label={t.nav.label} className="relative z-3 flex min-h-0 flex-col items-center gap-1 overflow-y-auto pt-4 pb-3 [scrollbar-width:none]">
+      <Link to="/market" aria-label={t.appName} title={t.appName} className="mb-3.5 grid size-10 shrink-0 place-items-center rounded-xl text-white">
+        <PaperPlaneTiltIcon weight="fill" className="size-[30px]" />
+      </Link>
+      {NAV.map(({ to, label, icon, weight }) => (
+        <Item key={to} to={to} label={t.nav[label]} icon={icon} weight={weight}>
+          {to === "/picked" && <PickedCount />}
+        </Item>
+      ))}
+      <span className="flex-1" />
+      {result?.version && <Item to="/settings?tab=app" label={t.nav.update} title={t.update.available(result.version)} icon={DownloadSimpleIcon} weight="bold" />}
+      <Item
+        to="/settings"
+        label={t.nav.settings}
+        icon={GearSixIcon}
+        title={engineDown ? `${t.engine.error}${info.error ? `: ${t.native(info.error)}` : ""}` : undefined}
+      >
+        {engineDown && (
+          <span className="absolute top-[9px] left-[42px] size-2.5 rounded-full bg-danger ring-2 ring-ground">
+            <span className="sr-only">{t.engine.error}</span>
+          </span>
+        )}
+      </Item>
     </nav>
   );
 }

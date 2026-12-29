@@ -1,14 +1,12 @@
-import { ExternalLink } from "lucide-react";
-import { ExternalA } from "@/components/external-link";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Cover } from "@/components/video-cover";
 import type { Clip } from "@/lib/api";
-import { useEngine } from "@/lib/engine";
+import { openExternal, useEngine } from "@/lib/engine";
 import { cn } from "@/lib/utils";
+import { ownId } from "@/lib/video";
 import { t } from "@/i18n";
-
-const VERTICAL = new Set(["tiktok", "douyin"]);
-
-/** The video's own id on its site: the part of the clip id after "site:". */
-const ownId = (c: Clip) => c.id.slice(c.id.indexOf(":") + 1);
 
 /** The site's own embedded player for a clip, or null when it has none that plays inside the app. `engine`: the
  * engine's address. YouTube's player answers "Error 153" without a Referer, and the macOS app's page
@@ -33,33 +31,37 @@ export function embedUrl(c: Clip, engine = ""): string | null {
   }
 }
 
-/** Upright (9:16) for the short-video sites and Facebook reels, wide (16:9) for the rest. */
-export const isVertical = (c: Clip) => VERTICAL.has(c.site) || (c.site === "facebook" && c.url.includes("/reel"));
-
-/** The clip's player in a frame of its shape; a link to the original when the site has no embedded player. */
-export function VideoPlayer({ clip, className }: { clip: Clip; className?: string }) {
+/** The clip's player, filling its frame: its picture until the player is there, or with a link to the page when the site
+ * has no embedded player. Give it `key={clip.id}`, so each video starts from its own picture. */
+export function VideoPlayer({ clip }: { clip: Clip }) {
   const { info } = useEngine();
+  const [loaded, setLoaded] = useState(false);
   const src = embedUrl(clip, info.status === "ready" ? info.url : "");
-  const frame = cn("w-full overflow-hidden rounded-xl bg-black", isVertical(clip) ? "mx-auto aspect-[9/16] h-[70vh] max-h-[760px] w-auto" : "aspect-video", className);
   if (!src)
     return (
-      <div className={cn(frame, "flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-white/80")}>
-        <p>{t.browse.noEmbed}</p>
-        <ExternalA href={clip.url} className="inline-flex items-center gap-1 font-medium text-white underline">
-          <ExternalLink className="size-4" />
-          {t.browse.openBrowser}
-        </ExternalA>
-      </div>
+      <>
+        <Cover clip={clip} size="large" className="size-full" imgClassName="opacity-35" />
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
+          <p className="text-sm">{t.video.noEmbed}</p>
+          <Button variant="default" onClick={() => openExternal(clip.url)}>
+            <ArrowSquareOutIcon weight="bold" />
+            {t.video.watchThere}
+          </Button>
+        </div>
+      </>
     );
   return (
-    <iframe
-      key={clip.id}
-      src={src}
-      title={clip.title || clip.url}
-      className={frame}
-      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-      allowFullScreen
-      referrerPolicy="strict-origin-when-cross-origin"
-    />
+    <>
+      <iframe
+        src={src}
+        title={clip.title || clip.url}
+        onLoad={() => setLoaded(true)}
+        className="absolute inset-0 size-full border-0"
+        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+      <Cover clip={clip} size="large" className={cn("pointer-events-none absolute inset-0 transition-opacity duration-300", loaded && "opacity-0")} />
+    </>
   );
 }

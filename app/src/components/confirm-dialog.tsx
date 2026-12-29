@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import {
   AlertDialog,
@@ -44,14 +44,14 @@ export function ConfirmDialog({
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
         </AlertDialogHeader>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
         <AlertDialogFooter>
           <AlertDialogCancel>{cancelLabel ?? t.confirm.cancel}</AlertDialogCancel>
           <Button variant={destructive ? "destructive" : "default"} onClick={onConfirm} disabled={pending}>
-            {pending && <Loader2 className="animate-spin" />}
+            {pending && <CircleNotchIcon className="animate-spin" />}
             {confirmLabel}
           </Button>
         </AlertDialogFooter>

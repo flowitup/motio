@@ -1,11 +1,13 @@
+import { ArrowCounterClockwiseIcon, ArrowsClockwiseIcon, CheckIcon, CircleNotchIcon, CopyIcon, DownloadSimpleIcon, PlugsIcon, SignOutIcon, WarningIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Download, Loader2, LogOut, RefreshCw, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation, useSearchParams } from "react-router";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Choice, Field } from "@/components/form";
+import { Choice, Pills, Row } from "@/components/form";
+import { ExternalA } from "@/components/external-link";
+import { HeadRow, HeadTabs, Notice, PageHead } from "@/components/page";
+import { SaveBar } from "@/components/save-bar";
 import { Section } from "@/components/section";
-import { PageTitle, Segmented, TopBar } from "@/components/studio";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -16,214 +18,8 @@ import { inTauri, openExternal, useEngine, type EngineConfig } from "@/lib/engin
 import { useUpdater } from "@/lib/updater";
 import { cn } from "@/lib/utils";
 import { LANGS, setLang, t, useLang, type Lang } from "@/i18n";
-import { setTheme, THEMES, useTheme, type Theme, FONTS, setFont, useFont, type Font } from "@/lib/theme";
 
 type Draft = Record<string, string | boolean>;
-
-/** The language also rebuilds every screen, so unsaved settings would be lost: ask first. */
-function LanguageField({ unsaved }: { unsaved: number }) {
-  const lang = useLang();
-  const [next, setNext] = useState<Lang | null>(null);
-  return (
-    <>
-      <Field label={t.settings.language} hint={t.settings.languageHint}>
-        <Choice value={lang} onChange={(v) => (unsaved ? setNext(v as Lang) : setLang(v as Lang))} options={LANGS} className="w-48" />
-      </Field>
-      <ConfirmDialog
-        open={next !== null}
-        onOpenChange={(o) => !o && setNext(null)}
-        title={t.confirm.langTitle}
-        description={t.confirm.langBody(unsaved)}
-        confirmLabel={t.confirm.langSwitch}
-        destructive={false}
-        onConfirm={() => next && setLang(next)}
-      />
-    </>
-  );
-}
-
-/** The look of the app: switches at once, nothing is reloaded. */
-function ThemeField() {
-  const theme = useTheme();
-  return (
-    <Field label={t.settings.themeLabel} hint={t.settings.themeHints[theme]}>
-      <Choice value={theme} onChange={(v) => setTheme(v as Theme)} options={THEMES.map((k) => [k, t.settings.themes[k]] as [string, string])} className="w-56" />
-    </Field>
-  );
-}
-
-function FontField() {
-  const font = useFont();
-  return (
-    <Field label={t.settings.font} hint={t.settings.fontHints[font]}>
-      <Choice value={font} onChange={(v) => setFont(v as Font)} options={FONTS.map((k) => [k, t.settings.fonts[k]] as [string, string])} className="w-56" />
-    </Field>
-  );
-}
-
-function EngineCard() {
-  const { info, getConfig, setConfig, restart } = useEngine();
-  const [cfg, setCfg] = useState<EngineConfig | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    getConfig().then(setCfg);
-  }, [getConfig]);
-  if (!cfg) return null;
-
-  const apply = async () => {
-    setBusy(true);
-    try {
-      await setConfig(cfg);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Section id="engine" title={t.settings.engine} bodyClassName="grid gap-4">
-        <Field label={t.settings.engineMode}>
-          <Choice
-            value={cfg.mode}
-            onChange={(mode) => setCfg({ ...cfg, mode: mode as EngineConfig["mode"] })}
-            options={[
-              ["local", t.engine.local],
-              ["remote", t.engine.remote],
-            ]}
-          />
-        </Field>
-        {cfg.mode === "remote" && (
-          <>
-            <Field label={t.settings.engineUrl}>
-              <Input
-                value={cfg.url}
-                placeholder="http://100.x.y.z:8765"
-                onChange={(e) => setCfg({ ...cfg, url: e.target.value })}
-              />
-            </Field>
-            <Field label={t.settings.engineToken}>
-              <Input type="password" value={cfg.token} onChange={(e) => setCfg({ ...cfg, token: e.target.value })} />
-            </Field>
-            <p className="text-xs text-muted-foreground">{t.settings.engineRemoteHint}</p>
-          </>
-        )}
-        <div className="flex items-center gap-2">
-          <Button onClick={apply} disabled={busy || !inTauri}>
-            {busy && <Loader2 className="animate-spin" />}
-            {t.settings.applyEngine}
-          </Button>
-          {info.mode === "local" && inTauri && (
-            <Button variant="outline" onClick={restart}>
-              <RotateCcw />
-              {t.engine.retry}
-            </Button>
-          )}
-          <span role="status" className="text-sm text-muted-foreground">
-            {info.status === "ready"
-              ? `${t.engine.ready} · ${info.url}`
-              : info.error
-                ? t.native(info.error)
-                : t.engine.starting}
-          </span>
-        </div>
-    </Section>
-  );
-}
-
-function UpdateCard() {
-  const u = useUpdater();
-  if (!inTauri) return null;
-
-  const busy = u.checking || u.progress != null;
-  const r = u.result;
-
-  return (
-    <Section id="update" title={t.update.title} bodyClassName="grid gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm">
-            {t.update.current} <span className="font-medium">{u.current}</span>
-          </span>
-          <Button variant="outline" onClick={u.check} disabled={busy}>
-            {u.checking ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-            {t.update.check}
-          </Button>
-          {r && !r.version && !u.checking && <span className="text-sm text-muted-foreground">{t.update.upToDate}</span>}
-        </div>
-
-        {r?.version && (
-          <div className="grid gap-3 rounded-lg border p-3">
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-medium">{t.update.available(r.version)}</span>
-              {r.url && (
-                <Button variant="link" size="sm" onClick={() => openExternal(r.url!)}>
-                  {t.update.releasePage}
-                </Button>
-              )}
-            </div>
-            {r.notes && (
-              <pre className="max-h-48 overflow-y-auto font-sans text-xs whitespace-pre-wrap text-muted-foreground">
-                {r.notes}
-              </pre>
-            )}
-            {u.progress != null ? (
-              <div className="grid gap-1.5">
-                <span className="text-sm text-muted-foreground">
-                  {t.update.downloading} {u.progress > 0 && `${u.progress}%`}
-                </span>
-                <Progress value={u.progress} />
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <Button onClick={u.install} disabled={busy}>
-                  <Download />
-                  {t.update.install}
-                </Button>
-                <span className="text-xs text-muted-foreground">{t.update.restartHint}</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {u.error && <p role="alert" className="text-sm text-destructive">{t.native(u.error)}</p>}
-    </Section>
-  );
-}
-
-function bytes(n: number) {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let i = 0;
-  while (n >= 1000 && i < units.length - 1) {
-    n /= 1000;
-    i++;
-  }
-  return `${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
-}
-
-function HealthCard({ api }: { api: Api }) {
-  const { data: h, error } = useQuery({ queryKey: ["health"], queryFn: () => api.health(), refetchInterval: 30_000 });
-  if (error) return <p role="alert" className="text-sm text-destructive">{error.message}</p>;
-  if (!h) return null;
-  const rows: [string, ReactNode][] = [
-    [t.settings.version, h.version],
-    [t.settings.platform, `${h.platform.system} ${h.platform.machine} · Python ${h.platform.python}`],
-    ["ffmpeg", h.ffmpeg ?? <span className="text-destructive">{t.settings.notFound}</span>],
-    [t.settings.jsRuntime, h.js_runtime ?? <span className="text-destructive">{t.settings.jsRuntimeMissing}</span>],
-    ["data", h.data_dir],
-    [t.settings.disk, h.disk ? t.settings.diskFree(bytes(h.disk.free), bytes(h.disk.total)) : "—"],
-  ];
-  const missing = [!h.ffmpeg && "ffmpeg", !h.js_runtime && "JS"].filter(Boolean).join(", ");
-  return (
-    <Section id="health" title={t.settings.health} collapsible defaultOpen={false} aside={missing ? <span className="text-coral">{missing}</span> : `${t.settings.version} ${h.version}`}>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
-        {rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-muted-foreground">{k}</dt>
-            <dd className="break-all">{v}</dd>
-          </div>
-        ))}
-      </dl>
-    </Section>
-  );
-}
 
 /** The tabs of the page, in order. Each one holds what a person looks for together; the technical options sit last. */
 const TABS = ["general", "connector", "dub", "app", "advanced"] as const;
@@ -237,64 +33,83 @@ function tabOf(key: string): TabId {
   return "advanced";
 }
 
-/** A small "set up / not set up" readout for the header of a service card. */
-function KeyStatus({ on }: { on: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className={on ? "size-2 rounded-full bg-mint" : "size-2 rounded-full border border-muted-foreground"} />
-      {on ? t.settings.keyOn : t.settings.keyOff}
-    </span>
-  );
-}
+const isOn = (v?: string) => ["1", "true", "yes", "on"].includes((v ?? "").toLowerCase());
+const WIDE = "w-[300px] shrink-0"; // every box of the page has one width, so they line up
+const toTop = () => document.querySelector("main")?.scrollTo(0, 0);
 
 /** The controls every tab shares: they read and write the one draft of the page. */
 function useKit(s: Settings, draft: Draft, setDraft: (f: (d: Draft) => Draft) => void) {
   const val = (k: string) => (k in draft ? String(draft[k]) : (s[k]?.value ?? ""));
-  const bool = (k: string, dflt = false) =>
-    k in draft ? draft[k] === true : val(k) === "" ? dflt : ["1", "true", "yes", "on"].includes(val(k).toLowerCase());
+  const bool = (k: string) => (k in draft ? draft[k] === true : isOn(s[k]?.value));
   const set = (k: string, v: string | boolean) => setDraft((d) => ({ ...d, [k]: v }));
-  const text = (k: string, placeholder?: string) => (
-    <Input value={val(k)} placeholder={placeholder} onChange={(e) => set(k, e.target.value)} />
-  );
-  // A number stays what the person types (even empty); empty means "the default", which the placeholder shows.
-  const num = (k: string, placeholder: string, step?: string) => (
-    <Input
-      type="number"
-      min={0}
-      step={step}
-      inputMode="decimal"
-      className="w-32"
-      value={val(k)}
-      placeholder={placeholder}
-      onChange={(e) => set(k, e.target.value)}
-    />
-  );
-  const secret = (k: string) => (
+  const text = (k: string, placeholder?: string) => <Input value={val(k)} placeholder={placeholder} spellCheck={false} onChange={(e) => set(k, e.target.value)} className={WIDE} />;
+  // A saved key only shows its last characters. Typing replaces it; an emptied box removes it.
+  const secret = (k: string, empty = t.settings.keyEmpty) => (
     <Input
       type="password"
+      autoComplete="new-password"
       value={k in draft ? String(draft[k]) : ""}
-      placeholder={s[k]?.value || t.settings.keyEmpty}
+      placeholder={draft[k] === "" && s[k]?.value ? t.settings.keyRemoved : s[k]?.value || empty}
       onChange={(e) => set(k, e.target.value)}
+      className={WIDE}
     />
   );
-  const src = (k: string) =>
-    s[k]?.source === "settings" ? t.settings.fromSettings : s[k]?.source === "env" ? t.settings.fromEnv : undefined;
-  const saved = (k: string) => !!s[k]?.value;
-  const switchRow = (k: string, label: string, hint?: string, dflt = false) => (
-    <div className="grid content-start gap-1">
-      <label className="flex items-center justify-between gap-4">
-        <span className="text-[13px]">{label}</span>
-        <Switch checked={bool(k, dflt)} onCheckedChange={(v) => set(k, v)} />
-      </label>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-  return { val, bool, set, text, num, secret, src, saved, switchRow };
+  const keyState = (k: string) => <State on={!!s[k]?.value}>{t.settings.keyState(!!s[k]?.value)}</State>;
+  /** What a setting is for; one that comes from the .env file says so. */
+  const hint = (k: string, about?: ReactNode) =>
+    s[k]?.source === "env" ? (
+      <>
+        {about} <span className="text-ink-2">{t.settings.fromEnv}</span>
+      </>
+    ) : (
+      about
+    );
+  return { val, bool, set, text, secret, keyState, hint };
 }
 type Kit = ReturnType<typeof useKit>;
 
-/** Two fields per row once the card itself is wide enough (the card is a container: half-width cards on a wide window stay readable). */
-const GRID = "grid items-start gap-4 @md:grid-cols-2";
+const DRIVE_STEPS = "https://github.com/flowitup/motio/blob/master/docs/GOOGLE_DRIVE.md";
+
+/** A small readout at the right of a service's title: is it set up? */
+function State({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span aria-hidden className={cn("size-2 rounded-full", on ? "bg-rise" : "border border-ink-3")} />
+      {children}
+    </span>
+  );
+}
+
+const Problem = ({ children }: { children: ReactNode }) => (
+  <p role="alert" className="border-t border-line py-3 text-[13px] text-danger">
+    {children}
+  </p>
+);
+
+/** The language also rebuilds every screen, so unsaved settings would be lost: ask first. */
+function LanguageRow({ unsaved }: { unsaved: number }) {
+  const lang = useLang();
+  const [next, setNext] = useState<Lang | null>(null);
+  return (
+    <>
+      <Row label={t.settings.language}>
+        <Pills value={lang} onChange={(v) => (unsaved ? setNext(v) : setLang(v))} options={LANGS} label={t.settings.language} />
+      </Row>
+      <ConfirmDialog
+        open={next !== null}
+        onOpenChange={(o) => !o && setNext(null)}
+        title={t.confirm.langTitle}
+        description={t.confirm.langBody(unsaved)}
+        confirmLabel={t.confirm.langSwitch}
+        destructive={false}
+        onConfirm={() => next && setLang(next)}
+      />
+    </>
+  );
+}
+
+/** How often the followed accounts are checked, in minutes; 0 = by hand. A value set elsewhere joins the list. */
+const EVERY = [0, 15, 30, 60, 180, 360, 720, 1440];
 
 function gigabytes(n?: string) {
   const v = Number(n);
@@ -302,8 +117,8 @@ function gigabytes(n?: string) {
 }
 
 /** Google Drive: the owner's own OAuth client, then Google's device sign-in (a code typed at google.com/device). */
-function DriveCard({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) {
-  const { text, secret, src } = kit;
+function Drive({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) {
+  const { text, secret, hint } = kit;
   const qc = useQueryClient();
   const st = useQuery({ queryKey: ["drive"], queryFn: () => api.drive() });
   const d = st.data;
@@ -335,101 +150,101 @@ function DriveCard({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) 
     return () => clearInterval(id);
   }, [api, code, qc]);
   const free = d?.quota?.limit ? gigabytes(String(Number(d.quota.limit) - Number(d.quota.usage ?? 0))) : "";
+  const ready = !dirty && !!d?.client;
+  const linked = !!d?.signed_in && !d.error;
+  const error = start.error?.message ?? signOut.error?.message ?? d?.error;
+
+  // signed in: the account comes first; before that, it is the last of three steps
+  const account = d?.signed_in ? (
+    <Row label={d.email ?? t.settings.driveSignedIn} hint={[t.settings.driveHint, free && t.settings.driveSpace(free)].filter(Boolean).join(" ")}>
+      <Button variant="secondary" size="sm" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+        {signOut.isPending ? <CircleNotchIcon className="animate-spin" /> : <SignOutIcon weight="bold" />}
+        {t.settings.driveSignOut}
+      </Button>
+    </Row>
+  ) : code ? (
+    <Row label={t.settings.driveCode} hint={t.settings.driveCodeHint}>
+      <span role="status" className="flex shrink-0 items-center gap-3">
+        <CircleNotchIcon aria-label={t.settings.driveWaiting} className="size-4 animate-spin text-ink-3" />
+        <code className="rounded-[10px] bg-fill px-3.5 font-sans text-lg leading-10 font-semibold tracking-[0.12em] select-text">{code.code}</code>
+        <Button onClick={() => openExternal(code.url)}>{code.url.replace(/^https:\/\/(www\.)?/, "")}</Button>
+      </span>
+    </Row>
+  ) : (
+    <Row label={t.settings.driveAccount} hint={outcome === "denied" ? t.settings.driveDenied : outcome === "expired" ? t.settings.driveExpired : ready ? t.settings.driveHint : t.settings.driveSaveFirst}>
+      <Button variant={ready ? "default" : "secondary"} onClick={() => start.mutate()} disabled={!ready || start.isPending}>
+        {start.isPending && <CircleNotchIcon className="animate-spin" />}
+        {t.settings.driveSignIn}
+      </Button>
+    </Row>
+  );
+  const driveSteps = (
+    <>
+      {t.settings.driveClientHint}{" "}
+      <ExternalA href={DRIVE_STEPS} className="font-medium text-ink-2 underline decoration-ink-3 underline-offset-4 hover:text-white">
+        {t.settings.driveSteps}
+      </ExternalA>
+    </>
+  );
   return (
-    <Section id="drive" title={t.settings.drive} aside={<KeyStatus on={!!d?.signed_in && !d.error} />} bodyClassName={GRID}>
-      <p className="text-xs text-muted-foreground @md:col-span-2">{t.settings.driveHint}</p>
-      <Field label={t.settings.driveClientId} hint={src("DRIVE_CLIENT_ID") ?? t.settings.driveClientHint}>
+    <Section id="drive" title={t.settings.drive} aside={<State on={linked}>{t.settings.driveState(linked)}</State>}>
+      {d?.signed_in && account}
+      <Row label={t.settings.driveClientId} hint={hint("DRIVE_CLIENT_ID", driveSteps)}>
         {text("DRIVE_CLIENT_ID", "….apps.googleusercontent.com")}
-      </Field>
-      <Field label={t.settings.driveClientSecret} hint={src("DRIVE_CLIENT_SECRET")}>
+      </Row>
+      <Row label={t.settings.driveClientSecret} hint={hint("DRIVE_CLIENT_SECRET")}>
         {secret("DRIVE_CLIENT_SECRET")}
-      </Field>
-      <div className="grid gap-3 @md:col-span-2">
-        {d?.signed_in ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <span role="status" className="flex items-center gap-1 text-sm">
-              <Check className="size-4 text-mint" />
-              {d.email ? t.settings.driveAccount(d.email) : t.settings.driveSignedIn}
-              {free && <span className="text-muted-foreground"> · {t.settings.driveSpace(free)}</span>}
-            </span>
-            <Button variant="outline" size="sm" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
-              {signOut.isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
-              {t.settings.driveSignOut}
-            </Button>
-          </div>
-        ) : dirty || !d?.client ? (
-          <p className="text-xs text-muted-foreground">{t.settings.driveSaveFirst}</p>
-        ) : code ? (
-          <div className="grid gap-2 text-sm">
-            <span>{t.settings.driveCode(code.url)}</span>
-            <div className="flex flex-wrap items-center gap-3">
-              <code className="rounded-md border px-3 py-1.5 font-mono text-lg tracking-widest">{code.code}</code>
-              <Button variant="outline" size="sm" onClick={() => openExternal(code.url)}>
-                {code.url.replace(/^https:\/\//, "")}
-              </Button>
-              <span className="flex items-center gap-1 text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                {t.settings.driveWaiting}
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button size="sm" onClick={() => start.mutate()} disabled={start.isPending}>
-              {start.isPending && <Loader2 className="animate-spin" />}
-              {t.settings.driveSignIn}
-            </Button>
-            {outcome && <span className="text-sm text-muted-foreground">{outcome === "denied" ? t.settings.driveDenied : t.settings.driveExpired}</span>}
-          </div>
-        )}
-        {(start.error || signOut.error) && (
-          <span role="alert" className="text-sm text-destructive">{(start.error ?? signOut.error)!.message}</span>
-        )}
-        {d?.error && <span role="alert" className="text-sm text-destructive">{d.error}</span>}
-      </div>
+      </Row>
+      {!d?.signed_in && account}
+      {error && <Problem>{error}</Problem>}
     </Section>
   );
 }
 
-function GeneralTab({ api, kit, unsaved, dirty }: { api: Api; kit: Kit; unsaved: number; dirty: boolean }) {
-  const { val, set, src, num, secret, saved } = kit;
+function General({ api, kit, unsaved }: { api: Api | null; kit: Kit | null; unsaved: number }) {
+  const every = Number(kit?.val("REFRESH_EVERY_MIN") || 0);
   return (
     <>
-      <Section id="general" title={t.settings.general} bodyClassName={GRID}>
-        <LanguageField unsaved={unsaved} />
-        <Field label={t.settings.sourceQuality} hint={src("SOURCE_QUALITY") ?? t.settings.sourceQualityHint}>
-          <Choice
-            value={val("SOURCE_QUALITY") || "1080"}
-            onChange={(v) => set("SOURCE_QUALITY", v)}
-            options={(["720", "1080", "1440"] as const).map((q): [string, string] => [q, `${q}p`])}
-            className="w-40"
-          />
-        </Field>
-        <Field label={t.settings.refreshEvery} hint={src("REFRESH_EVERY_MIN") ?? t.settings.refreshHint}>
-          {num("REFRESH_EVERY_MIN", "0", "1")}
-        </Field>
+      <Section id="general">
+        <LanguageRow unsaved={unsaved} />
+        {kit && (
+          <>
+            <Row label={t.settings.sourceQuality} hint={kit.hint("SOURCE_QUALITY", t.settings.sourceQualityHint)}>
+              <Pills
+                value={kit.val("SOURCE_QUALITY") || "1080"}
+                onChange={(v) => kit.set("SOURCE_QUALITY", v)}
+                options={["720", "1080", "1440"].map((q): [string, string] => [q, `${q}p`])}
+                label={t.settings.sourceQuality}
+              />
+            </Row>
+            <Row label={t.settings.refreshEvery} hint={kit.hint("REFRESH_EVERY_MIN", t.settings.refreshHint)}>
+              <Choice
+                value={String(every)}
+                onChange={(v) => kit.set("REFRESH_EVERY_MIN", v)}
+                options={[...new Set([...EVERY, every])].sort((a, b) => a - b).map((n): [string, string] => [String(n), t.settings.every(n)])}
+                className="w-[200px] shrink-0"
+              />
+            </Row>
+          </>
+        )}
       </Section>
-      <DriveCard api={api} kit={kit} dirty={dirty} />
-      <Section id="youtube-api" title={t.settings.youtubeKey} aside={<KeyStatus on={saved("YOUTUBE_API_KEY")} />} bodyClassName="grid gap-4">
-        <Field label={t.settings.youtubeKeyLabel} hint={src("YOUTUBE_API_KEY") ?? t.settings.youtubeKeyHint}>
-          {secret("YOUTUBE_API_KEY")}
-        </Field>
-      </Section>
-      <Section id="appearance" title={t.settings.theme} bodyClassName={GRID}>
-        <ThemeField />
-        <FontField />
-      </Section>
+      {api && kit && (
+        <>
+          <Drive api={api} kit={kit} dirty={unsaved > 0} />
+          <Section id="youtube-api" title={t.settings.youtubeKey} aside={kit.keyState("YOUTUBE_API_KEY")}>
+            <Row label={t.settings.youtubeKeyLabel} hint={kit.hint("YOUTUBE_API_KEY", t.settings.youtubeKeyHint)}>
+              {kit.secret("YOUTUBE_API_KEY")}
+            </Row>
+          </Section>
+        </>
+      )}
     </>
   );
 }
 
-function ConnectorTab({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) {
-  return <ConnectorCard api={api} kit={kit} dirty={dirty} />;
-}
-
 /** Connector for Claude: switch, server address, password, then the MCP address to paste in claude.ai and who is signed in. */
-function ConnectorCard({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) {
-  const { text, secret, src, switchRow, bool } = kit;
+function Connector({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) {
+  const { text, secret, hint, bool, set } = kit;
   const qc = useQueryClient();
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -449,38 +264,39 @@ function ConnectorCard({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean
     setTimeout(() => setCopied(false), 1500);
   };
   return (
-    <Section id="connector" title={t.settings.connector} aside={<KeyStatus on={ready} />} bodyClassName={GRID}>
-      <div className="@md:col-span-2">{switchRow("CONNECTOR_ENABLED", t.settings.connectorOn, t.settings.connectorOnHint)}</div>
-      <Field label={t.settings.connectorUrl} hint={src("CONNECTOR_URL") ?? t.settings.connectorUrlHint}>
-        {text("CONNECTOR_URL", "https://motio.example.com")}
-      </Field>
-      <Field label={t.settings.connectorPassword} hint={src("CONNECTOR_PASSWORD") ?? t.settings.connectorPasswordHint}>
-        {secret("CONNECTOR_PASSWORD")}
-      </Field>
+    <>
+      <Section id="connector" title={t.settings.connector} aside={<State on={ready}>{t.settings.connectorState(ready)}</State>}>
+        <Row label={t.settings.connectorOn} hint={hint("CONNECTOR_ENABLED", t.settings.connectorOnHint)}>
+          <Switch checked={bool("CONNECTOR_ENABLED")} onCheckedChange={(v) => set("CONNECTOR_ENABLED", v)} />
+        </Row>
+        <Row label={t.settings.connectorUrl} hint={hint("CONNECTOR_URL", t.settings.connectorUrlHint)}>
+          {text("CONNECTOR_URL", "https://motio.example.com")}
+        </Row>
+        <Row label={t.settings.connectorPassword} hint={hint("CONNECTOR_PASSWORD", t.settings.connectorPasswordHint)}>
+          {secret("CONNECTOR_PASSWORD", t.settings.passwordEmpty)}
+        </Row>
+      </Section>
       {bool("CONNECTOR_ENABLED") && (
-        <div className="grid gap-3 @md:col-span-2">
-          {dirty || !ready ? (
-            <p className="text-xs text-muted-foreground">{t.settings.connectorSaveFirst}</p>
-          ) : (
-            <Field label={t.settings.connectorAddress} hint={t.settings.connectorAddressHint}>
-              <div className="flex gap-2">
-                <Input readOnly value={st?.mcp_url ?? ""} className="font-mono" onFocus={(e) => e.target.select()} />
-                <Button variant="outline" onClick={copy}>
-                  {copied ? <Check /> : <Copy />}
+        <Section id="connector-claude" title={t.settings.connectorClaude}>
+          <Row label={t.settings.connectorAddress} hint={dirty || !ready ? t.settings.connectorSaveFirst : t.settings.connectorAddressHint}>
+            {!dirty && ready && (
+              <span className="flex shrink-0 gap-2">
+                <Input readOnly value={st?.mcp_url ?? ""} onFocus={(e) => e.target.select()} className={WIDE} />
+                <Button variant="secondary" onClick={copy} className="h-10">
+                  {copied ? <CheckIcon weight="bold" /> : <CopyIcon weight="bold" />}
                   {copied ? t.settings.connectorCopied : t.settings.connectorCopy}
                 </Button>
-              </div>
-            </Field>
-          )}
-          <div className="flex flex-wrap items-center gap-3">
-            <span role="status" className="text-sm text-muted-foreground">{t.settings.connectorSessions(st?.sessions ?? 0)}</span>
-            <Button variant="outline" size="sm" disabled={!st?.clients || revoke.isPending} onClick={() => setAsking(true)}>
-              {revoke.isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
+              </span>
+            )}
+          </Row>
+          <Row label={t.settings.connectorSessions(st?.sessions ?? 0)}>
+            <Button variant="secondary" size="sm" disabled={!st?.clients || revoke.isPending} onClick={() => setAsking(true)}>
+              {revoke.isPending ? <CircleNotchIcon className="animate-spin" /> : <SignOutIcon weight="bold" />}
               {t.settings.connectorRevoke}
             </Button>
-            {revoke.error && <span role="alert" className="text-sm text-destructive">{revoke.error.message}</span>}
-          </div>
-        </div>
+          </Row>
+          {revoke.error && <Problem>{revoke.error.message}</Problem>}
+        </Section>
       )}
       <ConfirmDialog
         open={asking}
@@ -488,128 +304,251 @@ function ConnectorCard({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean
         title={t.settings.connectorRevokeTitle}
         description={t.settings.connectorRevokeBody}
         confirmLabel={t.settings.connectorRevoke}
-        destructive
         onConfirm={() => revoke.mutate()}
       />
+    </>
+  );
+}
+
+/** The French dub's services: Claude translates, ElevenLabs reads, Whisper listens (motio/dub.py). */
+function Dubbing({ api, kit }: { api: Api; kit: Kit }) {
+  const { secret, hint, keyState, text } = kit;
+  const { data: h } = useQuery({ queryKey: ["health"], queryFn: () => api.health(), refetchInterval: 30_000 });
+  return (
+    <>
+      <Section id="dub-claude" title={t.settings.dubClaude} aside={keyState("ANTHROPIC_API_KEY")}>
+        <Row label={t.settings.dubClaudeKey} hint={hint("ANTHROPIC_API_KEY", t.settings.dubClaudeKeyHint)}>
+          {secret("ANTHROPIC_API_KEY")}
+        </Row>
+        <Row label={t.settings.dubModel} hint={hint("LLM_MODEL")}>
+          {text("LLM_MODEL", "claude-opus-5-6")}
+        </Row>
+      </Section>
+      <Section id="dub-voice" title={t.settings.dubVoice} aside={keyState("ELEVENLABS_API_KEY")}>
+        <Row label={t.settings.dubVoiceKey} hint={hint("ELEVENLABS_API_KEY", t.settings.dubVoiceKeyHint)}>
+          {secret("ELEVENLABS_API_KEY")}
+        </Row>
+        <Row label={t.settings.dubVoiceId} hint={hint("ELEVENLABS_VOICE_ID", t.settings.dubVoiceIdHint)}>
+          {text("ELEVENLABS_VOICE_ID")}
+        </Row>
+        <Row label={t.settings.dubVoiceModel} hint={hint("ELEVENLABS_MODEL", t.settings.dubVoiceModelHint)}>
+          {text("ELEVENLABS_MODEL", "eleven_multilingual_v2")}
+        </Row>
+      </Section>
+      <Section id="dub-whisper" title={t.settings.dubWhisper}>
+        <Row label={t.settings.dubWhisperModel} hint={hint("WHISPER_MODEL", t.settings.dubWhisperHint)}>
+          {text("WHISPER_MODEL", h?.dub?.whisper)}
+        </Row>
+      </Section>
+    </>
+  );
+}
+
+/** Which engine the app talks to. It must work while the engine does not. */
+function EngineSection() {
+  const { info, getConfig, setConfig, restart } = useEngine();
+  const [now, setNow] = useState<EngineConfig | null>(null);
+  const [cfg, setCfg] = useState<EngineConfig | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    getConfig().then((c) => {
+      setNow(c);
+      setCfg(c);
+    });
+  }, [getConfig]);
+  if (!cfg || !now) return null;
+  const changed = cfg.mode !== now.mode || (cfg.mode === "remote" && (cfg.url !== now.url || cfg.token !== now.token));
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await f();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const starting = info.status === "starting" || busy;
+  return (
+    <Section id="engine" title={t.settings.engine}>
+      <Row label={t.settings.engineMode} hint={cfg.mode === "remote" ? t.settings.engineRemoteHint : undefined}>
+        <Pills
+          value={cfg.mode}
+          onChange={(mode) => setCfg({ ...cfg, mode })}
+          options={[
+            ["local", t.settings.engineLocal],
+            ["remote", t.settings.engineRemote],
+          ]}
+          label={t.settings.engineMode}
+          disabled={!inTauri}
+        />
+      </Row>
+      {cfg.mode === "remote" && (
+        <>
+          <Row label={t.settings.engineUrl}>
+            <Input value={cfg.url} placeholder="http://100.x.y.z:8765" spellCheck={false} disabled={!inTauri} onChange={(e) => setCfg({ ...cfg, url: e.target.value })} className={WIDE} />
+          </Row>
+          <Row label={t.settings.engineToken}>
+            <Input type="password" autoComplete="new-password" value={cfg.token} disabled={!inTauri} onChange={(e) => setCfg({ ...cfg, token: e.target.value })} className={WIDE} />
+          </Row>
+        </>
+      )}
+      <Row
+        label={info.status === "ready" ? t.engine.ready : info.status === "starting" ? t.engine.starting : t.engine.error}
+        hint={info.status === "ready" ? info.url : info.error && <span className="text-danger">{t.native(info.error)}</span>}
+      >
+        {changed ? (
+          <Button onClick={() => run(async () => (await setConfig(cfg), setNow(cfg)))} disabled={busy}>
+            {busy && <CircleNotchIcon className="animate-spin" />}
+            {t.settings.applyEngine}
+          </Button>
+        ) : (
+          info.mode === "local" &&
+          inTauri && (
+            <Button variant="secondary" size="sm" onClick={() => run(restart)} disabled={busy}>
+              {starting ? <CircleNotchIcon className="animate-spin" /> : <ArrowCounterClockwiseIcon weight="bold" />}
+              {t.settings.restartEngine}
+            </Button>
+          )
+        )}
+      </Row>
     </Section>
   );
 }
 
-function AppTab({ api }: { api: Api }) {
+function UpdateSection() {
+  const u = useUpdater();
+  if (!inTauri) return null;
+  const busy = u.checking || u.progress != null;
+  const r = u.result;
   return (
-    <>
-      <EngineCard />
-      <UpdateCard />
-      <HealthCard api={api} />
-    </>
+    <Section id="update" title={t.update.title}>
+      <Row label={`${t.appName} ${u.current}`} hint={r && !r.version && !u.checking ? t.update.upToDate : undefined}>
+        <Button variant="secondary" size="sm" onClick={u.check} disabled={busy}>
+          {u.checking ? <CircleNotchIcon className="animate-spin" /> : <ArrowsClockwiseIcon weight="bold" />}
+          {t.update.check}
+        </Button>
+      </Row>
+      {r?.version && (
+        <>
+          <Row label={t.update.available(r.version)} hint={t.update.restartHint}>
+            <Button onClick={u.install} disabled={busy}>
+              {u.progress != null ? <CircleNotchIcon className="animate-spin" /> : <DownloadSimpleIcon weight="bold" />}
+              {u.progress != null ? `${t.update.downloading} ${u.progress > 0 ? `${u.progress}%` : ""}` : t.update.install}
+            </Button>
+          </Row>
+          {u.progress != null && <Progress value={u.progress} className="mb-4" />}
+          {(r.notes || r.url) && (
+            <div className="border-t border-line py-3">
+              {r.notes && <pre className="max-h-48 overflow-y-auto font-sans text-[13px] leading-5 whitespace-pre-wrap text-ink-2">{r.notes}</pre>}
+              {r.url && (
+                <Button variant="link" size="text" className="mt-2 text-[13px] font-medium" onClick={() => openExternal(r.url!)}>
+                  {t.update.releasePage}
+                </Button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {u.error && <Problem>{t.native(u.error)}</Problem>}
+    </Section>
   );
 }
 
-/** Technical options: the defaults work for most setups, so they have a tab of their own, last. */
-/** The French dub's services: Claude translates, ElevenLabs reads, Whisper listens (motio/dub.py). */
-function DubTab({ api, kit }: { api: Api; kit: Kit }) {
-  const { secret, src, saved, text } = kit;
-  const { data: h } = useQuery({ queryKey: ["health"], queryFn: () => api.health(), refetchInterval: 30_000 });
-  return (
-    <>
-      <Section id="dub-claude" title={t.settings.dubClaude} aside={<KeyStatus on={saved("ANTHROPIC_API_KEY")} />} bodyClassName={GRID}>
-        <Field label={t.settings.dubClaudeKey} hint={src("ANTHROPIC_API_KEY") ?? t.settings.dubClaudeKeyHint}>
-          {secret("ANTHROPIC_API_KEY")}
-        </Field>
-        <Field label={t.settings.dubModel} hint={src("LLM_MODEL") ?? t.settings.dubModelHint}>
-          {text("LLM_MODEL", "claude-opus-5-6")}
-        </Field>
-      </Section>
-      <Section id="dub-voice" title={t.settings.dubVoice} aside={<KeyStatus on={saved("ELEVENLABS_API_KEY")} />} bodyClassName={GRID}>
-        <Field label={t.settings.dubVoiceKey} hint={src("ELEVENLABS_API_KEY") ?? t.settings.dubVoiceKeyHint}>
-          {secret("ELEVENLABS_API_KEY")}
-        </Field>
-        <Field label={t.settings.dubVoiceId} hint={src("ELEVENLABS_VOICE_ID") ?? t.settings.dubVoiceIdHint}>
-          {text("ELEVENLABS_VOICE_ID")}
-        </Field>
-        <Field label={t.settings.dubVoiceModel} hint={src("ELEVENLABS_MODEL") ?? t.settings.dubVoiceModelHint}>
-          {text("ELEVENLABS_MODEL", "eleven_multilingual_v2")}
-        </Field>
-      </Section>
-      <Section id="dub-whisper" title={t.settings.dubWhisper} bodyClassName={GRID}>
-        <Field label={t.settings.dubWhisperModel} hint={src("WHISPER_MODEL") ?? t.settings.dubWhisperHint(h?.dub?.whisper ?? "")}>
-          {text("WHISPER_MODEL")}
-        </Field>
-      </Section>
-    </>
-  );
+function bytes(n: number) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1000 && i < units.length - 1) {
+    n /= 1000;
+    i++;
+  }
+  return `${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
 }
 
-function AdvancedTab({ kit }: { kit: Kit }) {
-  const { val, set, text } = kit;
+/** What the engine found on its computer. What is missing shows without opening it. */
+function HealthSection({ api }: { api: Api }) {
+  const { data: h, error } = useQuery({ queryKey: ["health"], queryFn: () => api.health(), refetchInterval: 30_000 });
+  if (error) return <Notice tone="danger">{error.message}</Notice>;
+  if (!h) return null;
+  const rows: [string, ReactNode][] = [
+    [t.settings.version, h.version],
+    [t.settings.platform, `${h.platform.system} ${h.platform.machine} · Python ${h.platform.python}`],
+    ["FFmpeg", h.ffmpeg ?? <span className="text-danger">{t.settings.notFound}</span>],
+    [t.settings.jsRuntime, h.js_runtime ?? <span className="text-danger">{t.settings.jsRuntimeMissing}</span>],
+    [t.settings.dataDir, h.data_dir],
+    [t.settings.disk, h.disk ? t.settings.diskFree(bytes(h.disk.free), bytes(h.disk.total)) : "—"],
+  ];
+  const missing = [!h.ffmpeg && "FFmpeg", !h.js_runtime && "JavaScript"].filter(Boolean).join(", ");
   return (
-    <>
-      <Section id="sources" title={t.settings.sourcesAdv} bodyClassName={GRID}>
-        <Field label={t.settings.cookies} hint={t.settings.cookiesHint}>
-          <Choice
-            value={val("YTDLP_COOKIES_FROM_BROWSER") || "none"}
-            onChange={(v) => set("YTDLP_COOKIES_FROM_BROWSER", v === "none" ? "" : v)}
-            options={[
-              ["none", t.settings.cookiesNone],
-              ["chrome", "Chrome"],
-              ["safari", "Safari"],
-              ["firefox", "Firefox"],
-              ["edge", "Edge"],
-              ["brave", "Brave"],
-            ]}
-            className="w-48"
-          />
-        </Field>
-        <Field label={t.settings.cookiesFile} hint={t.settings.cookiesFileHint}>
-          {text("YTDLP_COOKIES_FILE", cookieExample())}
-        </Field>
-      </Section>
-    </>
-  );
-}
-
-/** The tabs as a vertical rail (wide windows): same tablist, arrow keys move the choice. */
-function SideTabs<T extends string>({ value, onChange, options, label, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; label: string; className?: string }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const onKey = (e: KeyboardEvent, i: number) => {
-    const n = options.length;
-    const j = { ArrowDown: (i + 1) % n, ArrowUp: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
-    if (j === undefined) return;
-    e.preventDefault();
-    onChange(options[j].value);
-    refs.current[j]?.focus();
-  };
-  return (
-    <div role="tablist" aria-orientation="vertical" aria-label={label} className={cn("flex-col gap-1", className)}>
-      {options.map((o, i) => {
-        const on = o.value === value;
-        return (
-          <button
-            key={o.value}
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            tabIndex={on ? 0 : -1}
-            onClick={() => onChange(o.value)}
-            onKeyDown={(e) => onKey(e, i)}
-            className={cn(
-              "flex h-10 items-center justify-between gap-2 rounded-md px-3 text-left text-[13px] font-semibold transition-colors",
-              on ? "bg-cyan font-bold text-on-hue" : "text-muted-foreground hover:bg-raised hover:text-foreground",
-            )}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
+    <Section
+      id="health"
+      title={t.settings.health}
+      collapsible
+      defaultOpen={false}
+      aside={missing ? <span className="text-danger">{t.settings.missing(missing)}</span> : `${t.settings.version} ${h.version}`}
+      bodyClassName="py-3.5"
+    >
+      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-2 text-[13.5px]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-ink-3">{k}</dt>
+            <dd className="break-all select-text">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
   );
 }
 
 /** A path in the style of the engine's computer (the app's own OS is the best guess for a local engine). */
 const cookieExample = () => (navigator.userAgent.includes("Windows") ? "C:\\Motio\\cookies.txt" : "/Users/me/cookies.txt");
+
+function Advanced({ kit }: { kit: Kit }) {
+  const { val, set, text, hint } = kit;
+  return (
+    <Section id="sources">
+      <Row label={t.settings.cookies} hint={hint("YTDLP_COOKIES_FROM_BROWSER", t.settings.cookiesHint)}>
+        <Choice
+          value={val("YTDLP_COOKIES_FROM_BROWSER") || "none"}
+          onChange={(v) => set("YTDLP_COOKIES_FROM_BROWSER", v === "none" ? "" : v)}
+          options={[
+            ["none", t.settings.cookiesNone],
+            ["chrome", "Chrome"],
+            ["safari", "Safari"],
+            ["firefox", "Firefox"],
+            ["edge", "Edge"],
+            ["brave", "Brave"],
+          ]}
+          className={WIDE}
+        />
+      </Row>
+      <Row label={t.settings.cookiesFile} hint={hint("YTDLP_COOKIES_FILE", t.settings.cookiesFileHint)}>
+        {text("YTDLP_COOKIES_FILE", cookieExample())}
+      </Row>
+    </Section>
+  );
+}
+
+/** Most settings live in the engine: while it does not answer, say so, with the way to its own settings. */
+function EngineOff({ onOpen }: { onOpen: () => void }) {
+  const { info } = useEngine();
+  if (info.status === "starting")
+    return (
+      <Notice icon={<CircleNotchIcon className="size-[18px] animate-spin" />}>
+        <span role="status">{t.engine.starting}</span>
+      </Notice>
+    );
+  return (
+    <Notice
+      icon={<PlugsIcon className="size-5" />}
+      action={
+        <Button variant="secondary" size="sm" onClick={onOpen}>
+          {t.settings.engineOpen}
+        </Button>
+      }
+    >
+      {t.settings.engineOff}
+    </Notice>
+  );
+}
 
 export default function SettingsPage() {
   const api = useApi();
@@ -619,17 +558,29 @@ export default function SettingsPage() {
   const [saved, setSaved] = useState(false);
   // The tab lives in state, not in the address: the unsaved-changes guard blocks any address change. `?tab=` only opens one.
   const [params] = useSearchParams();
-  const asked = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as TabId) : null;
+  const { hash, key } = useLocation();
+  const asked = TABS.find((x) => x === params.get("tab"));
   const [tab, setTab] = useState<TabId>(asked ?? "general");
-  // A link to another tab while the page is open.
   useEffect(() => {
-    if (asked) setTab(asked);
-  }, [asked]);
+    if (asked) setTab(asked); // a link to another tab while the page is open
+  }, [asked, key]);
+  const pick = (id: TabId) => {
+    setTab(id);
+    toTop();
+  };
+  // A link to one block (#youtube-api): go to it once it is there, ready to be filled in.
+  const went = useRef("");
+  useEffect(() => {
+    const box = hash && went.current !== key ? document.getElementById(hash.slice(1)) : null;
+    if (!box) return;
+    went.current = key;
+    box.scrollIntoView();
+    box.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
+  });
 
   // What really differs from the saved value: typing a value and typing it back is not a change.
-  const original = (k: string): string | boolean => (typeof draft[k] === "boolean" ? ["1", "true", "yes", "on"].includes((s?.[k]?.value ?? "").toLowerCase()) : (s?.[k]?.value ?? ""));
-  const secrets = new Set(Object.keys(s ?? {}).filter((k) => /KEY|WEBHOOK|SECRET|TOKEN/.test(k)));
-  const changed = Object.keys(draft).filter((k) => (secrets.has(k) ? draft[k] !== "" || !!s?.[k]?.value : draft[k] !== original(k)));
+  const original = (k: string): string | boolean => (typeof draft[k] === "boolean" ? isOn(s?.[k]?.value) : (s?.[k]?.value ?? ""));
+  const changed = Object.keys(draft).filter((k) => (s?.[k]?.secret ? draft[k] !== "" || !!s[k].value : draft[k] !== original(k)));
   const dirty = changed.length > 0;
   const guard = useUnsavedGuard(dirty);
   const kit = useKit(s ?? {}, draft, setDraft);
@@ -638,76 +589,55 @@ export default function SettingsPage() {
     mutationFn: () => api!.saveSettings(Object.fromEntries(changed.map((k) => [k, draft[k]]))),
     onSuccess: (next: Settings) => {
       qc.setQueryData(["settings"], next);
-      qc.invalidateQueries({ queryKey: ["health"] });
-      qc.invalidateQueries({ queryKey: ["drive"] });
+      for (const k of ["health", "drive", "connector"]) qc.invalidateQueries({ queryKey: [k] });
       setDraft({});
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     },
   });
+  const discard = () => {
+    save.reset();
+    setDraft({});
+  };
 
-  const dirtyTabs = new Set(changed.map(tabOf));
-  const tabOptions = TABS.map((id) => ({
-    value: id,
-    label: (
-      <>
-        {t.settings.tabs[id]}
-        {dirtyTabs.has(id) && <span role="img" aria-label={t.settings.tabUnsaved} className="size-2 shrink-0 rounded-full bg-amber" />}
-      </>
-    ),
-  }));
-
+  const withChanges = new Set(changed.map(tabOf));
+  const ready = !!api && !!s;
   return (
     <>
-      <TopBar>
-        <PageTitle>{t.settings.title}</PageTitle>
-      </TopBar>
-      {/* Narrow window: tabs on top, one column. Wide window: the tabs become a rail on the left and the cards fill the width in two columns. */}
-      <div className="mx-auto w-full max-w-[88rem] px-6 pt-6 lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <div className="lg:sticky lg:top-6">
-          <Segmented tabs className="w-full lg:hidden" label={t.settings.sections} value={tab} onChange={setTab} options={tabOptions} />
-          <SideTabs className="hidden lg:flex" label={t.settings.sections} value={tab} onChange={setTab} options={tabOptions} />
+      <PageHead>
+        <HeadRow>
+          <HeadTabs
+            tabs={TABS.map((id) => ({ id, label: t.settings.tabs[id], dot: withChanges.has(id) ? t.settings.tabUnsaved : undefined }))}
+            value={tab}
+            onChange={pick}
+            label={t.settings.sections}
+          />
+        </HeadRow>
+        <HeadRow>
+          <p className="min-w-0 truncate text-[13.5px] leading-[34px] text-[#B4B7C2]">{t.settings.tabHints[tab]}</p>
+        </HeadRow>
+      </PageHead>
+      <div className="max-w-[900px] px-4 pb-16 min-[1140px]:pl-5">
+        <div role="tabpanel" aria-label={t.settings.tabs[tab]} className="grid gap-6">
+          {tab === "general" && <General api={api} kit={ready ? kit : null} unsaved={changed.length} />}
+          {tab === "connector" && ready && <Connector api={api} kit={kit} dirty={dirty} />}
+          {tab === "dub" && ready && <Dubbing api={api} kit={kit} />}
+          {tab === "app" && (
+            <>
+              <EngineSection />
+              <UpdateSection />
+              {api && <HealthSection api={api} />}
+            </>
+          )}
+          {tab === "advanced" && ready && <Advanced kit={kit} />}
+          {tab !== "app" && !api && <EngineOff onOpen={() => pick("app")} />}
+          {error && (
+            <Notice tone="danger" icon={<WarningIcon weight="bold" className="size-[18px]" />}>
+              {error.message}
+            </Notice>
+          )}
         </div>
-        <div className="min-w-0">
-          <p className="text-sm text-muted-foreground max-lg:mt-3">{t.settings.tabHints[tab]}</p>
-          <div className="space-y-5 pt-5 pb-6 lg:pt-4">
-            {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
-            {api && s && (
-              <div role="tabpanel" className={cn("space-y-5", "xl:block xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid")}>
-                {tab === "general" && <GeneralTab api={api} kit={kit} unsaved={changed.length} dirty={dirty} />}
-                {tab === "connector" && <ConnectorTab api={api} kit={kit} dirty={dirty} />}
-                {tab === "dub" && <DubTab api={api} kit={kit} />}
-                {tab === "app" && <AppTab api={api} />}
-                {tab === "advanced" && <AdvancedTab kit={kit} />}
-              </div>
-            )}
-          </div>
-          {/* Inside the content column, so Save sits under the cards and not at the window's left edge; only there while there is something to save */}
-          <div className={cn("sticky bottom-24 z-10 my-3 flex w-fit max-w-full flex-wrap items-center gap-3 rounded-xl border bg-monitor/95 px-3 py-2 shadow-lg backdrop-blur", !dirty && !saved && !save.isPending && !save.error && "hidden")}>
-            <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending || !api}>
-              {save.isPending && <Loader2 className="animate-spin" />}
-              {t.settings.save}
-            </Button>
-            {dirty && (
-              <Button variant="ghost" onClick={() => setDraft({})} disabled={save.isPending}>
-                {t.settings.discard}
-              </Button>
-            )}
-            <span role="status" className="flex items-center gap-1 text-[13px] text-muted-foreground">
-              {saved ? (
-                <>
-                  <Check className="size-4 text-mint" />
-                  {t.settings.saved}
-                </>
-              ) : dirty ? (
-                t.settings.changes(changed.length)
-              ) : (
-                ""
-              )}
-            </span>
-            {save.error && <span role="alert" className="text-sm text-destructive">{save.error.message}</span>}
-          </div>
-        </div>
+        <SaveBar n={changed.length} pending={save.isPending} error={save.error?.message} saved={saved} onSave={() => save.mutate()} onDiscard={discard} />
       </div>
       {guard}
     </>

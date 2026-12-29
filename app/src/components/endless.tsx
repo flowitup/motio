@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
@@ -45,34 +45,37 @@ export function useEndless(more: () => Promise<MoreResult>, reset: string): Endl
   return { busy, end, idle, error, run };
 }
 
-/** The bottom of an endless list: loads more when it comes into view (600 px before), or on a click. */
-export function EndlessFooter({ endless }: { endless: Endless }) {
+/** The bottom of an endless list: loads more 600 px before it comes into view, or on a click. */
+export function EndlessFooter({ endless, endText }: { endless: Endless; endText?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const { busy, end, idle, error, run } = endless;
   const auto = !busy && !end && !idle && !error;
   useEffect(() => {
     const el = ref.current;
     if (!el || !auto) return;
-    const io = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && run(), { rootMargin: "600px 0px" });
+    // the page scrolls inside <main>, so the margin has to be counted from it, not from the window
+    const io = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && run(), { root: el.closest("main"), rootMargin: "600px 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, [auto, run]);
   return (
-    <div ref={ref} className="flex min-h-16 flex-col items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
+    <div ref={ref} aria-live="polite" className="flex min-h-24 flex-col items-center justify-center gap-3 px-6 pt-1 pb-11 text-center text-[13.5px] text-ink-3">
       {busy ? (
         <span className="flex items-center gap-2">
-          <Loader2 className="size-4 animate-spin" />
+          <CircleNotchIcon className="size-4 animate-spin" />
           {t.endless.loading}
         </span>
       ) : end ? (
-        <span>{t.endless.end}</span>
+        <span>{endText ?? t.endless.end}</span>
       ) : (
         <>
-          {error && <span className="text-destructive">{error}</span>}
+          {error && <span className="text-danger">{error}</span>}
           {idle && !error && <span>{t.endless.nothingNew}</span>}
-          <Button variant="outline" size="sm" onClick={run}>
-            {t.endless.more}
-          </Button>
+          {(error || idle) && (
+            <Button variant="secondary" size="sm" onClick={run}>
+              {t.endless.more}
+            </Button>
+          )}
         </>
       )}
     </div>
