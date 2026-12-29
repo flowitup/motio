@@ -5,6 +5,7 @@ engine: the JSON API for the app and the connector for Claude (see docs/CONNECTO
 import argparse
 import json
 import os
+import platform
 import socket
 import sys
 import threading
@@ -63,6 +64,39 @@ def _work_in_data() -> None:
         print(f"motio: cannot work in {config.DATA}: {e}", file=sys.stderr)
 
 
+_DATA_LOCK = None  # the open engine.lock, held for the engine's whole life
+
+
+def lock_data() -> bool:
+    """Hold `engine.lock` in the data folder; False when another engine already holds it. Two engines on one data
+    folder write to one SQLite file and run the same scheduled checks twice. On Windows the app that the installer
+    reopens after an in-app update started its own engine next to the background one (2026-12-29)."""
+    global _DATA_LOCK
+    from . import config
+    f = open(config.DATA / "engine.lock", "a+b")
+    try:
+        if platform.system() == "Windows":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return False
+    _DATA_LOCK = f
+    return True
+
+
+def release_data() -> None:
+    """Let go of engine.lock (the OS does it anyway when the process ends)."""
+    global _DATA_LOCK
+    if _DATA_LOCK:
+        _DATA_LOCK.close()
+        _DATA_LOCK = None
+
+
 def engine(argv: list[str]) -> None:
     """Chạy engine API. In đúng một dòng JSON {"event":"ready",...} ra stdout khi đã nhận kết nối."""
     ap = argparse.ArgumentParser(prog="motio engine")
@@ -81,8 +115,15 @@ def engine(argv: list[str]) -> None:
 
     import uvicorn
 
-    from . import __version__, api
+    from . import __version__, api, config
+    from .i18n import tr
     _work_in_data()
+    if not lock_data():
+        # Thay cho dòng ready: app đọc dòng này và hiện lỗi, rồi engine thoát.
+        msg = tr("Another Motio engine is already using {folder}. Close the other one first, or point this app at it "
+                 "in Settings → Remote engine.", folder=str(config.DATA))
+        print(json.dumps({"event": "error", "message": msg}), flush=True)
+        sys.exit(3)
     token = a.token or secrets.token_urlsafe(24)
     family = socket.AF_INET6 if ":" in a.host else socket.AF_INET
     sock = socket.socket(family, socket.SOCK_STREAM)

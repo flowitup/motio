@@ -23,6 +23,11 @@ def tr(msg: str, **fields) -> str:
 
 
 VI = {
+    # the engine (__main__.py)
+    "Another Motio engine is already using {folder}. Close the other one first, or point this app at it in "
+    "Settings → Remote engine.":
+        "Một engine Motio khác đang dùng {folder}. Hãy đóng engine kia trước, hoặc trỏ app này vào nó ở "
+        "Cài đặt → Engine từ xa.",
     # dubbing a film (dub.py, asr.py, separate.py, tts.py, llm.py)
     "Dub not found": "Không thấy bản lồng tiếng",
     "Each part lasts 10 s to {n} min": "Mỗi đoạn dài từ 10 giây đến {n} phút",

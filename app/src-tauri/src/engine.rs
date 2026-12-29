@@ -215,6 +215,12 @@ fn spawn_local(app: &AppHandle, engine: &Engine) {
         for line in lines.by_ref() {
             let Ok(line) = line else { break };
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+            if v["event"] == "error" {
+                // The engine refused to start (another engine holds the data folder) and says why.
+                let msg = v["message"].as_str().unwrap_or("The engine could not start.");
+                engine.set(&app, failed(&starting, msg));
+                break;
+            }
             if v["event"] == "ready" {
                 let port = v["port"].as_u64().unwrap_or(0);
                 engine.set(
@@ -233,7 +239,8 @@ fn spawn_local(app: &AppHandle, engine: &Engine) {
         for _ in lines {}
         // stdout closed: the engine exited (unless we are restarting it on purpose).
         let cur = engine.info.lock().unwrap().clone();
-        if cur.mode == Mode::Local && cur.token == token {
+        // An error the engine already gave (see above) stays on screen.
+        if cur.mode == Mode::Local && cur.token == token && !matches!(cur.status, Status::Error) {
             engine.set(&app, failed(&starting, "The engine stopped. See the log in the terminal."));
         }
     });
