@@ -51,6 +51,18 @@ def _print_clips(watch_id: int | None = None) -> None:
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 
+def _work_in_data() -> None:
+    """Run in the data folder. The desktop app starts the engine in C:\\Windows\\system32 (Windows) or / (macOS),
+    where nothing may be written: a library that writes a temp file "here" (yt-dlp's format check) then fails, and on
+    Windows CPython's tempfile even retries for ever, so a download stood at "downloading" (2026-12-29)."""
+    from . import config
+    try:
+        config.DATA.mkdir(parents=True, exist_ok=True)
+        os.chdir(config.DATA)
+    except OSError as e:
+        print(f"motio: cannot work in {config.DATA}: {e}", file=sys.stderr)
+
+
 def engine(argv: list[str]) -> None:
     """Chạy engine API. In đúng một dòng JSON {"event":"ready",...} ra stdout khi đã nhận kết nối."""
     ap = argparse.ArgumentParser(prog="motio engine")
@@ -70,6 +82,7 @@ def engine(argv: list[str]) -> None:
     import uvicorn
 
     from . import __version__, api
+    _work_in_data()
     token = a.token or secrets.token_urlsafe(24)
     family = socket.AF_INET6 if ":" in a.host else socket.AF_INET
     sock = socket.socket(family, socket.SOCK_STREAM)

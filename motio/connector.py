@@ -198,6 +198,7 @@ def _subtitles(url: str, out: Path) -> list[Path]:
     opts = {**search._base(), "skip_download": True, "writesubtitles": True, "writeautomaticsub": True,
             "subtitleslangs": SUB_LANGS,
             "subtitlesformat": "srt/vtt/best", "outtmpl": str(out / "subtitles.%(ext)s"),
+            "paths": {"home": str(out), "temp": str(out)},
             "ffmpeg_location": config.ffmpeg(), "noplaylist": True,
             "postprocessors": [{"key": "FFmpegSubtitlesConvertor", "format": "srt"}]}
     try:
