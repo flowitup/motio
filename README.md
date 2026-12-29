@@ -42,7 +42,6 @@ from published releases. No API key is needed.
 - **Connector for Claude**: an MCP server inside the engine (off by default). A Claude project signs in with a password
   and can list new and picked videos, pick one, and get a download link. It never posts, deletes, changes a setting or
   spends money. Runbook: [docs/CONNECTOR.md](docs/CONNECTOR.md).
-- **Slack alerts** when a scheduled check finds new videos.
 - **French dub**: dub a whole film into French (Whisper listens, Claude translates, ElevenLabs reads, the film's own
   music and sounds kept), check and change the lines before the voice is paid for, then cut the dubbed film into
   parts (tall 1080×1920 or the film's own frame). A picked video has a Dub button; Content gets the films through the
@@ -69,7 +68,6 @@ Settings changed in the app go to `data/settings.json` and override `.env`; they
 | `SOURCE_QUALITY` | Download height for picked videos: `720`, `1080` (default) or `1440` |
 | `UI_LANG` | `en` (default) / `vi`: language of the engine's messages |
 | `YTDLP_COOKIES_FILE` / `YTDLP_COOKIES_FROM_BROWSER` | Cookies for sites that need them: a `cookies.txt` (for an engine without a browser) or `chrome` / `safari` / `firefox` / `edge` / `brave` |
-| `SLACK_WEBHOOK_URL` | Slack Incoming Webhook for alerts; empty = off |
 | `CONNECTOR_ENABLED`, `CONNECTOR_URL`, `CONNECTOR_PASSWORD` | Connector for Claude: on / off, the server's https address, the sign-in password |
 | `ANTHROPIC_API_KEY`, `LLM_MODEL` | Claude for the dub's translation and part suggestions (default `claude-opus-5-6`) |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL` | ElevenLabs for the dub's French voices |

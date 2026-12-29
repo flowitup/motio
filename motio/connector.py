@@ -32,7 +32,7 @@ import anyio
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
-from . import config, db, drive, notify, search
+from . import config, db, drive, search
 from .i18n import tr
 
 LINK_TTL = 3600
@@ -498,7 +498,7 @@ class Connector:
         @mcp.tool(annotations=act)
         def mark_done(video_id: str, url: str = "") -> dict:
             """Tells Motio that Content made a video from this picked idea, with the video's https link when it has
-            one. The owner sees it under Picked → Done and gets a Slack message if alerts are on."""
+            one. The owner sees it under Picked → Done."""
             c = db.get_clip(video_id)
             if not c or not c.get("picked_at"):
                 return {"error": "Not a picked video: see list_picked"}
@@ -507,7 +507,6 @@ class Connector:
                 return {"error": "url must be one https:// link"}
             db.set_clip_done(video_id, url or None)
             done = db.get_clip(video_id) or c
-            notify.idea_done(done)
             return {"video": _video(done)}
 
         @mcp.tool(annotations=act)

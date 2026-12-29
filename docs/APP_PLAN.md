@@ -7,7 +7,7 @@ work (`motio/`); a **Tauri 2 + React + TypeScript** shell is the UI. The engine 
 ```
 Motio app (Tauri + React)                    Motio engine (Python, FastAPI)
   macOS .dmg / Windows .msi   ── HTTP ──▶     follow · trending · scan · download
-  Market · Scan · Settings    127.0.0.1       scheduler · Slack · connector (MCP) ──▶ Claude project "Content"
+  Market · Scan · Settings    127.0.0.1       scheduler · connector (MCP)      ──▶ Claude project "Content"
 ```
 
 Stack decisions: Tauri 2, React 19 + Vite + TypeScript, Tailwind + shadcn/ui, TanStack Query. Engine: FastAPI, SQLite,
@@ -27,8 +27,8 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
 - **Step 2, idea card**: a hotness number from the video's own figures (views per hour since posting, likes and
   comments ratio), Feed filters (platform, topic, hotness, date), a note and a target language (fr) on each pick, a
   Picked page (waiting for Content, taken by Content, done), connector tools `list_trending`, `get_idea` (the idea card
-  with the source's own subtitles), `pick_video(video_id, note, lang)`, `mark_done(video_id, url)`; a Slack message
-  when Content marks a video done.
+  with the source's own subtitles), `pick_video(video_id, note, lang)`, `mark_done(video_id, url)` (Slack alerts for it were
+  removed later the same day, see below).
 - **Step 3, TikTok and Facebook**: TikTok accounts (link or bare handle) through yt-dlp, followed and scanned; Facebook
   keyword search through the public `facebook.com/watch/search` page in a headless Chrome (read at most every 3 hours
   on schedule), each video read by yt-dlp on its public `watch/?v=` page. Facebook Pages and TikTok hashtags want a
@@ -68,6 +68,9 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   pick in the app downloads the video at once, and every download (app or connector) is uploaded to `Motio/<video>/` in
   My Drive with its subtitles and an `info.json`; Picked shows "in Google Drive" (a link to the folder) or a "Download
   to Drive" button. The local copy stays for the connector's links. Runbook `docs/GOOGLE_DRIVE.md`.
+- **Slack alerts dropped** (owner, 2026-12-28: "Bỏ slack đi"): `motio/notify.py`, the `SLACK_WEBHOOK_URL` setting,
+  `POST /api/notify/test` and the Settings card are deleted. A webhook saved by an older Motio is no longer read and
+  the next save drops it. New videos and Content's done marks show only in the app.
 - Not in this scope: German (later), a Whisper transcript for videos without subtitles (Content listens itself), any
   tool that posts, deletes, changes a setting or spends money.
 - **French dub back** (owner, 2026-12-29: "Revert lại cho mình phần lồng tiếng phim và xử lý phim lồng tiếng, Content
@@ -458,7 +461,7 @@ calls per use.
   platform's account and API), other providers' credits. Usage from before this version isn't there.
 - Not verified: the estimate against a real ElevenLabs invoice; the page on the Mac / Windows apps.
 
-## Slack alerts (added 30/09/2026)
+## Slack alerts (added 30/09/2026, removed 28/12/2026)
 
 Next item from the left-over list after v0.7.0 that needs nothing but a webhook link (no token-holding Slack app).
 

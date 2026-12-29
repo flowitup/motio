@@ -362,9 +362,6 @@ def test_settings_check_url_and_password():
 
 # ---------- idea card, states and done ----------
 def test_idea_card_note_lang_taken_and_done(client, fake_download, monkeypatch):
-    sent = []
-    monkeypatch.setattr(connector.notify, "enabled", lambda: True)
-    monkeypatch.setattr(connector.notify, "send", sent.append)
     call = _mcp(client, _sign_in(client)["access_token"])
     assert "error" in _tool(call, "get_idea", video_id="bilibili:BV1aa")  # not picked yet
     assert "error" in _tool(call, "pick_video", video_id="bilibili:BV1aa", lang="es")
@@ -382,7 +379,6 @@ def test_idea_card_note_lang_taken_and_done(client, fake_download, monkeypatch):
     done = _tool(call, "mark_done", video_id="bilibili:BV1aa", url="https://www.tiktok.com/@me/video/1")
     assert done["video"]["pick"]["state"] == "done"
     assert done["video"]["pick"]["done_url"] == "https://www.tiktok.com/@me/video/1"
-    assert len(sent) == 1 and "https://www.tiktok.com/@me/video/1" in sent[0] and "为什么凌晨3点没有高铁" in sent[0]
     head = {"authorization": f"Bearer {TOKEN}"}
     assert client.get("/api/picked?state=done", headers=head).json()["videos"][0]["done_url"].startswith("https://")
     assert client.get("/api/picked?state=bad", headers=head).status_code == 400

@@ -19,7 +19,7 @@ tool that posts, deletes, changes a setting, makes a video or spends money; a du
 | `check_sources()` | Starts a check of the followed sources now, in the background (same as "Check now") |
 | `pick_video(video_id, note, lang)` | Picks a video for a video in `lang` (`fr` or `de`, default `fr`) with a note, and downloads it on the engine, once |
 | `get_idea(video_id)` | The idea card of a picked video: numbers, the owner's note and language, the source's own subtitles as text (at most 2 languages, 20,000 characters each); marks the pick "taken" |
-| `mark_done(video_id, url)` | Content made a video from this idea; `url` is its https link (optional). The owner sees it under Picked → Done and gets a Slack message |
+| `mark_done(video_id, url)` | Content made a video from this idea; `url` is its https link (optional). The owner sees it under Picked → Done |
 | `get_video(video_id)` | Download state; once ready: title, length, size, the source's own subtitles when it has some, and download links that last one hour; `google_drive` (`folder`: its path under My Drive, `link`) once the video is uploaded to the owner's Google Drive |
 | `list_dubs()` | Films the owner dubbed into French in Motio, newest first, with their status (`review` while the owner checks the lines, `done` when the French film is ready) and parts |
 | `get_dub(dub_id)` | One dubbed film: links to the French film, its `.srt`, and each made part (`tall` 1080×1920 or `wide`) with its subtitles; links last one hour |

@@ -32,7 +32,6 @@ from . import (
     feeds,
     llm,
     market,
-    notify,
     scan,
     search,
     settings,
@@ -134,7 +133,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         while not stop.wait(SCHED_TICK):
             due = next_watch()
             if due is not None and time.time() >= due and not state["watching"]:
-                _check_watches(alert=True)
+                _check_watches(auto=True)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -179,19 +178,15 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         exp = (int(time.time()) // MEDIA_HOURS + 2) * MEDIA_HOURS
         return f"/media/{quote(rel)}?exp={exp}&sig={media_sig(rel, exp)}"
 
-    def _check_watches(ids: list[int] | None = None, alert: bool = False) -> None:
+    def _check_watches(ids: list[int] | None = None, auto: bool = False) -> None:
         """Kiểm tra nguồn theo dõi (tất cả, hoặc `ids` vừa thêm). Lượt sau chờ lượt trước xong.
-        `alert`: lượt theo lịch (từ khoá Facebook nghỉ 3 giờ giữa hai lần đọc) báo Slack các video mới của kênh,
-        tài khoản, từ khoá (không tính bảng trending)."""
+        `auto`: lượt theo lịch (nguồn đọc bằng Chrome nghỉ 3 giờ giữa hai lần đọc)."""
         with watch_lock:
             state["watching"] = True
             try:
-                result = watch.check_all(ids, auto=alert)
-                fresh = result.pop("fresh", [])
+                result = watch.check_all(ids, auto=auto)
+                result.pop("fresh", None)  # danh sách id chỉ dùng trong engine, không đưa ra /api/state
                 state["last_watch_result"] = result
-                if alert and fresh:
-                    clips = [c for c in map(db.get_clip, fresh) if c and c.get("watch_kind") != "trending"]
-                    notify.new_videos(clips)
             except Exception as e:
                 state["last_watch_result"] = {"error": str(e)[:300]}
             finally:
@@ -592,16 +587,6 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     def connector_revoke():
         """Signs every Claude out of the connector: it has to sign in again with the password."""
         return {"signed_out": db.connector_revoke_all()}
-
-
-    @app.post("/api/notify/test", dependencies=[Depends(auth)])
-    def notify_test():
-        """Gửi một tin thử tới webhook Slack đã lưu, để Cài đặt biết link có dùng được không."""
-        try:
-            notify.send(tr("Motio test message: Slack alerts are working."))
-        except notify.NotifyError as e:
-            raise HTTPException(400, str(e)) from e
-        return {"sent": True}
 
 
     @app.get("/api/settings", dependencies=[Depends(auth)])

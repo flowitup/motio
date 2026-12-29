@@ -3,7 +3,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from motio import api, db, settings, watch
+from motio import api, settings, watch
 
 TOKEN = "test-token"
 H = {"Authorization": f"Bearer {TOKEN}"}
@@ -47,11 +47,11 @@ def test_video_making_routes_are_gone(client):
 
 
 def test_settings_roundtrip(client, monkeypatch):
-    monkeypatch.setenv("SLACK_WEBHOOK_URL", "https://hooks.slack.com/services/T0/B0/abcd4321")
+    monkeypatch.setenv("YOUTUBE_API_KEY", "AIzaSyTest-abcd4321")
     s = client.get("/api/settings", headers=H).json()
-    assert s["SLACK_WEBHOOK_URL"]["value"] == "••••4321"
+    assert s["YOUTUBE_API_KEY"]["value"] == "••••4321" and "SLACK_WEBHOOK_URL" not in s
     r = client.put("/api/settings", headers=H, json={"REFRESH_EVERY_MIN": "30",
-                                                     "SLACK_WEBHOOK_URL": "••••4321"})
+                                                     "YOUTUBE_API_KEY": "••••4321"})
     assert r.status_code == 200 and r.json()["REFRESH_EVERY_MIN"]["value"] == "30"
     assert client.put("/api/settings", headers=H, json={"FAL_KEY": "x"}).status_code == 400  # gone
     assert client.put("/api/settings", headers=H, json={"BAD": 1}).status_code == 400
@@ -84,34 +84,25 @@ def test_scheduled_watch_check(monkeypatch):
         assert len(checks) == 1  # the next one is in 30 minutes
 
 
-def test_scheduled_check_sends_one_slack_alert_for_followed_sources(monkeypatch, fake_slack):
-    chan = db.add_watch("channel", "youtube", "https://www.youtube.com/@slacktest", "Chan")
-    hot = db.add_watch("trending", "bilibili", "bilibili:weekly", "Weekly")
-    db.insert_clips([{"id": "youtube:s1", "watch_id": chan, "site": "youtube", "views": 9000, "status": "new",
-                      "url": "https://www.youtube.com/watch?v=s1", "title": "<b>Hot & new</b>"},
-                     {"id": "bilibili:s2", "watch_id": hot, "site": "bilibili", "url": "https://b/s2",
-                      "title": "trending one", "status": "new"}])
+def test_scheduled_check_runs_on_its_own_and_keeps_ids_out_of_state(monkeypatch):
     rounds = []
-    monkeypatch.setattr(watch, "check_all", lambda ids=None, auto=False: rounds.append(ids) or {
-        "checked": 2, "new": 2, "errors": {}, "fresh": ["youtube:s1", "bilibili:s2"]})
+    monkeypatch.setattr(watch, "check_all", lambda ids=None, auto=False: rounds.append(auto) or {
+        "checked": 1, "new": 1, "errors": {}, "fresh": ["youtube:s1"]})
     monkeypatch.setattr(api, "SCHED_TICK", 0.01)
     monkeypatch.setattr(api, "FIRST_DELAY", 0.0)
     settings.update({"REFRESH_EVERY_MIN": 30})
     with TestClient(api.create_app(TOKEN)) as c:
         end = time.time() + 3
-        while not fake_slack and time.time() < end:
-            time.sleep(0.01)
-        assert len(fake_slack) == 1 and "1 new videos" in fake_slack[0]
-        assert "&lt;b&gt;Hot &amp; new&lt;/b&gt;" in fake_slack[0] and "trending one" not in fake_slack[0]
-        assert "fresh" not in c.get("/api/state", headers=H).json()["last_watch_result"]
-        c.post("/api/watches/check", headers=H)  # a manual check sends nothing
-        end = time.time() + 2
-        while len(rounds) < 2 and time.time() < end:
+        while not rounds and time.time() < end:
             time.sleep(0.01)
         time.sleep(0.05)
-        assert len(fake_slack) == 1
-    db.delete_watch(chan)
-    db.delete_watch(hot)
+        assert rounds[0] is True  # a scheduled round skips resting sources
+        last = c.get("/api/state", headers=H).json()["last_watch_result"]
+        assert last["new"] == 1 and "fresh" not in last
+
+
+def test_slack_test_route_is_gone(client):
+    assert client.post("/api/notify/test", headers=H).status_code in (404, 405)
 
 
 def test_categories_are_listed_as_followable_targets(client, monkeypatch):

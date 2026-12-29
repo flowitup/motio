@@ -340,7 +340,6 @@ export function makeApi(url: string, token: string) {
     connectorRevoke: () => call<{ signed_out: number }>("POST", "/api/connector/revoke"),
     settings: () => call<Settings>("GET", "/api/settings"),
     saveSettings: (changes: Record<string, string | boolean | null>) => call<Settings>("PUT", "/api/settings", changes),
-    testSlack: () => call<{ sent: boolean }>("POST", "/api/notify/test"),
     dubs: () => call<Dub[]>("GET", "/api/dubs"),
     dub: (id: number) => call<Dub>("GET", `/api/dubs/${id}`),
     createDub: (body: { link?: string; clip_id?: string; review?: boolean }) => call<Dub>("POST", "/api/dubs", body),
