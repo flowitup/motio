@@ -47,6 +47,12 @@ CREATE TABLE IF NOT EXISTS scan_run (  -- a finished scan of the Scan screen (mo
   rows TEXT, errors TEXT, params TEXT, created_at REAL, finished_at REAL
 );
 CREATE INDEX IF NOT EXISTS scan_run_query ON scan_run (site, mode, query, created_at);
+CREATE TABLE IF NOT EXISTS trend_word (  -- each keyword a Trending board showed (motio/trends.py): its 24 h / 72 h /
+  board TEXT, country TEXT, word TEXT,  -- 7 d / 30 d lists come from these, as no board gives a visitor its history
+  first_at REAL, last_at REAL, best_rank INTEGER, best_heat INTEGER, reads INTEGER, note TEXT,
+  PRIMARY KEY (board, country, word)
+);
+CREATE INDEX IF NOT EXISTS trend_word_seen ON trend_word (board, country, last_at);
 CREATE TABLE IF NOT EXISTS word_tr (  -- a keyword translated by Claude Haiku (motio/zh.py): asked once, kept
   src TEXT, lang TEXT, out TEXT, at REAL, PRIMARY KEY (src, lang)
 );
@@ -507,10 +513,47 @@ def channel_views_seen(channels: list[str]) -> dict[str, list[int]]:
     return out
 
 
-def market_save(key: str, rows: list[dict] | None, error: str | None) -> None:
+# ---------- trending keywords seen over time (trends.py) ----------
+TREND_KEEP_DAYS = 45  # a word not seen for this long is forgotten (the longest window is 30 days)
+
+
+def trend_seen(board: str, country: str, items: list[dict], now: float | None = None) -> None:
+    """One read of a board: each word's first and last time seen, its best rank and heat, how many reads showed it."""
+    now = now or time.time()
+    with _lock, conn() as c:
+        c.executemany(
+            "INSERT INTO trend_word (board, country, word, first_at, last_at, best_rank, best_heat, reads, note) "
+            "VALUES (:board, :country, :word, :now, :now, :rank, :heat, 1, :note) ON CONFLICT(board, country, word) "
+            "DO UPDATE SET last_at=excluded.last_at, best_rank=MIN(best_rank, excluded.best_rank), "
+            "best_heat=MAX(COALESCE(best_heat, 0), COALESCE(excluded.best_heat, 0)), reads=reads + 1, "
+            "note=COALESCE(excluded.note, note)",
+            [{"board": board, "country": country, "word": i["word"], "now": now, "rank": i.get("rank"),
+              "heat": i.get("heat"), "note": i.get("note")} for i in items if i.get("word")])
+        c.execute("DELETE FROM trend_word WHERE board=? AND country=? AND last_at < ?",
+                  (board, country, now - TREND_KEEP_DAYS * 86400))
+
+
+def trend_words(board: str, country: str, since: float) -> list[dict]:
+    """The words a board showed at or after `since`, hottest first (best heat, then best rank)."""
+    with conn() as c:
+        return [dict(r) for r in c.execute(
+            "SELECT word, first_at, last_at, best_rank, best_heat, reads, note FROM trend_word "
+            "WHERE board=? AND country=? AND last_at >= ? ORDER BY COALESCE(best_heat, 0) DESC, best_rank, reads DESC",
+            (board, country, since))]
+
+
+def trend_since(board: str, country: str) -> float | None:
+    """When the board's oldest remembered word was first seen: how far back its history goes."""
+    with conn() as c:
+        row = c.execute("SELECT MIN(first_at) FROM trend_word WHERE board=? AND country=?", (board, country)).fetchone()
+    return row[0] if row else None
+
+
+def market_save(key: str, rows: list[dict] | None, error: str | None, kept: list[dict] | None = None) -> None:
     """One read of a country's list. `rows` (ranked clips) replace the list, each keeping the rank it had at the read
     before (None: new on the list; at the first read, its own rank); new videos are stored with status "market" (not in
-    the Feed's "new"), known ones get today's numbers.
+    the Feed's "new"), known ones get today's numbers. `kept`: videos of the list's last read this read did not see
+    again (a pool of the last 30 days, market.py): they stay on the list after `rows`, with the numbers they had.
     A failed read (rows None) keeps the last list and records the error."""
     now = time.time()
     with _lock, conn() as c:
@@ -532,6 +575,8 @@ def market_save(key: str, rows: list[dict] | None, error: str | None) -> None:
         c.executemany("INSERT OR IGNORE INTO market_rank (key, clip_id, rank, prev_rank) VALUES (?, ?, ?, ?)",
                       [(key, r["id"], r.get("rank") or i, before.get(r["id"]) if before else (r.get("rank") or i))
                        for i, r in enumerate(rows, 1)])
+        c.executemany("INSERT OR IGNORE INTO market_rank (key, clip_id, rank, prev_rank) VALUES (?, ?, ?, ?)",
+                      [(key, r["id"], len(rows) + i, before.get(r["id"])) for i, r in enumerate(kept or [], 1)])
 
 
 def market_append(key: str, rows: list[dict]) -> None:

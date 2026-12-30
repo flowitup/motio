@@ -196,8 +196,9 @@ def test_google_trends_cache_and_errors_keep_the_last_list(monkeypatch):
 def test_rising_route(monkeypatch):
     monkeypatch.setattr(market, "start", lambda *a, **k: False)  # no background read of the other lists
     monkeypatch.setattr(google_trends, "_transport", httpx.MockTransport(lambda req: httpx.Response(200, content=RSS)))
-    db.market_save("tiktok:FR", [_row("tiktok:1", 1000, title="a #recette"),
-                                 _row("tiktok:2", 2000, title="b #recette")], None)
+    posted = time.time() - 3600  # TikTok's list is shown by window: its videos need a date
+    db.market_save("tiktok:FR", [_row("tiktok:1", 1000, title="a #recette", pubdate=posted),
+                                 _row("tiktok:2", 2000, title="b #recette", pubdate=posted)], None)
     with TestClient(api.create_app(TOKEN)) as c:
         r = c.get("/api/market/rising?country=FR", headers=H)
         assert r.status_code == 200

@@ -197,9 +197,10 @@ def test_categories_and_tags_parse_and_get_names():
     assert watch.classify("bilibili:tag:礼仪")["name"] == "Bilibili tag · 礼仪"
 
 
-def test_usable_wants_a_clear_original():
+def test_usable_leaves_out_reposts():
     assert trending.usable(_video("BV1a")) and trending.usable(_video("BV1b", copyright=None))
-    assert not trending.usable(_video("BV1c", copyright=3)) and not trending.usable(_video("BV1d", copyright=2))
+    # 3 = the uploader left it empty (half of the popular list on 2026-12-30, official trailers among them)
+    assert trending.usable(_video("BV1c", copyright=3)) and not trending.usable(_video("BV1d", copyright=2))
 
 
 def _bilibili_tags(bili, hits, details):
@@ -223,7 +224,7 @@ def test_a_tag_is_searched_signed_and_checked_for_rights(bili):
         "BV1two": _video("BV1two", stat={"view": 7, "like": 1}),
     })
     rows = trending.fetch("bilibili:tag:AI短片")
-    assert [r["id"] for r in rows] == ["bilibili:BV1ok", "bilibili:BV1two"]
+    assert [r["id"] for r in rows] == ["bilibili:BV1ok", "bilibili:BV1three", "bilibili:BV1two"]
     assert rows[0]["category"] == "软件应用" and rows[0]["rank"] == 1  # the search's partition name, spaces dropped
     search = next(r for r in bili.calls if r.url.path.endswith("/search/type"))
     q = search.url.params
@@ -346,3 +347,37 @@ def test_a_scan_batch_reads_again_what_bilibili_refused_and_counts_what_it_still
     out = trending.search_tag("猫", 0, 50)
     assert [r["id"] for r in out] == ["bilibili:BV1a", "bilibili:BV1b", "bilibili:BV1c"]  # the search's order
     assert out.hits == 4 and out.blocked == 1
+
+
+def test_the_market_pool_joins_popular_ranking_and_each_category_by_date(bili):
+    """The Market's Bilibili windows (owner, 2026-12-30): the popular list, the ranking, and each sub-category's most
+    played videos posted in the last 3, 7 and 30 days (newlist_rank, dates in Beijing time)."""
+    import time as _time
+    now = 1_798_700_000.0  # 2026-12-31 05:33 Beijing time
+    bili.answers["/x/web-interface/popular"] = {"code": 0, "data": {"no_more": True, "list": [
+        _video("BV1pop", pubdate=int(now - 3600)), _video("BV1empty", copyright=3, pubdate=int(now - 7200)),
+        _video("BV1repost", copyright=2)]}}
+    bili.answers["/x/web-interface/ranking/v2"] = {"code": -352, "message": "-352"}  # refused: the rest still counts
+    asked = []
+
+    def newlist(req):
+        q = req.url.params
+        asked.append((q["cate_id"], q["time_from"], q["time_to"]))
+        if q["cate_id"] != "17":
+            return {"code": 0, "data": {"result": []}}
+        return {"code": 0, "data": {"result": [
+            {"bvid": "BV1game", "title": "<em>树</em> ？！", "play": "4165000", "review": 4166, "duration": 303,
+             "pubdate": "2026-12-23 16:00:00", "pic": "//i0.hdslb.com/x.jpg", "author": "烟树", "mid": 7},
+            {"bvid": "BV1paid", "play": "9", "duration": 300, "pubdate": "2026-12-23 16:00:00", "is_pay": 1},
+            {"bvid": "BV1short", "play": "9", "duration": "0:09", "pubdate": "2026-12-23 16:00:00"}]}}
+
+    bili.answers["/x/web-interface/newlist_rank"] = newlist
+    rows = {r["id"]: r for r in trending.market_pool(now)}
+    assert set(rows) == {"bilibili:BV1pop", "bilibili:BV1empty", "bilibili:BV1game"}
+    game = rows["bilibili:BV1game"]
+    assert (game["views"], game["comments"], game["duration"], game["category"], game["uploader"]) == (
+        4165000, 4166, 303, "单机游戏", "烟树")
+    assert game["title"] == "树 ？！" and game["thumbnail"] == "https://i0.hdslb.com/x.jpg"
+    assert game["pubdate"] == _time.mktime(_time.strptime("2026-12-23 08:00:00", "%Y-%m-%d %H:%M:%S")) - _time.timezone
+    assert len(asked) == 3 * len(trending.ZONES)
+    assert ("17", "20261228", "20261231") in asked and ("17", "20261201", "20261231") in asked

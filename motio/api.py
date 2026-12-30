@@ -40,6 +40,7 @@ from . import (
     scan_history,
     search,
     settings,
+    tiktok,
     tools,
     trending,
     trends,
@@ -181,7 +182,7 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     if not token:
         raise ValueError("token is required")
     fetch = ThreadPoolExecutor(max_workers=1, thread_name_prefix="fetch")  # tải video được chọn cho connector
-    state = {"watching": False, "last_watch": None, "last_watch_result": None}
+    state = {"watching": False, "last_watch": None, "last_watch_result": None, "last_trends": 0.0}
     watch_lock = threading.Lock()
     started = time.time()
     stop = threading.Event()
@@ -194,8 +195,13 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
         return state["last_watch"] + every * 60 if state["last_watch"] else started + FIRST_DELAY
 
     def scheduler() -> None:
-        """REFRESH_EVERY_MIN > 0: tự kiểm tra nguồn theo dõi theo lịch. Đổi cài đặt là có hiệu lực ngay."""
+        """REFRESH_EVERY_MIN > 0: tự kiểm tra nguồn theo dõi theo lịch. Đổi cài đặt là có hiệu lực ngay.
+        Các bảng từ khoá Trung Quốc được đọc mỗi 30 phút dù không ai xem, để có 24h … 30 ngày (trends.keep_reading)."""
         while not stop.wait(SCHED_TICK):
+            now = time.time()
+            if now - started >= FIRST_DELAY and now - state["last_trends"] >= trends.REST:
+                state["last_trends"] = now
+                threading.Thread(target=trends.keep_reading, name="trends-history", daemon=True).start()
             due = next_watch()
             if due is not None and time.time() >= due and not state["watching"]:
                 _check_watches(auto=True)
@@ -449,16 +455,16 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
 
     # ---------- trending keywords (motio/trends.py) ----------
     @app.get("/api/keywords", dependencies=[Depends(auth)])
-    def trends_view(board: str = "douyin", country: str = "FR", force: bool = False):
+    def trends_view(board: str = "douyin", country: str = "FR", force: bool = False, window: str = "now"):
         try:
-            return trends.view(board, country, force)
+            return trends.view(board, country, force, window=window)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
     @app.post("/api/keywords/translate", dependencies=[Depends(auth)])
-    def trends_translate(board: str = "douyin", country: str = "FR"):
+    def trends_translate(board: str = "douyin", country: str = "FR", window: str = "now"):
         try:
-            return trends.translate(board, country)
+            return trends.translate(board, country, window)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         except zh.TranslateError as e:
@@ -521,13 +527,15 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
     def market_options():
         return {"countries": list(market.COUNTRIES), "languages": market.LANGUAGE,
                 "youtube_categories": youtube_api.CATEGORIES, "youtube_key": bool(youtube_api.key()),
-                "facebook_cookies": bool(search.site_cookies("facebook.com").get("c_user"))}
+                "facebook_cookies": bool(search.site_cookies("facebook.com").get("c_user")),
+                "tiktok_login": tiktok.signed_in(search.site_cookies("tiktok.com"))}
 
     @app.get("/api/market", dependencies=[Depends(auth)])
-    def market_view(country: str = "FR", category: str = "0", force: bool = False):
-        """The country's trending lists; lists older than 3 h (or all, with force) are read again in the background."""
+    def market_view(country: str = "FR", category: str = "0", force: bool = False, window: str = "24h"):
+        """The country's trending lists; lists older than 3 h (or all, with force) are read again in the background.
+        Bilibili and TikTok show the videos of `window` (24h, 72h, 7d, 30d)."""
         try:
-            return market.view(country, category, force)
+            return market.view(country, category, force, window=window)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 

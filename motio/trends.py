@@ -13,14 +13,24 @@ TikTok shows a visitor its top 3 hashtags; with the owner's TikTok For Business 
 
 YouTube has no list of trending searches any more (its Trending page closed on 2025-07-21): the YouTube tab shows
 Google Trends. A board is read at most once per REST; a failed read keeps the last good one and says why.
+
+Over time (owner, 2026-12-30: "chỉ cần ở phần trendings mới cho tôi tất cả từ khoá hot trending 24h trước, 72h
+trước, 1 tuần và 1 tháng trước"): no board gives a visitor its past, and the GitHub archives of Douyin's board
+(lonnyzhang423 / SnailDev douyin-hot-hub) stopped on 2026-10-22 and 2026-11-16. So every read is remembered
+(`db.trend_seen`: first and last time a word showed, its best rank and heat), the engine reads the China boards every
+REST on its own (`keep_reading`, from the scheduler), and a window lists every word seen in it, hottest first. A window
+holds only what Motio saw: `since` says how far back that goes.
 """
+import logging
 import threading
 import time
 
 import httpx
 
-from . import google_trends, zh
+from . import db, google_trends, zh
 from .i18n import tr
+
+log = logging.getLogger("motio.trends")
 
 BOARDS = ("douyin", "bilibili", "baidu", "toutiao", "google", "tiktok")
 COUNTRY_BOARDS = ("google", "tiktok")  # the others are China's, whatever the country
@@ -28,6 +38,9 @@ SCAN_SITE = {"douyin": "douyin", "bilibili": "bilibili", "baidu": "douyin", "tou
              "tiktok": "tiktok"}  # the platform a keyword is scanned on; Baidu and Toutiao words suit Douyin
 SCAN_MODE = {"tiktok": "hashtag"}
 REST = 30 * 60
+WINDOWS = {"now": 0, "24h": 86400, "72h": 3 * 86400, "7d": 7 * 86400, "30d": 30 * 86400}
+HISTORY_BOARDS = ("douyin", "bilibili", "baidu", "toutiao")  # read on their own every REST: no Chrome, no key
+WINDOW_TAKE = 200  # words a window lists at most
 TAKE = 50
 TIMEOUT = 20
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
@@ -141,8 +154,46 @@ def check_board(board: str) -> str:
     return board
 
 
-def view(board: str, country: str = "FR", force: bool = False, now: float | None = None) -> dict:
-    """{board, country, items, checked_at, error, scan_site, scan_mode, note} — read again when older than REST.
+def check_window(window: str) -> str:
+    if window not in WINDOWS:
+        raise ValueError(tr("Unknown time window: {window}", window=str(window)[:8]))
+    return window
+
+
+def _fresh(board: str, country: str, have: dict, force: bool, now: float) -> dict:
+    """The board as last read, read again first when older than REST (or `force`); a good read is remembered."""
+    if not (force or not have.get("checked_at") or now - have["checked_at"] >= REST):
+        return have
+    try:
+        items, error = _read(board, country), None
+        before = {i["word"]: i["rank"] for i in have.get("items") or []}
+        items = [{**i, "prev_rank": before.get(i["word"])} if before else i for i in items]
+    except TrendsError as e:
+        items, error = have.get("items") or [], str(e)
+    else:
+        db.trend_seen(board, country, items, now)
+    have = {"items": items, "checked_at": now, "error": error}
+    with _lock:
+        _cache[f"{board}:{country}"] = have
+    return have
+
+
+def keep_reading(now: float | None = None) -> None:
+    """Read the China boards that are older than REST, so their 24 h … 30 d windows fill even when nobody looks."""
+    now = now or time.time()
+    for board in HISTORY_BOARDS:
+        with _lock:
+            have = dict(_cache.get(f"{board}:CN") or {})
+        try:
+            _fresh(board, "CN", have, False, now)
+        except Exception as e:  # noqa: BLE001 - one board's surprise must not stop the scheduler
+            log.warning("Trending board %s failed: %s", board, e)
+
+
+def view(board: str, country: str = "FR", force: bool = False, now: float | None = None,
+         window: str = "now") -> dict:
+    """{board, country, window, since, items, checked_at, error, scan_site, scan_mode, note} — read again when older
+    than REST. `window` "now" is the board as just read; "24h" … "30d" every word seen in that time, hottest first.
 
     Each item: word, heat (the board's own number, None when it gives none), rank, note (a news title or a line of
     context), vi (its Vietnamese, from the words already translated: `translate` fills them), prev_rank (its rank at
@@ -151,24 +202,21 @@ def view(board: str, country: str = "FR", force: bool = False, now: float | None
     country = (country or "FR").upper() if board in COUNTRY_BOARDS else "CN"
     if board == "google" and country not in google_trends.COUNTRIES:
         raise ValueError(tr("Google Trends has no list for {country}", country=country[:8]))
-    key = f"{board}:{country}"
+    window = check_window(window)
     now = now or time.time()
     with _lock:
-        have = dict(_cache.get(key) or {})
-    if force or not have.get("checked_at") or now - have["checked_at"] >= REST:
-        try:
-            items, error = _read(board, country), None
-            before = {i["word"]: i["rank"] for i in have.get("items") or []}
-            items = [{**i, "prev_rank": before.get(i["word"])} if before else i for i in items]
-        except TrendsError as e:
-            items, error = have.get("items") or [], str(e)
-        have = {"items": items, "checked_at": now, "error": error}
-        with _lock:
-            _cache[key] = have
-    words = [i["word"] for i in have.get("items") or []]
+        have = dict(_cache.get(f"{board}:{country}") or {})
+    have = _fresh(board, country, have, force, now)
+    items = have.get("items") or []
+    if window != "now":
+        items = [{"word": w["word"], "heat": w["best_heat"] or None, "rank": n, "note": w["note"],
+                  "best_rank": w["best_rank"], "first_at": w["first_at"], "last_at": w["last_at"], "reads": w["reads"]}
+                 for n, w in enumerate(db.trend_words(board, country, now - WINDOWS[window])[:WINDOW_TAKE], 1)]
+    words = [i["word"] for i in items]
     vi = zh.cached(words, "vi") if board not in ("google",) else {}
-    return {"board": board, "country": country, "checked_at": have.get("checked_at"), "error": have.get("error"),
-            "items": [{**i, "vi": vi.get(i["word"])} for i in have.get("items") or []],
+    return {"board": board, "country": country, "window": window, "since": db.trend_since(board, country),
+            "checked_at": have.get("checked_at"), "error": have.get("error"),
+            "items": [{**i, "vi": vi.get(i["word"])} for i in items],
             "scan_site": SCAN_SITE[board], "scan_mode": SCAN_MODE.get(board, "keyword"),
             "logged_in": _tiktok_login() if board == "tiktok" else None}
 
@@ -178,8 +226,8 @@ def _tiktok_login() -> bool:
     return tiktok.signed_in(search.site_cookies("tiktok.com"))
 
 
-def translate(board: str, country: str = "FR") -> dict:
+def translate(board: str, country: str = "FR", window: str = "now") -> dict:
     """The board's keywords in Vietnamese (one Claude Haiku call for the ones not translated yet), then the board."""
-    got = view(board, country)
+    got = view(board, country, window=window)
     zh.translate([i["word"] for i in got["items"]], "vi")
-    return view(board, country)
+    return view(board, country, window=window)

@@ -116,10 +116,26 @@ export type ScanRun = {
 
 /** Trending keywords of one board (motio/trends.py). */
 export type TrendBoard = "douyin" | "bilibili" | "baidu" | "toutiao" | "google" | "tiktok";
-export type TrendItem = { word: string; heat: number | null; rank: number; prev_rank?: number | null; note?: string | null; vi: string | null };
+export type TrendItem = {
+  word: string;
+  heat: number | null;
+  rank: number;
+  prev_rank?: number | null;
+  note?: string | null;
+  vi: string | null;
+  first_at?: number; // a window: when Motio first and last saw the word on the board
+  last_at?: number;
+  reads?: number;
+};
+/** A Market or Trending window: the videos posted, or the words seen, in that time. */
+export type TimeWindow = "24h" | "72h" | "7d" | "30d";
+export const TIME_WINDOWS: TimeWindow[] = ["24h", "72h", "7d", "30d"];
+export type TrendWindow = "now" | TimeWindow;
 export type Trends = {
   board: TrendBoard;
   country: string;
+  window: TrendWindow;
+  since: number | null; // the oldest word Motio remembers on this board: how far back a window can go
   checked_at: number | null;
   error: string | null;
   items: TrendItem[];
@@ -172,14 +188,15 @@ export type BatchResult = { batch: string; count: number; states: Record<string,
 /** Market: a country's trending lists (motio/market.py). */
 export type MarketClip = Clip & { prev_rank?: number | null }; // prev_rank null: new on the list since the read before
 export type MarketList = {
-  key: string; // youtube:FR:0, tiktok:FR, facebook:reels, douyin:featured, bilibili:popular
+  key: string; // youtube:FR:0, tiktok:FR, facebook:reels, bilibili:popular
   site: Site;
   checked_at: number | null;
   error: string | null;
   reading: boolean;
+  windowed: boolean; // Bilibili, TikTok: the videos posted in the Market's window, most viewed first
   videos: MarketClip[];
 };
-export type Market = { country: string; category: string; lists: MarketList[]; reading: boolean };
+export type Market = { country: string; category: string; window: TimeWindow; lists: MarketList[]; reading: boolean };
 /** A rising topic of a country's Market (motio/topics.py). */
 export type RisingTopic = {
   tag: string;
@@ -214,6 +231,7 @@ export type MarketOptions = {
   youtube_categories: Record<string, string>; // YouTube's category id → English name
   youtube_key: boolean;
   facebook_cookies: boolean;
+  tiktok_login: boolean;
 };
 
 /** A video category the engine can follow (Trending): `target` is the watch's target, `name` its English name. */
@@ -551,8 +569,8 @@ export function makeApi(url: string, token: string) {
     marketOptions: () => call<MarketOptions>("GET", "/api/market/options"),
     marketRising: (country: string, category = "0", force = false) =>
       call<MarketRising>("GET", `/api/market/rising?country=${country}&category=${category}${force ? "&force=true" : ""}`),
-    market: (country: string, category = "0", force = false) =>
-      call<Market>("GET", `/api/market?country=${country}&category=${category}${force ? "&force=true" : ""}`),
+    market: (country: string, category = "0", force = false, window: TimeWindow = "24h") =>
+      call<Market>("GET", `/api/market?country=${country}&category=${category}&window=${window}${force ? "&force=true" : ""}`),
     seenClip: (id: string) => call<{ ok: boolean }>("POST", `/api/clips/${encodeURIComponent(id)}/seen`),
     startScan: (body: { site: Site; mode: ScanMode; text: string; limit: number; keyword: string; lang: string; days: number; country?: string; translate?: boolean; window?: number }) =>
       call<ScanJob>("POST", "/api/scan", body),
@@ -560,10 +578,10 @@ export function makeApi(url: string, token: string) {
     scanRun: (id: string) => call<ScanJob>("GET", `/api/scan/history/${id}`),
     scanAgain: (id: string) => call<ScanJob>("POST", `/api/scan/history/${id}/again`),
     toChinese: (words: string[]) => call<{ words: Record<string, string> }>("POST", "/api/translate/zh", { words }),
-    trends: (board: TrendBoard, country: string, force = false) =>
-      call<Trends>("GET", `/api/keywords?board=${board}&country=${country}${force ? "&force=true" : ""}`),
-    trendsTranslate: (board: TrendBoard, country: string) =>
-      call<Trends>("POST", `/api/keywords/translate?board=${board}&country=${country}`),
+    trends: (board: TrendBoard, country: string, force = false, window: TrendWindow = "now") =>
+      call<Trends>("GET", `/api/keywords?board=${board}&country=${country}&window=${window}${force ? "&force=true" : ""}`),
+    trendsTranslate: (board: TrendBoard, country: string, window: TrendWindow = "now") =>
+      call<Trends>("POST", `/api/keywords/translate?board=${board}&country=${country}&window=${window}`),
     saved: () => call<Clip[]>("GET", "/api/saved"),
     saveClip: (id: string, row?: object) => call<Clip>("POST", `/api/clips/${encodeURIComponent(id)}/save`, row ? { row } : undefined),
     unsaveClip: (id: string) => call<Clip>("DELETE", `/api/clips/${encodeURIComponent(id)}/save`),

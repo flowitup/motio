@@ -18,7 +18,7 @@ import { useBrowse } from "@/components/use-browse";
 import { GridSkeleton, VideoGrid } from "@/components/video-grid";
 import { Viewer } from "@/components/viewer";
 import { Button } from "@/components/ui/button";
-import { useApi, type Clip, type MarketClip, type MarketList, type RisingTopic, type Site } from "@/lib/api";
+import { TIME_WINDOWS, useApi, type Clip, type MarketClip, type MarketList, type RisingTopic, type Site, type TimeWindow } from "@/lib/api";
 import { useDubFilm } from "@/lib/dub";
 import { useGlow } from "@/lib/shell";
 import { useStableOrder } from "@/lib/stable-order";
@@ -29,14 +29,21 @@ import { coverOf, isTall, RISING } from "@/lib/video";
 import { t } from "@/i18n";
 
 const BY_COUNTRY = new Set<Site>(["youtube", "tiktok"]); // the lists that change with the country; Douyin and Bilibili are China's
-const BY_KEYWORD = new Set<Site>(["youtube", "tiktok", "bilibili", "douyin"]); // sites Scan can search a word on
+const BY_KEYWORD = new Set<Site>(["youtube", "tiktok", "bilibili"]); // sites Scan can search a word on
+/** Bilibili and TikTok: the videos posted in a window, most viewed first (owner, 2026-12-30). Douyin left the Market
+ * that day: the owner watches it in its own app, and its hot words are on Trending. */
+const WINDOWED = new Set<Site>(["bilibili", "tiktok"]);
 
 type Sort = "rising" | "beats" | "views" | "likes" | "new" | "list";
-const SORTS: Record<"douyin" | "other", Sort[]> = {
-  douyin: ["list", "rising", "likes", "new"], // Douyin gives likes, no views
+const SORTS: Record<"windowed" | "other", Sort[]> = {
+  windowed: ["views", "rising", "beats", "new"], // the engine already gives the window most viewed first
   other: ["rising", "beats", "views", "new", "list"],
 };
-const sortsOf = (site: Site) => SORTS[site === "douyin" ? "douyin" : "other"];
+const sortsOf = (site: Site) => SORTS[WINDOWED.has(site) ? "windowed" : "other"];
+const savedWindow = (): TimeWindow => {
+  const w = store.get("motio.market.window", "24h") as TimeWindow;
+  return TIME_WINDOWS.includes(w) ? w : "24h";
+};
 const savedSort = (site: Site): Sort => {
   const s = store.get(`motio.market.sort.${site}`, "") as Sort;
   return sortsOf(site).includes(s) ? s : sortsOf(site)[0];
@@ -132,6 +139,7 @@ export default function MarketPage() {
   const navigate = useNavigate();
   const [country, setCountryState] = useState(() => (savedCountry() === "CN" ? "FR" : savedCountry())); // China's lists show with every country
   const [category, setCategory] = useState("0");
+  const [win, setWinState] = useState<TimeWindow>(savedWindow);
   const [wanted, setWanted] = useState(() => store.get("motio.market.site", ""));
   const [hideSeen, setHideSeenState] = useState(() => store.get("motio.market.hideSeen", "1") === "1");
   const [sortBy, setSortBy] = useState<Partial<Record<Site, Sort>>>({});
@@ -140,8 +148,9 @@ export default function MarketPage() {
 
   const options = useQuery({ queryKey: ["market", "options"], queryFn: () => api.marketOptions() });
   const market = useQuery({
-    queryKey: ["market", country, category],
-    queryFn: () => api.market(country, category),
+    queryKey: ["market", country, category, win],
+    queryFn: () => api.market(country, category, false, win),
+    placeholderData: (prev) => prev, // another window keeps the tabs while it loads
     refetchInterval: (query) => (query.state.data?.reading ? 2_000 : 60_000),
     refetchIntervalInBackground: true, // a read ends while the window is behind another one: show it when it is back
   });
@@ -172,6 +181,12 @@ export default function MarketPage() {
     setTag(null);
     top();
   };
+  const setWin = (w: TimeWindow) => {
+    setWinState(w);
+    store.set("motio.market.window", w);
+    setTag(null);
+    top();
+  };
   const setSort = (s: Sort) => {
     setSortBy((all) => ({ ...all, [site]: s }));
     store.set(`motio.market.sort.${site}`, s);
@@ -182,7 +197,7 @@ export default function MarketPage() {
     store.set("motio.market.hideSeen", on ? "1" : "0");
   };
   const reread = async () => {
-    await api.market(country, category, true);
+    await api.market(country, category, true, win);
     qc.invalidateQueries({ queryKey: ["market", country, category] });
   };
 
@@ -203,7 +218,8 @@ export default function MarketPage() {
     await qc.invalidateQueries({ queryKey: ["market", country, category] });
     return r;
   }, `${list?.key}:${list?.checked_at}`);
-  const loads = !!list && !list.reading && !!list.videos.length && !narrowed;
+  // a window is the whole list the engine keeps: nothing more to load at its end
+  const loads = !!list && !list.reading && !!list.videos.length && !narrowed && !list.windowed;
   const browse = useBrowse(api, videos, { hideSeen, onNearEnd: loads && !endless.end ? endless.run : undefined });
   useGlow(browse.shown[0] && coverOf(browse.shown[0], "card"));
 
@@ -249,7 +265,7 @@ export default function MarketPage() {
             label={t.market.sources}
             value={site}
             onChange={setSite}
-            tabs={(lists.length ? lists.map((l) => l.site) : (["youtube", "tiktok", "facebook", "douyin", "bilibili"] as Site[])).map((s) => ({ id: s, label: t.market.tabs[s] ?? s }))}
+            tabs={(lists.length ? lists.map((l) => l.site) : (["youtube", "tiktok", "facebook", "bilibili"] as Site[])).map((s) => ({ id: s, label: t.market.tabs[s] ?? s }))}
           />
           <SearchBox value={q} onChange={setQ} onSubmit={() => text && (isLink(text) ? scan(text) : scan(text, scanSite))} placeholder={t.market.search} label={t.market.searchLabel}>
             {panel}
@@ -269,6 +285,9 @@ export default function MarketPage() {
             <p className="min-w-0 truncate text-[13.5px] leading-[34px] text-[#B4B7C2]">{t.market.about[site]}</p>
           )}
           <Filters>
+            {WINDOWED.has(site) && (
+              <FilterMenu label={t.market.window} value={win} onChange={setWin} options={TIME_WINDOWS.map((w): [TimeWindow, string] => [w, t.market.windows[w]])} />
+            )}
             {BY_COUNTRY.has(site) && (
               <FilterMenu
                 label={t.market.country}
@@ -317,8 +336,19 @@ export default function MarketPage() {
           <GridSkeleton tall={tall} hero={!tall} />
         ) : (
           <>
-            <ListProblem list={list} youtubeKey={!!options.data?.youtube_key} facebookCookies={!!options.data?.facebook_cookies} />
-            <VideoGrid browse={browse} tall={tall} hero={!narrowed && { first: site === "douyin" && sort === "list" ? t.video.topOf : undefined }} onDub={dub} />
+            {site === "tiktok" && options.data && !options.data.tiktok_login && (
+              <div className="px-4 pb-4 min-[1140px]:pr-6 min-[1140px]:pl-5">
+                <Notice>{t.market.tiktokVisitor}</Notice>
+              </div>
+            )}
+            {list.windowed && !list.videos.length && !list.error ? (
+              <Empty icon={<BinocularsIcon />} title={t.market.windowEmpty}>
+                {t.market.windowEmptyText}
+              </Empty>
+            ) : (
+              <ListProblem list={list} youtubeKey={!!options.data?.youtube_key} facebookCookies={!!options.data?.facebook_cookies} />
+            )}
+            <VideoGrid browse={browse} tall={tall} hero={!narrowed && {}} onDub={dub} />
             {!!list.videos.length &&
               (narrowed ? (
                 <div className="flex flex-col items-center gap-3.5 px-6 pt-1 pb-11 text-center text-[13.5px] text-ink-3">

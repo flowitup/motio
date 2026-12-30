@@ -14,10 +14,21 @@ from two file names that `x/web-interface/nav` hands out) and the anonymous buvi
 copyright or paid flags, so each hit is read once more (`x/web-interface/wbi/view`) and kept or dropped by the
 same rules as a ranking item.
 
-What is kept: original uploads only (`copyright` 1, a repost is somebody else's), nothing paid, and nothing under
-15 s. A creator's "no reprint" tick is Bilibili's default (about 99 % of a ranking) and says nothing, so it is ignored
-(owner, 2026-10-16).
+What is kept: no repost (`copyright` 2, somebody else's video), nothing paid, and nothing under 15 s. `copyright` 3
+means the uploader left the field empty ("未填写"): on 2026-12-30 it was on 26 of the 50 videos of the popular list,
+official game trailers and creators' own work among them, and leaving those out is why the Market showed so few new
+Bilibili videos (owner, 2026-12-30: "thị trường tôi thấy rất ít video mới toàn video nhiều ngày trước"). A
+creator's "no reprint" tick is Bilibili's default (about 99 % of a ranking) and says nothing, so it is ignored (owner,
+2026-10-16).
+
+The Market's windows (24 h, 72 h, 7 days, 30 days: owner, 2026-12-30) come from `market_pool`: the popular list (10
+pages), the all-category ranking and, per sub-category (`ZONES`), the most played videos posted in a date range
+(`x/web-interface/newlist_rank`, what a category page's "most played" tab asks; no login, no signature). Checked from
+a cloud machine on 2026-12-30: 121 sub-categories in 9 s with 4 at a time, none refused; its index is about a day
+behind (on 2026-12-31 03:00 Beijing time it held videos up to 2026-12-29 01:00), so the last day comes from the
+popular list (136 of its 500 videos were under 24 h old).
 """
+import calendar
 import hashlib
 import re
 import threading
@@ -57,6 +68,27 @@ CATEGORIES = {
     "food": {"name": "Food", "rankings": (211,), "tags": ()},
     "travel": {"name": "Travel", "rankings": (), "tags": ("旅行", "旅游攻略", "citywalk")},
 }
+# Sub-categories (tid: name, Bilibili's own) read for the Market's windows; films, series, documentaries and
+# finished / running anime are Bilibili's own catalogue (paid or licensed), so they are left out.
+ZONES = {24: "MAD·AMV", 25: "MMD·3D", 257: "配音", 210: "手办·模玩", 86: "特摄", 253: "动漫杂谈", 27: "综合",
+         51: "资讯", 152: "官方延伸", 168: "国产原创相关", 169: "布袋戏", 170: "资讯", 195: "动态漫·广播剧",
+         28: "原创音乐", 29: "音乐现场", 31: "翻唱", 59: "演奏", 243: "乐评盘点", 30: "VOCALOID·UTAU", 193: "MV",
+         266: "音乐粉丝饭拍", 265: "AI音乐", 267: "电台", 244: "音乐教学", 130: "音乐综合", 20: "宅舞",
+         198: "街舞", 199: "明星舞蹈", 200: "国风舞蹈", 154: "舞蹈综合", 156: "舞蹈教程", 17: "单机游戏",
+         171: "电子竞技", 172: "手机游戏", 65: "网络游戏", 173: "桌游棋牌", 121: "GMV", 136: "音游", 19: "Mugen",
+         201: "科学科普", 228: "人文历史", 207: "财经商业", 208: "校园学习", 209: "职业职场", 229: "设计·创意",
+         122: "野生技术协会", 230: "软件应用", 231: "计算机技术", 233: "极客DIY", 235: "篮球", 249: "足球",
+         164: "健身", 236: "竞技体育", 237: "运动文化", 238: "运动综合", 258: "汽车知识科普", 227: "购车攻略",
+         247: "新能源车", 245: "赛车", 246: "改装玩车", 240: "摩托车", 248: "房车", 176: "汽车生活", 138: "搞笑",
+         254: "亲子", 250: "出行", 251: "三农", 239: "家居房产", 161: "手工", 162: "绘画", 21: "日常",
+         212: "美食侦探", 213: "美食测评", 214: "田园美食", 215: "美食记录", 218: "喵星人", 219: "汪星人",
+         222: "小宠异宠", 221: "野生动物", 220: "动物二创", 75: "动物综合", 22: "鬼畜调教", 26: "音MAD",
+         126: "人力VOCALOID", 216: "鬼畜剧场", 127: "教程演示", 157: "美妆护肤", 252: "仿妆cos", 158: "穿搭",
+         159: "时尚潮流", 203: "热点", 204: "环球", 205: "社会", 206: "综合", 241: "娱乐杂谈", 262: "CP安利",
+         263: "颜值安利", 264: "娱乐资讯", 137: "明星综合", 71: "综艺", 182: "影视杂谈", 183: "影视剪辑",
+         260: "影视整活", 259: "AI影像", 184: "预告·资讯", 85: "小剧场", 256: "短片", 261: "影视综合"}
+POOL_RANGES = ((3, 20), (7, 20), (30, 20))  # (days back, videos per sub-category) read for the Market's pool
+POOL_PAGES = 10  # pages of the popular list read for it (50 a page)
 WINDOW_DAYS = 7  # a tag looks at what was posted in the last week
 WINDOWS = (7, 30)  # a Bilibili keyword on the Scan screen: the last week, or the last month (owner, 2026-12-29)
 RANKING_MAX_AGE_DAYS = 30  # a category's ranking part skips older videos (a ranking also lists year-old ones)
@@ -143,10 +175,10 @@ def _https(url: str | None) -> str | None:
 
 
 def usable(v: dict) -> bool:
-    """A video the owner could reasonably dub or comment on: an original upload (copyright 1; 2 is a repost, 3 is
-    neither clearly original nor clearly ours to reuse) and not paid."""
+    """A video the owner could reasonably dub or comment on: not a repost (copyright 2; 1 is the uploader's own, 3 is
+    the field left empty, see the module's note) and not paid."""
     rights = v.get("rights") or {}
-    if not v.get("bvid") or v.get("copyright") not in (None, 1) or v.get("is_ogv") or rights.get("movie"):
+    if not v.get("bvid") or v.get("copyright") == 2 or v.get("is_ogv") or rights.get("movie"):
         return False
     if rights.get("pay") or rights.get("arc_pay") or rights.get("ugc_pay"):
         return False
@@ -348,3 +380,113 @@ def fetch(target: str, take: int = TAKE, page: int = 1) -> list[dict]:
                         Referer=f"https://www.bilibili.com/v/popular/weekly?num={n}", Origin="https://www.bilibili.com")
     items = [v for v in data.get("list") or [] if isinstance(v, dict)][:take]
     return [clip(v, i + 1) for i, v in enumerate(items) if usable(v)]
+
+
+# ---------- the Market's pool: what was most played lately (market.py) ----------
+_BEIJING = 8 * 3600
+
+
+def _seconds(text) -> int | None:
+    """"303", 303 or "5:03" → seconds."""
+    if isinstance(text, (int, float)):
+        return int(text)
+    parts = str(text or "").split(":")
+    try:
+        n = 0
+        for p in parts:
+            n = n * 60 + int(p)
+        return n
+    except ValueError:
+        return None
+
+
+def _posted(text) -> float | None:
+    """"2026-12-29 00:05:00" (Beijing time) → a Unix time."""
+    try:
+        t = time.strptime(str(text), "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+    return calendar.timegm(t) - _BEIJING
+
+
+def _newlist_clip(v: dict, zone: str) -> dict | None:
+    """One `newlist_rank` item → a `clip` row; None for a paid or too short one."""
+    if not v.get("bvid") or v.get("is_pay") or v.get("badgepay"):
+        return None
+    seconds = _seconds(v.get("duration"))
+    if seconds is not None and seconds < MIN_SECONDS:
+        return None
+    mid = v.get("mid")
+    return {"id": f"bilibili:{v['bvid']}", "site": "bilibili", "url": f"https://www.bilibili.com/video/{v['bvid']}",
+            "title": re.sub(r"<[^>]+>", "", v.get("title") or "").strip(), "uploader": v.get("author") or "",
+            "duration": seconds or None, "views": _int(v.get("play")), "likes": None, "comments": _int(v.get("review")),
+            "pubdate": _posted(v.get("pubdate")), "category": zone, "thumbnail": _https(
+                "https:" + v["pic"] if str(v.get("pic") or "").startswith("//") else v.get("pic")),
+            "rank": None, "channel_id": f"bilibili:{mid}" if mid else None}
+
+
+def _int(v) -> int | None:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _newlist(client: httpx.Client, tid: int, days: int, size: int, now: float) -> list[dict]:
+    """The most played videos of one sub-category posted in the last `days` days (Beijing dates)."""
+    day = time.strftime("%Y%m%d", time.gmtime(now + _BEIJING))
+    first = time.strftime("%Y%m%d", time.gmtime(now + _BEIJING - days * 86400))
+    data = _get(client, "/x/web-interface/newlist_rank", {
+        "main_ver": "v3", "search_type": "video", "view_type": "hot_rank", "copy_right": -1, "new_web_tag": 1,
+        "order": "click", "cate_id": tid, "page": 1, "pagesize": size, "time_from": first, "time_to": day})
+    return [c for v in data.get("result") or [] if isinstance(v, dict) and (c := _newlist_clip(v, ZONES[tid]))]
+
+
+def market_pool(now: float | None = None) -> list[dict]:
+    """The Market's Bilibili pool: what was most played among the videos of the last 30 days, as `clip` rows without
+    a rank (market.py ranks them per window). TrendingError when every part failed."""
+    now = now or time.time()
+    rows: dict[str, dict] = {}
+    errors: list[TrendingError] = []
+
+    def keep(row: dict) -> None:
+        have = rows.get(row["id"])
+        if not have or (row.get("views") or 0) >= (have.get("views") or 0):
+            rows[row["id"]] = {**(have or {}), **{k: v for k, v in row.items() if v is not None}}
+
+    with _new_client() as client:
+        for page in range(1, POOL_PAGES + 1):
+            try:
+                data = _get(client, "/x/web-interface/popular", {"ps": 50, "pn": page})
+            except TrendingError as e:
+                errors.append(e)
+                break
+            for v in data.get("list") or []:
+                if isinstance(v, dict) and usable(v):
+                    keep({**clip(v, 0), "rank": None})
+            if data.get("no_more"):
+                break
+        try:
+            for v in _ranking_rows(client, 0):
+                if usable(v):
+                    keep({**clip(v, 0), "rank": None})
+        except TrendingError as e:
+            errors.append(e)
+        jobs = [(tid, days, size) for days, size in POOL_RANGES for tid in ZONES]
+
+        def one(job):
+            try:
+                return _newlist(client, *job, now)
+            except TrendingError as e:
+                errors.append(e)
+                return []
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            for part in ex.map(one, jobs):
+                for row in part:
+                    keep(row)
+    oldest = now - 31 * 86400
+    out = [r for r in rows.values() if (r.get("pubdate") or now) >= oldest]
+    if not out and errors:
+        raise errors[0]
+    return out

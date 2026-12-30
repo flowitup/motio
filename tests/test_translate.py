@@ -1,4 +1,6 @@
 """Vietnamese titles for Douyin and Bilibili videos (motio/translate.py). Claude is faked: no request leaves."""
+import time
+
 from motio import db, llm, market, translate
 
 
@@ -44,7 +46,7 @@ def test_no_key_or_a_bad_answer_translates_nothing(monkeypatch):
 
 def test_a_market_read_of_a_chinese_list_translates_it(monkeypatch):
     from motio import trending
-    monkeypatch.setattr(trending, "fetch", lambda target, take, page=1: [_row("bilibili", "b7", "原神")])
+    monkeypatch.setattr(trending, "market_pool", lambda: [{**_row("bilibili", "b7", "原神"), "pubdate": time.time()}])
     seen = []
     monkeypatch.setattr(translate, "vietnamese", lambda ids: seen.append(ids) or 0)
     market.refresh("bilibili:popular")
