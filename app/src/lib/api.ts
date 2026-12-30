@@ -151,7 +151,11 @@ export type Job = {
 export type Jobs = { jobs: Job[]; counts: Record<JobStatus | "total", number>; kinds: Record<JobKind, number>; at: number };
 
 /** Settings → Tools (motio/tools.py). */
-export type ToolState = { ok: boolean; path?: string | null; version?: string | null; name?: string | null; engine?: string; model?: string; kind?: string | null; size_mb?: number };
+export type ToolState = {
+  ok: boolean; path?: string | null; version?: string | null; name?: string | null; engine?: string; model?: string; kind?: string | null; size_mb?: number;
+  device?: "cpu" | "cuda" | "metal"; compute_type?: string | null; // whisper: where it really runs
+  usable?: boolean; problem?: string | null; // gpu: a card Whisper cannot use, and why
+};
 export type Tools = {
   ffmpeg: ToolState;
   ffprobe: ToolState;

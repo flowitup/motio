@@ -60,6 +60,9 @@ BILI_DETAILS = 40  # a Bilibili space lists links only: this many video pages ar
 _jobs: dict[str, dict] = {}
 _stops: dict[str, threading.Event] = {}
 _lock = threading.Lock()
+# One Bilibili scan reads at a time: three at once got refused for too many requests and each kept far fewer videos
+# without a word (QA 2026-12-29, "猫" 197 alone, 51 beside two others). The others wait their turn.
+_bilibili_turn = threading.Lock()
 
 
 def options() -> dict:
@@ -242,7 +245,7 @@ def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keywor
     by_api = bool(country) and site == "youtube" and mode == "keyword" and bool(youtube_api.key())
     rows: dict[str, dict] = {r["id"]: r for r in carry or []}
     read: set[str] = set()
-    more = False
+    more = {"more": False}
     words = _words(keyword)
     since = time.time() - days * 86400 if days else 0
     errors: list[str] = []
@@ -255,14 +258,39 @@ def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keywor
         translated = {}
         errors.append(tr("Not translated: {error}", error=str(e)[:200]))
     _set(job_id, translated=translated, errors=list(errors))
+    turn = _bilibili_turn if site == "bilibili" else None
+    if turn and not turn.acquire(blocking=False):
+        _set(job_id, message=tr("Waiting for the other Bilibili scan to finish…"))
+        while not turn.acquire(timeout=1):
+            if stop.is_set():
+                return
+    try:
+        _lines_of(job_id, site, mode, lines, limit, offset, by_api, country, days, stop, window, pos, translated,
+                  rows, read, words, lang, since, errors, carry_read, more)
+    finally:
+        if turn:
+            turn.release()
+    if stop.is_set():
+        return
+    status = "done" if rows or read or not errors else "failed"
+    _set(job_id, status=status, message=None, finished_at=time.time(), next=pos["at"],
+         more=more["more"] and status == "done" and pos["at"] <= MAX_OFFSET)
+    _keep(job_id)
+
+
+def _lines_of(job_id, site, mode, lines, limit, offset, by_api, country, days, stop, window, pos, translated, rows,
+              read, words, lang, since, errors, carry_read, more_box) -> None:
+    """Read each line in turn into `rows`; a line that fails adds its error and the others go on."""
     for i, line in enumerate(lines):
         if stop.is_set():
             return
         query = translated.get(line, line)
         _set(job_id, message=tr("Reading {n} of {total}: {line}", n=i + 1, total=len(lines), line=query[:60]))
+        blocked = 0
         try:
             for batch in _batches(site, mode, query, limit, offset, by_api, country, days, stop, window, pos):
-                more = more or bool(batch)
+                more_box["more"] = more_box["more"] or bool(batch)
+                blocked += getattr(batch, "blocked", 0)
                 for c in batch:
                     read.add(c["id"])
                     if _matches(c, words, lang, since):
@@ -272,11 +300,10 @@ def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keywor
                                 line=query[:60], count=len(rows)))
         except Exception as e:  # one bad line does not stop the others
             errors.append(f"{line[:60]}: {watch._short(e, site)[:240]}")
+        if blocked:
+            refused = tr("Bilibili refused {n} videos for too many requests: scan again in a few minutes", n=blocked)
+            errors.append(f"{line[:60]}: {refused}")
         _set(job_id, rows=list(rows.values()), errors=list(errors), read=carry_read + len(read))
-    status = "done" if rows or read or not errors else "failed"
-    _set(job_id, status=status, message=None, finished_at=time.time(), next=pos["at"],
-         more=more and status == "done" and pos["at"] <= MAX_OFFSET)
-    _keep(job_id)
 
 
 def _keep(job_id: str) -> None:

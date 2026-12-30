@@ -2,12 +2,11 @@ import { useEffect, useState } from "react";
 import { isBusy } from "@/components/dub-state";
 import { Row } from "@/components/form";
 import { Chip } from "@/components/page";
-import { SaveBar } from "@/components/save-bar";
 import { Section } from "@/components/section";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { DUB_STYLES, type Api, type Dub, type DubEdit, type DubSound, type DubStyle } from "@/lib/api";
-import { useDubChange } from "@/lib/dub";
+import { DUB_STYLES, type Dub, type DubSound, type DubStyle } from "@/lib/api";
+import type { DubDraft } from "@/lib/dub";
 import { t } from "@/i18n";
 
 /** The tones Claude can write in, picked as chips (none: natural). */
@@ -55,13 +54,24 @@ function Num({ value, onChange, k }: { value: number; onChange: (v: number) => v
 const sameStyle = (a: DubStyle[], b: DubStyle[]) => a.length === b.length && a.every((k) => b.includes(k));
 
 /** The tone of the translation and the sound of the film: on this film; the next film starts with the same sound. */
-export function DubStyleTab({ api, dub, setDirty }: { api: Api; dub: Dub; setDirty: (n: number) => void }) {
+export function DubStyleTab({ dub, draft }: { dub: Dub; draft: (d: DubDraft) => void }) {
   const [style, setStyle] = useState<DubStyle[]>(dub.style);
   const [sound, setSound] = useState<DubSound>(dub.sound);
   const changed = (Object.keys(sound) as (keyof DubSound)[]).filter((k) => sound[k] !== dub.sound[k]);
   const n = (sameStyle(style, dub.style) ? 0 : 1) + changed.length;
-  useEffect(() => setDirty(n), [n, setDirty]);
-  const save = useDubChange(dub.id, (body: DubEdit) => api.editDub(dub.id, body));
+  useEffect(() =>
+    draft({
+      n,
+      body: () => ({
+        ...(sameStyle(style, dub.style) ? {} : { style }),
+        ...(changed.length ? { sound: Object.fromEntries(changed.map((k) => [k, sound[k]])) } : {}),
+      }),
+      discard: () => {
+        setStyle(dub.style);
+        setSound(dub.sound);
+      },
+    }),
+  );
   const set = <K extends keyof DubSound>(k: K, v: DubSound[K]) => setSound((s) => ({ ...s, [k]: v }));
   return (
     <div className="grid gap-6">
@@ -89,23 +99,6 @@ export function DubStyleTab({ api, dub, setDirty }: { api: Api; dub: Dub; setDir
           <Switch checked={sound.enhance} onCheckedChange={(v) => set("enhance", v)} />
         </Row>
       </Section>
-      {!isBusy(dub) && (
-        <SaveBar
-          n={n}
-          pending={save.isPending}
-          error={save.error?.message}
-          onDiscard={() => {
-            setStyle(dub.style);
-            setSound(dub.sound);
-          }}
-          onSave={() =>
-            save.mutate({
-              ...(sameStyle(style, dub.style) ? {} : { style }),
-              ...(changed.length ? { sound: Object.fromEntries(changed.map((k) => [k, sound[k]])) } : {}),
-            })
-          }
-        />
-      )}
     </div>
   );
 }

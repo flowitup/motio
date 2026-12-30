@@ -62,6 +62,7 @@ WINDOWS = (7, 30)  # a Bilibili keyword on the Scan screen: the last week, or th
 RANKING_MAX_AGE_DAYS = 30  # a category's ranking part skips older videos (a ranking also lists year-old ones)
 TAG_TAKE = 20  # usable videos kept per tag
 TAG_POOL = 30  # search hits read (paid / film flags checked) per tag at most
+RETRY_WAITS = (3.0, 8.0)  # seconds before reading again the videos Bilibili refused for too many requests
 SCAN_PAGE = 50  # search hits per page for the Scan screen (Bilibili's largest page)
 TAG_MAX = 40  # longest tag, in characters
 MIN_SECONDS = 15
@@ -72,6 +73,10 @@ _transport: httpx.BaseTransport | None = None  # tests swap in an httpx.MockTran
 
 class TrendingError(RuntimeError):
     pass
+
+
+class Blocked(TrendingError):
+    """Bilibili refused the request for now (412, 429, -352, -412, -799): too many requests, not a missing video."""
 
 
 def tag_ok(word: str) -> bool:
@@ -119,7 +124,7 @@ def _get(client: httpx.Client, path: str, params: dict | None = None, **headers)
     body = body if isinstance(body, dict) else {}
     code = body.get("code")
     if r.status_code in (412, 429) or code in (-352, -412, -799):
-        raise TrendingError(tr("Bilibili blocked the request ({code}): try again later", code=code or r.status_code))
+        raise Blocked(tr("Bilibili blocked the request ({code}): try again later", code=code or r.status_code))
     if r.status_code != 200 or code != 0 or not isinstance(body.get("data"), dict):
         raise TrendingError(tr("Bilibili returned an error: {error}", error=f"{r.status_code} {body.get('message')}"))
     return body["data"]
@@ -203,11 +208,15 @@ def _search(client: httpx.Client, word: str, page: int = 1, size: int = TAG_POOL
     return [h for h in data.get("result") or [] if isinstance(h, dict) and h.get("bvid")]
 
 
-def _detail(client: httpx.Client, hit: dict) -> dict | None:
+def _detail(client: httpx.Client, hit: dict, blocked: list | None = None) -> dict | None:
     """A search hit read again for its copyright / paid flags (a hit carries none). None when Bilibili does not
-    answer for this one."""
+    answer for this one; a refusal for too many requests also puts the hit in `blocked`, to try again slower."""
     try:
         v = _get(client, "/x/web-interface/wbi/view", _signed(client, {"bvid": hit["bvid"]}))
+    except Blocked:
+        if blocked is not None:
+            blocked.append(hit)
+        return None
     except TrendingError:
         return None
     if v.get("bvid") != hit["bvid"]:
@@ -227,8 +236,10 @@ def _tag(client: httpx.Client, word: str, take: int) -> list[dict]:
 
 
 class Batch(list):
-    """A batch of rows that also says how many hits the site gave before `usable` dropped some (`hits`)."""
+    """A batch of rows that also says how many hits the site gave before `usable` dropped some (`hits`), and how many
+    of them Bilibili refused to describe for too many requests (`blocked`)."""
     hits = 0
+    blocked = 0
 
 
 def search_tag(word: str, offset: int = 0, take: int = 50, days: int = WINDOW_DAYS) -> list[dict]:
@@ -245,10 +256,21 @@ def search_tag(word: str, offset: int = 0, take: int = 50, days: int = WINDOW_DA
             if len(batch) < SCAN_PAGE or len(hits) >= skip + take:
                 break
         hits = hits[skip:skip + take]
+        blocked: list[dict] = []
         with ThreadPoolExecutor(max_workers=4) as ex:
-            found = [v for v in ex.map(lambda h: _detail(client, h), hits) if v and usable(v)]
+            got = dict(zip([h["bvid"] for h in hits], ex.map(lambda h: _detail(client, h, blocked), hits),
+                           strict=True))
+        for wait in RETRY_WAITS:  # refused for too many requests: once more each, one at a time, after a pause
+            if not blocked:
+                break
+            time.sleep(wait)
+            again, blocked = blocked, []
+            for h in again:
+                got[h["bvid"]] = _detail(client, h, blocked)
+        found = [v for h in hits if (v := got.get(h["bvid"])) and usable(v)]  # in the search's order
     out = Batch(clip(v, offset + i + 1) for i, v in enumerate(found))
     out.hits = len(hits)  # Scan pages on while Bilibili gives hits, even when most were reposts or paid (PC test 29/12)
+    out.blocked = len(blocked)  # still refused: the scan says the table may miss these (QA 29/12: 51 of 197, no word)
     return out
 
 

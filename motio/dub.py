@@ -658,7 +658,7 @@ def _transcribe(did: int) -> None:
     if not has_audio(f):
         raise RuntimeError(tr("The film has no sound: there is nothing to dub"))
     _progress(did, "transcribe", at("transcribe"),
-              tr("Listening to the film with Whisper ({engine}): a long film takes a while", engine=asr.engine_name()))
+              tr("Listening to the film with Whisper ({engine}): a long film takes a while", engine=asr.runs_on()))
     t = asr.transcribe(f)
     segs = [g for g in t.get("segments") or [] if _one(g.get("text"))]
     if not segs:
@@ -1144,9 +1144,15 @@ def suggest(did: int, what: str) -> dict:
             spans = [(float(ln["at"]), float(ln["end"])) for ln in load_script(did)["lines"]]
         except (OSError, KeyError, TypeError, ValueError, RuntimeError):
             spans = []
-        if len(spans) < 3:  # not translated yet: frames spread over the film
+        if len(spans) < 3:  # not translated yet: what Whisper heard, if it has listened
+            try:
+                heard = json.loads(f.with_suffix(".transcript.json").read_text(encoding="utf-8"))["segments"]
+                spans = [(float(g["start"]), float(g["end"])) for g in heard]
+            except (OSError, KeyError, TypeError, ValueError):
+                spans = []
+        if len(spans) < 3:  # nothing heard yet: frames spread over the film
             dur = float(src.get("duration") or probe(f)["duration"] or 0)
-            spans = [(dur * (k + 0.5) / 14 - 0.5, dur * (k + 0.5) / 14 + 0.5) for k in range(1, 13)] if dur > 6 else []
+            spans = [(dur * (k + 0.5) / 26 - 0.3, dur * (k + 0.5) / 26 + 0.3) for k in range(1, 25)] if dur > 6 else []
         found, note = findbox.subtitles(f, spans)
         return {"band": found, "note": note}
     if what == "logos":

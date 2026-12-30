@@ -99,7 +99,10 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     platform rồi tìm, không tìm cùng 1 lúc như vậy, nếu ở platform trung quốc thì phải dịch sang tiếng trung rồi hẵng
     quét") the app scans one platform at a time, as a table with a # column, up to 1000 videos in one go (`LIMITS`;
     Bilibili is read 100 at a time, `PAGED`, until its search gives fewer hits than asked: `trending.Batch.hits` counts
-    them before `usable` drops reposts and paid videos; the others in one read); a Douyin or Bilibili keyword is first put into
+    them before `usable` drops reposts and paid videos; the others in one read). One Bilibili scan reads at a time, the
+    others wait (`_bilibili_turn`); videos Bilibili refuses for too many requests (`trending.Blocked`) are read again
+    one at a time after a pause (`RETRY_WAITS`), and those still refused are counted (`Batch.blocked`) and said in the
+    scan's errors (QA 2026-12-29: three at once kept 51 of 197 videos without a word); a Douyin or Bilibili keyword is first put into
     Chinese by `zh.py` unless the scan says `translate: false` (the owner's switch, for English words that Douyin uses
     as they are), and the job keeps `translated` (word → Chinese words searched). YouTube / Bilibili go through yt-dlp and `trending.py`; Douyin
     keyword and hashtag through its own search, f2-signed with a douyin.com login, or its public `so.douyin.com` search
@@ -123,7 +126,8 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     title, account and length of its download (`db.fill_clip`) and writes `batch` into the file's state and `drive.copy_in` puts the video in `Motio/<batch>/`. `jobs.py` one board of downloads, Drive copies,
     dubs and their parts, optimize jobs and scans, counted by status; a failed download can be tried again.
     `tools.py` Settings → Tools: FFmpeg, ffprobe, JavaScript runtime, Chrome, Whisper and separation models on disk,
-    the GPU, and "Download models now" in a thread. `db.set_clip_saved` / `list_saved_clips` "Save for later" (`clip.saved_at`),
+    where Whisper really runs (CPU, GPU, Apple Silicon) and a GPU it cannot use with the reason, and "Download models
+    now" in a thread. `db.set_clip_saved` / `list_saved_clips` "Save for later" (`clip.saved_at`),
     nothing handed to Content
   - `bilibili_dl.py` a Bilibili video through the site's own JSON API (guest, `wbi/view` + `wbi/playurl`, one mp4 up to 720p with its
     sound; `BV…`, old `av<n>`, `?p=`, `b23.tv`): yt-dlp's Bilibili extractor no longer reads the video page (2026-10-23, also on the newest
@@ -239,7 +243,10 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     subtitles (blurred and darkened, or a flat colour) and up to 4 boxes over a logo that stands still (FFmpeg
     `delogo`), applied only where the owner saved them on that one film, never carried to the next; "Find"
     (`findbox.py`, `POST /api/dubs/{id}/find`, owner 2026-12-29, brought back from the old "Xoá logo" tool deleted in
-    97cc225) proposes them and saves nothing. What the owner sets per film after Poiiky's "Việt hoá 1-Click"
+    97cc225) proposes them and saves nothing. It reads 24 frames inside the spoken lines (the script's, else what
+    Whisper heard), counts a row's letters from the frames that have them (a subtitle is up in a quarter of the frames),
+    and finds logos in colour (red letters), a line of text as one box and a column of letters down one side
+    (QA 2026-12-29 on a real Douyin film: the bottom subtitle, red warning words and a vertical line were missed). What the owner sets per film after Poiiky's "Việt hoá 1-Click"
     (2026-12-29): the tone of the translation (`style`), the sound (voice and background volume, ElevenLabs speed,
     pitch, loudness -14 LUFS), caption colours and outline, the original line above the French (`bilingual`) and his
     own logo in a corner (`logo`, one picture `data/dubs/logo.png`); a new dub starts with the last dub's sound,
@@ -251,6 +258,10 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     files reach the app through `/media/` links signed per file (`api.media_url`), never the token in the address
   - `asr.py` Whisper: mlx-whisper on a Mac, faster-whisper elsewhere (`WHISPER_MODEL`, small by default). faster-whisper
     gets the 16 kHz samples as an array (`samples()`), because PyAV 19 fails on `open(metadata_errors=)` with a path
+    `faster_device()`: the NVIDIA card with the best type it runs (`get_supported_compute_types`: a GTX 10xx has no
+    float16), and only when the CUDA 12 libraries load (cuBLAS 12, cuDNN 9); a card that fails one second of silence or a
+    film leaves Whisper on the CPU (int8) until the engine restarts (owner's PC, GTX 1050, QA 2026-12-29: every dub
+    failed; owner: "ok dùng CPU trước đi"). `device_state()` says where it runs, for Settings → Tools
   - `optimize.py` + `optimize_presets.py` the algorithm optimizer (owner, 2026-12-29: "implement vào motio ... phần tối
     ưu thuật toán từ poiiky ... làm full như trên đi"): one row per job in the `optimize_job` table, files in
     `data/optimize/<id>/` and logos in `data/optimize/logos/`, one worker thread. Ported from POIIKY Xuong Video 2.6.8's

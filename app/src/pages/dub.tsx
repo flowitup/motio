@@ -21,10 +21,11 @@ import { DubState, dubFacts, isBusy, isWorking, KeysNotice, OriginalInDrive, Ste
 import { DubStyleTab } from "@/components/dub-style";
 import { DubVoices } from "@/components/dub-voices";
 import { ActionItem, ActionMenu, Chip, ChipRow, FilterButton, HeadRow, HeadTitle, Notice, PageHead } from "@/components/page";
+import { SaveBar } from "@/components/save-bar";
 import { Button } from "@/components/ui/button";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { useApi, type Api, type Dub } from "@/lib/api";
-import { useDubChange } from "@/lib/dub";
+import { useDubChange, type DubDraft } from "@/lib/dub";
 import { openExternal } from "@/lib/engine";
 import { useGlow } from "@/lib/shell";
 import { cn } from "@/lib/utils";
@@ -223,6 +224,38 @@ export default function DubPage() {
     return Object.fromEntries(TABS.map((k) => [k, one(k)])) as Record<Tab, (n: number) => void>;
   }, []);
   const guard = useUnsavedGuard(Object.values(dirty).some((n) => n > 0));
+  // one Save for every tab: each tab hands over what it changed, and Save sends it all in one edit (QA 2026-12-29)
+  const drafts = useRef<Partial<Record<Tab, DubDraft>>>({});
+  const draft = useMemo(
+    () =>
+      Object.fromEntries(
+        TABS.map((k) => [
+          k,
+          (d: DubDraft) => {
+            drafts.current[k] = d;
+            mark[k](d.n);
+          },
+        ]),
+      ) as Record<Tab, (d: DubDraft) => void>,
+    [mark],
+  );
+  const open = () => TABS.map((k) => drafts.current[k]).filter((d): d is DubDraft => !!d && d.n > 0);
+  const saveAll = useMutation({
+    mutationFn: async () => {
+      const todo = open();
+      const body = Object.assign({}, ...todo.map((d) => d.body?.() ?? {}));
+      let last: Dub | undefined = Object.keys(body).length ? await api.editDub(id, body) : undefined;
+      if (last) qc.setQueryData(["dub", id], last);
+      for (const d of todo) if (d.save) last = await d.save();
+      return { last, todo };
+    },
+    onSuccess: ({ last, todo }) => {
+      if (last) qc.setQueryData(["dub", id], last);
+      qc.invalidateQueries({ queryKey: ["dubs"] });
+      todo.forEach((d) => d.saved?.());
+    },
+  });
+  const unsaved = Object.values(dirty).reduce((a, n) => a + (n ?? 0), 0);
 
   const video = useRef<HTMLVideoElement>(null);
   const at = useRef(0);
@@ -358,11 +391,11 @@ export default function DubPage() {
             {TABS.filter((k) => seen.includes(k)).map((k) => (
               <div key={k} hidden={tab !== k}>
                 {k === "lines" ? (
-                  <DubLines api={api} dub={dub} onSeek={seek} setDirty={mark.lines} />
+                  <DubLines dub={dub} onSeek={seek} draft={draft.lines} />
                 ) : k === "voices" ? (
-                  <DubVoices api={api} dub={dub} setDirty={mark.voices} />
+                  <DubVoices api={api} dub={dub} draft={draft.voices} />
                 ) : k === "style" ? (
-                  <DubStyleTab api={api} dub={dub} setDirty={mark.style} />
+                  <DubStyleTab dub={dub} draft={draft.style} />
                 ) : k === "look" ? (
                   <DubCaptions
                     api={api}
@@ -373,15 +406,24 @@ export default function DubPage() {
                     setBoxes={setBoxes}
                     drawing={drawing}
                     setDrawing={setDrawing}
-                    setDirty={mark.look}
+                    draft={draft.look}
                   />
                 ) : k === "parts" ? (
-                  <DubParts api={api} dub={dub} video={video} setDirty={mark.parts} />
+                  <DubParts api={api} dub={dub} video={video} draft={draft.parts} />
                 ) : (
                   <Log dub={dub} />
                 )}
               </div>
             ))}
+            {!isBusy(dub) && (
+              <SaveBar
+                n={unsaved}
+                pending={saveAll.isPending}
+                error={saveAll.error?.message}
+                onSave={() => saveAll.mutate()}
+                onDiscard={() => open().forEach((d) => d.discard())}
+              />
+            )}
           </div>
         </div>
       )}

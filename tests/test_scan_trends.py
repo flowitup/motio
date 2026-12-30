@@ -352,3 +352,52 @@ def test_bilibili_search_asks_for_the_chosen_window(monkeypatch):
     monkeypatch.setattr(trending, "_get", lambda client, path, q: sent.update(q) or {"result": []})
     trending._search(None, "猫", days=30)
     assert sent["pubtime_end_s"] - sent["pubtime_begin_s"] == 30 * 86400
+
+
+def test_bilibili_scans_take_turns_and_say_when_bilibili_refused_videos(monkeypatch):
+    """QA 2026-12-29: "猫" alone gave 197 videos, beside two other Bilibili scans 51, and no error."""
+    import threading
+    gate, inside, most = threading.Event(), [], []
+
+    def read(site, mode, line, limit, offset=0):
+        inside.append(line)
+        most.append(len(inside))
+        if line == "猫":
+            gate.wait(5)
+        inside.remove(line)
+        out = trending.Batch([_clip(1 if line == "猫" else 2)])
+        out.hits, out.blocked = 1, (3 if line == "狗" else 0)
+        return out
+
+    monkeypatch.setattr(scan, "_read", read)
+    first = scan.start("bilibili", "keyword", "猫", 20, translate=False)["id"]
+    for _ in range(200):
+        if inside:
+            break
+        time.sleep(0.01)
+    second = scan.start("bilibili", "keyword", "狗", 20, translate=False)["id"]
+    for _ in range(200):
+        if "Waiting for the other Bilibili scan" in (scan.view(second)["message"] or ""):
+            break
+        time.sleep(0.01)
+    assert "Waiting for the other Bilibili scan" in scan.view(second)["message"]
+    gate.set()
+    a, b = _wait(first), _wait(second)
+    assert max(most) == 1  # never two at once
+    assert a["status"] == b["status"] == "done" and not a["errors"]
+    assert b["errors"] == ["狗: Bilibili refused 3 videos for too many requests: scan again in a few minutes"]
+
+
+def test_a_waiting_bilibili_scan_can_be_stopped(monkeypatch):
+    import threading
+    gate = threading.Event()
+    monkeypatch.setattr(scan, "_read", lambda *a, **k: gate.wait(5) and [])
+    first = scan.start("bilibili", "keyword", "猫", 20, translate=False)["id"]
+    time.sleep(0.05)
+    second = scan.start("bilibili", "keyword", "狗", 20, translate=False)["id"]
+    time.sleep(0.05)
+    assert scan.stop(second)["status"] == "stopped"
+    gate.set()
+    assert _wait(first)["status"] == "done"
+    time.sleep(1.2)
+    assert not scan._bilibili_turn.locked()

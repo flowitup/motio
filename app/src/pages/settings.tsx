@@ -515,9 +515,10 @@ function ToolsSection({ api }: { api: Api }) {
   const d = tools.data;
   const said = (name: (typeof TOOLS)[number]) => {
     const x = d![name];
-    if (name === "gpu") return x.ok ? x.name || x.kind : t.tools.noGpu;
-    if (!x.ok) return name === "whisper" || name === "separation" ? t.tools.notDownloaded : t.tools.missing;
-    return [x.version?.split(" Copyright")[0] || x.model || x.name || t.tools.ok, x.size_mb ? `${x.size_mb} MB` : null, x.path].filter(Boolean).join(" · ");
+    if (name === "gpu") return x.ok ? x.name || x.kind : x.kind ? t.tools.gpuUnused(x.name || x.kind, x.problem ?? "") : t.tools.noGpu;
+    const on = name === "whisper" && x.device ? t.tools.runsOn(x.device, x.compute_type ?? null) : null;
+    if (!x.ok) return [name === "whisper" || name === "separation" ? t.tools.notDownloaded : t.tools.missing, on].filter(Boolean).join(" · ");
+    return [x.version?.split(" Copyright")[0] || x.model || x.name || t.tools.ok, on, x.size_mb ? `${x.size_mb} MB` : null, x.path].filter(Boolean).join(" · ");
   };
   const missing = d ? TOOLS.filter((n) => n !== "gpu" && !d[n].ok).map((n) => t.tools.names[n]).join(", ") : "";
   const busy = d?.download.status === "running" || models.isPending;
@@ -530,7 +531,7 @@ function ToolsSection({ api }: { api: Api }) {
           {TOOLS.map((n) => (
             <div key={n} className="contents">
               <dt className="flex items-center gap-2 text-ink-3">
-                {n === "gpu" || d[n].ok ? <CheckIcon weight="bold" className={cn("size-3.5", d[n].ok ? "text-rise" : "text-ink-3")} /> : <WarningIcon weight="bold" className="size-3.5 text-danger" />}
+                {n === "gpu" && d.gpu.kind && !d.gpu.ok ? <WarningIcon weight="bold" className="size-3.5 text-ink-3" /> : n === "gpu" || d[n].ok ? <CheckIcon weight="bold" className={cn("size-3.5", d[n].ok ? "text-rise" : "text-ink-3")} /> : <WarningIcon weight="bold" className="size-3.5 text-danger" />}
                 {t.tools.names[n]}
               </dt>
               <dd className={cn("break-all select-text", !d[n].ok && n !== "gpu" && "text-danger")}>{said(n)}</dd>

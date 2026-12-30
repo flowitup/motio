@@ -419,6 +419,9 @@ VI = {
     "Not translated: {error}": "Chưa dịch: {error}",
     "Translating into Chinese…": "Đang dịch sang tiếng Trung…",
     "Reading {n} of {total}: {line} ({count} videos)": "Đang đọc {n}/{total}: {line} ({count} video)",
+    "Waiting for the other Bilibili scan to finish…": "Đang chờ lượt quét Bilibili kia xong…",
+    "Bilibili refused {n} videos for too many requests: scan again in a few minutes":
+        "Bilibili từ chối {n} video vì gửi quá nhiều yêu cầu: vài phút nữa quét lại",
     "{name} answered {status}": "{name} trả lời {status}",
     "{board} showed no keyword": "{board} không có từ khoá nào",
     "Unknown list: {name}": "Không có danh sách: {name}",

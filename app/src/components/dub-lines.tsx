@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { isBusy } from "@/components/dub-state";
-import { SaveBar } from "@/components/save-bar";
 import { Button } from "@/components/ui/button";
-import type { Api, Dub, DubEdit, DubLine } from "@/lib/api";
-import { useDubChange } from "@/lib/dub";
+import type { Dub, DubLine } from "@/lib/api";
+import type { DubDraft } from "@/lib/dub";
 import { clock } from "@/lib/timecode";
 import { t } from "@/i18n";
 
@@ -67,7 +66,7 @@ function Line({ line, lang, text, speaker, speakers, locked, onText, onSpeaker, 
 }
 
 /** The French lines, under the original's: write over one, give it to another speaker, play the film from it. */
-export function DubLines({ api, dub, onSeek, setDirty }: { api: Api; dub: Dub; onSeek: (at: number) => void; setDirty: (n: number) => void }) {
+export function DubLines({ dub, onSeek, draft }: { dub: Dub; onSeek: (at: number) => void; draft: (d: DubDraft) => void }) {
   const [texts, setTexts] = useState<Record<number, string>>({});
   const [who, setWho] = useState<Record<number, string>>({});
   const [shown, setShown] = useState(PAGE);
@@ -76,12 +75,21 @@ export function DubLines({ api, dub, onSeek, setDirty }: { api: Api; dub: Dub; o
   const textChanges = Object.entries(texts).filter(([i, v]) => byI.get(Number(i))?.text !== v);
   const whoChanges = Object.entries(who).filter(([i, v]) => byI.get(Number(i))?.speaker !== v);
   const n = textChanges.length + whoChanges.length;
-  useEffect(() => setDirty(n), [n, setDirty]);
   const reset = () => {
     setTexts({});
     setWho({});
   };
-  const save = useDubChange(dub.id, (body: DubEdit) => api.editDub(dub.id, body), reset);
+  useEffect(() =>
+    draft({
+      n,
+      body: () => ({
+        ...(textChanges.length ? { lines: Object.fromEntries(textChanges) } : {}),
+        ...(whoChanges.length ? { speakers_of: Object.fromEntries(whoChanges) } : {}),
+      }),
+      saved: reset,
+      discard: reset,
+    }),
+  );
   const locked = isBusy(dub);
   if (!lines.length) return <p className="px-2.5 py-3 text-sm text-ink-3">{t.dub.noLines}</p>;
   const speakers = dub.speakers.map((s): [string, string] => [s.label, s.who || s.label]);
@@ -111,18 +119,6 @@ export function DubLines({ api, dub, onSeek, setDirty }: { api: Api; dub: Dub; o
           {t.dub.moreLines(Math.min(PAGE, left))}
         </Button>
       )}
-      <SaveBar
-        n={n}
-        pending={save.isPending}
-        error={save.error?.message}
-        onDiscard={reset}
-        onSave={() =>
-          save.mutate({
-            ...(textChanges.length ? { lines: Object.fromEntries(textChanges) } : {}),
-            ...(whoChanges.length ? { speakers_of: Object.fromEntries(whoChanges) } : {}),
-          })
-        }
-      />
     </>
   );
 }
