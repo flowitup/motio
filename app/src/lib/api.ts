@@ -10,7 +10,7 @@ export type Health = {
   js_runtime: string | null;
   data_dir: string;
   disk: { free: number; total: number } | null; // ổ chứa thư mục dữ liệu của engine (byte)
-  dub?: { anthropic: boolean; elevenlabs: boolean; whisper: string }; // the French dub's keys and Whisper
+  dub?: { anthropic: boolean; elevenlabs: boolean; whisper: string; listening?: string }; // the French dub's keys, Whisper's model, what listens
 };
 
 export type RefreshState = {

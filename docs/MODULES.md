@@ -125,9 +125,9 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     `batch.py` many links (or Scan rows) downloaded under a batch name; `connector._download` gives a video known only by its link the
     title, account and length of its download (`db.fill_clip`) and writes `batch` into the file's state and `drive.copy_in` puts the video in `Motio/<batch>/`. `jobs.py` one board of downloads, Drive copies,
     dubs and their parts, optimize jobs and scans, counted by status; a failed download can be tried again.
-    `tools.py` Settings → Tools: FFmpeg, ffprobe, JavaScript runtime, Chrome, Whisper and separation models on disk,
-    where Whisper really runs (CPU, GPU, Apple Silicon) and a GPU it cannot use with the reason, and "Download models
-    now" in a thread. `db.set_clip_saved` / `list_saved_clips` "Save for later" (`clip.saved_at`),
+    `tools.py` Settings → Tools: FFmpeg, ffprobe, JavaScript runtime, Chrome, the listening program and model (tinyasr's
+    files, or Whisper's) and the separation model on disk, where listening runs (tinyasr: CPU; Whisper: CPU, GPU, Apple
+    Silicon, and a GPU it cannot use with the reason), and "Download models now" in a thread. `db.set_clip_saved` / `list_saved_clips` "Save for later" (`clip.saved_at`),
     nothing handed to Content
   - `bilibili_dl.py` a Bilibili video through the site's own JSON API (guest, `wbi/view` + `wbi/playurl`, one mp4 up to 720p with its
     sound; `BV…`, old `av<n>`, `?p=`, `b23.tv`): yt-dlp's Bilibili extractor no longer reads the video page (2026-10-23, also on the newest
@@ -256,7 +256,23 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     62-90 s moments, or the owner adds them; each part ends on a French line end, 5 s to 15 min, `wide` (the film's
     own frame) or `tall` (1080×1920, the film centred on a blurred copy, an optional title). API under `/api/dubs`;
     files reach the app through `/media/` links signed per file (`api.media_url`), never the token in the address
-  - `asr.py` Whisper: mlx-whisper on a Mac, faster-whisper elsewhere (`WHISPER_MODEL`, small by default). faster-whisper
+  - `asr.py` listening, cached as `<film>.transcript.json` (`language`, `engine`, `segments`). **tinyasr** by default
+    (owner 2026-12-30: "Thay thế tinyasr cho whisper ở trên máy windows và dùng cái này cho motio thay vì whisper"):
+    github.com/dkaraush/tinyasr (Apache-2.0; int4 Zipformer recognizers of 30-40 MB, 75 languages, Silero VAD, tinylid
+    for the spoken language), pinned at `TINYASR_REV`. The engine runs `motio-asr` (asr/, a Rust command around the
+    library, built by `tools/build_asr.py`, which fetches only the library's sources at the pin; bundled in `bin/` next
+    to FFmpeg) as its own process, so a stuck run is killed at `time_limit` and a crash leaves the engine up: `detect`
+    (tinylid over the speech of the first 3 min, among the languages tinyasr has, unless `ASR_LANGUAGE` names one), then
+    `transcribe` (one JSON line of timed words per piece). `lines()` turns the words into Whisper-like segments: a new
+    line after a 0.8 s pause, at a sentence end once a line lasts 1 s, at a comma after 4 s, anywhere after 10 s. Model
+    files download from raw.githubusercontent.com at the pin into `data/models/tinyasr/<rev>/`, the .gz checked against
+    `TINYASR_FILES` (SHA-256) and unpacked; a first Chinese dub fetches 43 MB (VAD, tinylid, zh). The other Python
+    bindings on PyPI (`tinyasr`, GPL-3.0, no Windows wheel, an older library version) were not used. Measured
+    2026-12-30 in a cloud container (4 cores) on two Bilibili films in Mandarin, 142 s and 366 s: tinyasr 5 s and 11 s
+    with the language found (zh, p 0.97 / 0.95), faster-whisper large-v3-turbo CPU int8 77 s and 251 s; the words were as
+    good on both, each with its own mistakes (no reference text), tinyasr with punctuation, its lines longer (median
+    2.9 s against 1.6 s). `ASR_ENGINE=whisper` (Settings → Dubbing → Listening) brings Whisper back:
+    Whisper: mlx-whisper on a Mac, faster-whisper elsewhere (`WHISPER_MODEL`, large-v3-turbo by default). faster-whisper
     gets the 16 kHz samples as an array (`samples()`), because PyAV 19 fails on `open(metadata_errors=)` with a path
     `faster_device()`: the NVIDIA card with the best type it runs (`get_supported_compute_types`: a GTX 10xx has no
     float16), and only when the CUDA 12 libraries load (cuBLAS 12, cuDNN 9); a card that fails one second of silence or a

@@ -2,6 +2,17 @@
 #   docker build -t motio-engine .
 #   docker run -e MOTIO_TOKEN=... -p 8765:8765 -v motio-data:/data motio-engine
 # The server stack (engine + optional Postiz + HTTPS) lives in deploy/, see docs/DEPLOY.md.
+# The dub listens with tinyasr: motio-asr (asr/) is built here at the commit pinned in motio/asr.py
+FROM rust:1-slim-bookworm AS asr
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates python3 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY asr/Cargo.toml asr/Cargo.lock ./asr/
+COPY asr/src ./asr/src
+COPY tools/build_asr.py ./tools/
+COPY motio/asr.py ./motio/
+RUN python3 tools/build_asr.py /out
+
 FROM python:3.12-slim-bookworm
 
 ENV PYTHONUNBUFFERED=1 \
@@ -27,6 +38,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 COPY motio ./motio
+COPY --from=asr /out/motio-asr /usr/local/bin/motio-asr
 
 RUN useradd --create-home --uid 1000 motio && mkdir -p /data && chown motio:motio /data
 USER motio

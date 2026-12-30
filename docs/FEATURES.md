@@ -112,8 +112,8 @@ Details: [DOUYIN_F2.md](DOUYIN_F2.md), [CN_PLATFORMS.md](CN_PLATFORMS.md).
 ## Dubbing
 
 Paste a film's link, or press *Dub* on any video. Motio downloads the film, puts the original in your Google Drive (when
-signed in), Whisper writes what is said, Claude writes French lines sized to each moment, and by default Motio stops so
-you can read them before any voice is paid for; the button says how many ElevenLabs credits the voice costs. The French
+signed in), tinyasr writes what is said (Whisper if picked in Settings), Claude writes French lines sized to each
+moment, and by default Motio stops so you can read them before any voice is paid for; the button says how many ElevenLabs credits the voice costs. The French
 voices are laid over the film's own music and sounds (MDX-Net removes the old voices). A film's page has the player,
 dubbed or original, and five tabs:
 
@@ -145,7 +145,7 @@ maxrate to the frame. Jobs use CPU libx264; nothing is posted automatically.
 ## Settings
 
 *General* (language, download quality, how often accounts are checked, Google Drive, YouTube key), *Content* (the
-connector), *Dubbing* (Claude, ElevenLabs, Whisper), *App & engine* (where the engine runs, its state, updates, and **Tools**: FFmpeg, Chrome, the Whisper and separation
+connector), *Dubbing* (Claude, ElevenLabs, listening: tinyasr or Whisper), *App & engine* (where the engine runs, its state, updates, and **Tools**: FFmpeg, Chrome, the listening and separation
 models, the GPU, with *Check again* and *Download models now*),
 *Advanced* (the signed-in browser or cookies.txt, for sites that only answer someone signed in). A bar at the bottom
 saves the changes of every tab at once.

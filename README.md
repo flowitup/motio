@@ -42,7 +42,7 @@ from published releases. No API key is needed.
 - **Connector for Claude**: an MCP server inside the engine (off by default). A Claude project signs in with a password
   and can list new and picked videos, pick one, and get a download link. It never posts, deletes, changes a setting or
   spends money. Runbook: [docs/CONNECTOR.md](docs/CONNECTOR.md).
-- **French dub**: dub a whole film into French (Whisper listens, Claude translates, ElevenLabs reads, the film's own
+- **French dub**: dub a whole film into French (tinyasr listens, Claude translates, ElevenLabs reads, the film's own
   music and sounds kept), check and change the lines before the voice is paid for, then cut the dubbed film into parts
   (tall 1080×1920 or the film's own frame). Every video has a Dub button; Content gets the films through the connector.
 
@@ -70,7 +70,9 @@ Settings changed in the app go to `data/settings.json` and override `.env`; they
 | `CONNECTOR_ENABLED`, `CONNECTOR_URL`, `CONNECTOR_PASSWORD` | Connector for Claude: on / off, the server's https address, the sign-in password |
 | `ANTHROPIC_API_KEY`, `LLM_MODEL` | Claude for the dub's translation and part suggestions (default `claude-opus-5-6`) |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL` | ElevenLabs for the dub's French voices |
-| `WHISPER_MODEL` | Whisper model for the dub (`small` by default) |
+| `ASR_ENGINE` | What listens to the film in a dub: `tinyasr` (default) or `whisper` |
+| `ASR_LANGUAGE` | The films' spoken language for tinyasr (`zh`, `en`…); empty: heard from each film |
+| `WHISPER_MODEL` | Whisper model when `ASR_ENGINE=whisper` (`large-v3-turbo` by default) |
 | `MOTIO_FFMPEG`, `MOTIO_FFPROBE`, `MOTIO_DENO`, `MOTIO_CHROME` | Binary paths if not on PATH |
 
 Data (SQLite, cache, the connector's downloads, dubs) lives in `data/`; packaged builds use `~/Library/Application

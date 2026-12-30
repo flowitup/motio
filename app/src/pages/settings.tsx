@@ -29,7 +29,7 @@ type TabId = (typeof TABS)[number];
 function tabOf(key: string): TabId {
   if (/^(REFRESH_EVERY_MIN|SOURCE_QUALITY|YOUTUBE_API_KEY|DRIVE_CLIENT_ID|DRIVE_CLIENT_SECRET)$/.test(key)) return "general";
   if (/^CONNECTOR_/.test(key)) return "connector";
-  if (/^(ANTHROPIC_|LLM_MODEL|ELEVENLABS_|WHISPER_)/.test(key)) return "dub";
+  if (/^(ANTHROPIC_|LLM_MODEL|ELEVENLABS_|WHISPER_|ASR_)/.test(key)) return "dub";
   return "advanced";
 }
 
@@ -310,9 +310,10 @@ function Connector({ api, kit, dirty }: { api: Api; kit: Kit; dirty: boolean }) 
   );
 }
 
-/** The French dub's services: Claude translates, ElevenLabs reads, Whisper listens (motio/dub.py). */
+/** The French dub's services: Claude translates, ElevenLabs reads, tinyasr (or Whisper) listens (motio/dub.py). */
 function Dubbing({ api, kit }: { api: Api; kit: Kit }) {
-  const { secret, hint, keyState, text } = kit;
+  const { secret, hint, keyState, text, val, set } = kit;
+  const listener = val("ASR_ENGINE").trim().toLowerCase() === "whisper" ? "whisper" : "tinyasr";
   const { data: h } = useQuery({ queryKey: ["health"], queryFn: () => api.health(), refetchInterval: 30_000 });
   return (
     <>
@@ -335,10 +336,19 @@ function Dubbing({ api, kit }: { api: Api; kit: Kit }) {
           {text("ELEVENLABS_MODEL", "eleven_multilingual_v2")}
         </Row>
       </Section>
-      <Section id="dub-whisper" title={t.settings.dubWhisper}>
-        <Row label={t.settings.dubWhisperModel} hint={hint("WHISPER_MODEL", t.settings.dubWhisperHint)}>
-          {text("WHISPER_MODEL", h?.dub?.whisper)}
+      <Section id="dub-whisper" title={t.settings.dubWhisper} aside={h?.dub?.listening}>
+        <Row label={t.settings.dubListenEngine} hint={hint("ASR_ENGINE", t.settings.dubListenEngineHint)}>
+          <Pills value={listener} onChange={(v) => set("ASR_ENGINE", v)} options={[["tinyasr", "tinyasr"], ["whisper", "Whisper"]] as [string, string][]} label={t.settings.dubListenEngine} />
         </Row>
+        {listener === "tinyasr" ? (
+          <Row label={t.settings.dubListenLanguage} hint={hint("ASR_LANGUAGE", t.settings.dubListenLanguageHint)}>
+            {text("ASR_LANGUAGE", t.settings.dubListenAuto)}
+          </Row>
+        ) : (
+          <Row label={t.settings.dubWhisperModel} hint={hint("WHISPER_MODEL", t.settings.dubWhisperHint)}>
+            {text("WHISPER_MODEL", h?.dub?.whisper)}
+          </Row>
+        )}
       </Section>
     </>
   );
@@ -518,7 +528,8 @@ function ToolsSection({ api }: { api: Api }) {
     if (name === "gpu") return x.ok ? x.name || x.kind : x.kind ? t.tools.gpuUnused(x.name || x.kind, x.problem ?? "") : t.tools.noGpu;
     const on = name === "whisper" && x.device ? t.tools.runsOn(x.device, x.compute_type ?? null) : null;
     if (!x.ok) return [name === "whisper" || name === "separation" ? t.tools.notDownloaded : t.tools.missing, on].filter(Boolean).join(" · ");
-    return [x.version?.split(" Copyright")[0] || x.model || x.name || t.tools.ok, on, x.size_mb ? `${x.size_mb} MB` : null, x.path].filter(Boolean).join(" · ");
+    const model = name === "whisper" && x.engine ? `${x.engine}: ${x.model}` : x.model;
+    return [x.version?.split(" Copyright")[0] || model || x.name || t.tools.ok, on, x.size_mb ? `${x.size_mb} MB` : null, x.path].filter(Boolean).join(" · ");
   };
   const missing = d ? TOOLS.filter((n) => n !== "gpu" && !d[n].ok).map((n) => t.tools.names[n]).join(", ") : "";
   const busy = d?.download.status === "running" || models.isPending;

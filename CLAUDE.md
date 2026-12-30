@@ -39,7 +39,7 @@ head -8 motio/__main__.py                                      # every command: 
   `config.which()`, never a hard-coded `/opt/homebrew` or `C:\`.
 - Motio makes no model call to judge ideas: the Content project judges them (owner, 2026-12-28). How hot a video is
   comes from its own numbers (views, likes, comments, age). The one exception is the French dub (`motio/dub.py`,
-  owner 2026-12-29): Whisper listens, Claude translates and suggests parts, ElevenLabs reads, and only when the owner
+  owner 2026-12-29): tinyasr listens (Whisper when the owner picks it, owner 2026-12-30), Claude translates and suggests parts, ElevenLabs reads, and only when the owner
   starts a dub in the app. Claude Haiku also translates the Market's Douyin and Bilibili titles into Vietnamese with the
   same key (`motio/translate.py`, owner 2026-12-29): a translation, not a judgement.
 - A new setting goes in `settings.KEYS`, and in `SECRETS` if it is one, and is read when it is used, never at import.

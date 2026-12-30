@@ -8,7 +8,7 @@ Steps, each saving what the next one needs in `<data>/dubs/<id>/`, so a failed o
 broke and an edited line is read again alone:
 
 1. download   the film (search.download, the owner's cookies; a video already downloaded for Content is reused)
-2. transcribe Whisper (asr.py), cached next to the film
+2. transcribe tinyasr, or Whisper on ASR_ENGINE=whisper (asr.py), cached next to the film
 3. translate  Claude writes one French line per original line, with a length budget from its time slot, who speaks
               and tu / vous (batches of BATCH_LINES); then the dub waits for the owner (status "review") with the
               number of ElevenLabs credits the voice will cost, unless he asked not to wait
@@ -658,7 +658,7 @@ def _transcribe(did: int) -> None:
     if not has_audio(f):
         raise RuntimeError(tr("The film has no sound: there is nothing to dub"))
     _progress(did, "transcribe", at("transcribe"),
-              tr("Listening to the film with Whisper ({engine}): a long film takes a while", engine=asr.runs_on()))
+              tr("Listening to the film ({engine}): a long film takes a while", engine=asr.runs_on()))
     t = asr.transcribe(f)
     segs = [g for g in t.get("segments") or [] if _one(g.get("text"))]
     if not segs:

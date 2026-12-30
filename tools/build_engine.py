@@ -1,4 +1,5 @@
-"""Đóng gói engine thành thư mục chạy được (PyInstaller onedir) + ffmpeg/ffprobe/deno trong bin/.
+"""Đóng gói engine thành thư mục chạy được (PyInstaller onedir) + ffmpeg/ffprobe/deno và motio-asr (tinyasr, cần Rust)
+trong bin/.
 
 uv run --group build python tools/build_engine.py
 → app/src-tauri/resources/motio-engine/motio-engine[.exe]  (Tauri đưa cả thư mục vào bản cài)
@@ -103,6 +104,8 @@ def main() -> None:
     subprocess.run([sys.executable, str(ROOT / "tools/fetch_ffmpeg.py"), str(OUT / NAME / "bin")], check=True)
     win = platform.system() == "Windows"
     subprocess.run([str(OUT / NAME / "bin" / ("deno.exe" if win else "deno")), "--version"], check=True)
+    # the dub listens with tinyasr (motio/asr.py): its program goes next to FFmpeg, its models download at first use
+    subprocess.run([sys.executable, str(ROOT / "tools/build_asr.py"), str(OUT / NAME / "bin")], check=True)
     if not any("yt_dlp_ejs" in f.parts for f in (OUT / NAME).rglob("*.js")):
         raise SystemExit("yt-dlp-ejs scripts are missing from the bundle: YouTube downloads will fail")
     if not any(p.parent.parent.name == "f2" for p in (OUT / NAME).rglob("conf.yaml")):

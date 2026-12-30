@@ -1,0 +1,21 @@
+[package]
+name = "motio-asr"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Motio's listening step: a small command around tinyasr (speech to timed words) and tinylid (spoken language)"
+
+[[bin]]
+name = "motio-asr"
+path = "src/main.rs"
+
+[dependencies]
+# Fetched at the commit pinned in tools/build_asr.py (only src/ and Cargo.toml: the repository's models weigh 1.3 GB)
+tinyasr = { path = ".tinyasr" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"

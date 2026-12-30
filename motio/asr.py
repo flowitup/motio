@@ -1,5 +1,15 @@
-"""Bóc lời: mlx-whisper trên Mac Apple Silicon, faster-whisper ở nơi khác. Có cache JSON cạnh file."""
+"""Bóc lời của phim lồng tiếng: tinyasr (mặc định, mọi máy, CPU) hoặc Whisper (mlx-whisper trên Mac Apple Silicon,
+faster-whisper ở nơi khác) khi ASR_ENGINE=whisper. Có cache JSON cạnh file.
+
+tinyasr (owner 2026-12-30: "Thay thế tinyasr cho whisper ... dùng cái này cho motio thay vì whisper"): the program
+in asr/ (`motio-asr`, tools/build_asr.py, bundled in bin/ like FFmpeg), run as its own process; its model files
+(~35 MB a language, int4) download once into data/models/tinyasr/, checked by SHA-256. tinylid picks the spoken
+language unless ASR_LANGUAGE names it.
+"""
+import gzip
+import hashlib
 import json
+import os
 import subprocess
 import threading
 from pathlib import Path
@@ -7,31 +17,98 @@ from pathlib import Path
 from . import config
 from .i18n import tr
 
+# tinyasr (github.com/dkaraush/tinyasr, Apache-2.0): the library the program in asr/ is built from, and the model files
+# it reads, at one commit (a model file is read only by the library version it was made for)
+TINYASR_REPO = "https://github.com/dkaraush/tinyasr"
+TINYASR_REV = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84"
+TINYASR_URL = "https://raw.githubusercontent.com/dkaraush/tinyasr/{rev}/models/{name}.gz"
+# SHA-256 and size of each .gz at TINYASR_REV. A recognizer (.tzf) names its languages in its file name.
+TINYASR_FILES = {
+    "silero_vad.onnx": ("4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13", 1936861),
+    "tinylid.bin": ("3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79", 3878012),
+    "zh.tzf": ("5c381dab6ed388ac485c957835e3fe0d67edaebf00c98163b0666dabab478eea", 37248441),
+    "yue.tzf": ("8e7cce5aed5c546930259bb7f0eb5073b72194c2a403775b5b30e00c32fec29e", 39728127),
+    "en-ru-uk.tzf": ("5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53", 33400935),
+    "en-es-it-pt.tzf": ("7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20", 32201841),
+    "fr-de.tzf": ("bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226", 32274593),
+    "ja.tzf": ("a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7", 38764152),
+    "ko.tzf": ("90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0", 37771646),
+    "vi.tzf": ("3181dd5e2382c447fb09e204b90dd43f5cf93d44dab32ee20bb2b162cee139bb", 36794081),
+    "th-lo.tzf": ("eb8454822468b5d6b84846cd51ad92b1714278d435cefb818f8b43de68916e5c", 36804890),
+    "id-ms.tzf": ("6182c427226c7ac59e92690fb86cde8414eba8ecb41af1d048bfb19d0e552756", 31307751),
+    "hi-mr-ur.tzf": ("5f537351717b1770462a9d5b5c073e02a8f861b7610afcf517f7b7127cff3840", 31845599),
+    "ar.tzf": ("5fe1ead077de58c3ad899b9ca8f25bf64797872ca8f8a380d41a8ed927e8cbb4", 31288207),
+    "tr-az.tzf": ("84120b4649fa4d0d44888ef149d03cac9e4cdfd895d3dd17739f07cc63c85f67", 31313514),
+    "pl-cs-sk.tzf": ("571550b959e5214de3d8426db75cf108eda63bb532795200c32f0838fbb91849", 31813790),
+    "nl-sv-no-da-is-af.tzf": ("f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234", 38278216),
+    "en-km.tzf": ("3c967ecf85208ef859f8610084df306b844f01a82f072aeda1413f960774d590", 30127841),
+    "en-fa.tzf": ("026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411", 30111631),
+    "fa.tzf": ("aaec798b1752cac92070a21f76ade1eb5773d118990345006f92891978a81514", 35815700),
+    "he.tzf": ("dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365", 37799563),
+    "el.tzf": ("d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361", 35845004),
+    "hu-fi-et.tzf": ("1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353", 37774766),
+    "ro-sq.tzf": ("3ded1e7a2330cf38ebabbf1521d90f91ab6f3c32fbf01be009910fc190546d91", 36809390),
+    "bg-sr-hr-bs-sl-mk.tzf": ("633afa5ce0d5f8395bf340c40d74135e8c688e9039d7a29b2f3793ceb1fe55a9", 36792926),
+    "be.tzf": ("550c75a2e67f7d9a8f9a294a30d174ea3d4e6823035ce7905581f034c406f744", 36771925),
+    "lt-lv.tzf": ("908d833e27a77289c20ff114b9567e45836d33eb7b79af037df649906b7d6991", 36807639),
+    "ka-hy.tzf": ("28977ea8f4dae34968e1bc8f717dc8c34773fdbad97e5991c4fa369e22e5d73b", 36813389),
+    "kk-ky.tzf": ("8cebf29c2f128fbbeed46a93681f47303dc80d0418a723671ba56fe2c2da1f06", 37766871),
+    "uz.tzf": ("525696fb30a35ca5adb5615faec55553f451b9c2aa5401b33fa15bec2ae833b6", 34192850),
+    "tg.tzf": ("33eaf337b15c98673606e8865be06aa5847c329aed16fd623ac80cdf46592785", 36742404),
+    "tk.tzf": ("17c8a03f92f6a80f3d20536fea81b685b8fe801f7b2226c767cf0f27fb27c967", 36778359),
+    "tt-ba.tzf": ("ef115fb5378a2dfed47504c39383fb64a57561fdc417044e1732a2959b7feb7c", 37754690),
+    "mn.tzf": ("4ad0c074a4996f2e7de27a96504b5967fb53dc218b1c701c7c7b34d87f50f295", 36715471),
+    "ku.tzf": ("9036cad19914bbdef6e57e75632c397bfea8a38fa2c247ac07098deb73e4b04a", 36787172),
+    "am.tzf": ("51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827", 36730123),
+    "my.tzf": ("d0deec7b8c745e5f66424c3b98e745d300b0c5f881372a040216dfcbdffda7ce", 35838550),
+    "bn.tzf": ("acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791", 35834382),
+    "gu-bn-pa-si-or-as.tzf": ("5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d", 38290793),
+    "ta-te-kn-ml.tzf": ("650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853", 38749394),
+}
+# A language in several recognizers: the one to use (English: en-ru-uk, the one the benchmark measures for it)
+TINYASR_PREFER = {"en": "en-ru-uk.tzf", "fa": "fa.tzf", "bn": "bn.tzf"}
+DEFAULT_LANGUAGE = "zh"  # what Motio dubs most: Douyin and Bilibili films
 MLX_DEFAULT = "mlx-community/whisper-large-v3-turbo"
 FASTER_DEFAULT = "large-v3-turbo"
-# Whisper chạy trong tiến trình của engine và không có giới hạn thời gian riêng: nếu nó treo, hàng đợi một-việc-mỗi-lúc
-# đứng mãi. Giới hạn rộng (lần đầu còn tải model vài GB, CPU int8 chậm hơn thời gian thực): chỉ để không chờ vô hạn.
+# Bóc lời không có giới hạn thời gian riêng: nếu nó treo, hàng đợi một-việc-mỗi-lúc đứng mãi. Giới hạn rộng (lần đầu
+# còn tải model, CPU chậm): chỉ để không chờ vô hạn.
 TIMEOUT_BASE = 60 * 60
 TIMEOUT_PER_SECOND = 10
 
 
 class Stuck(RuntimeError):
-    """Whisper không trả kết quả trong giới hạn: bước bóc lời lỗi, hàng đợi chạy tiếp."""
+    """Bóc lời không trả kết quả trong giới hạn: bước bóc lời lỗi, hàng đợi chạy tiếp."""
 
 
-def engine_name() -> str:
+def engine() -> str:
+    """"tinyasr" (default) or "whisper" (ASR_ENGINE)."""
+    return "whisper" if (config.env("ASR_ENGINE") or "").strip().lower() == "whisper" else "tinyasr"
+
+
+def whisper_engine() -> str:
     return "mlx-whisper" if config.IS_APPLE_SILICON else "faster-whisper"
 
 
+def engine_name() -> str:
+    return "tinyasr" if engine() == "tinyasr" else whisper_engine()
+
+
+def describe() -> str:
+    """The listening engine and model, for Settings: "tinyasr · int4" or "faster-whisper · large-v3-turbo"."""
+    return f"{engine_name()} · {'int4' if engine() == 'tinyasr' else model_name()}"
+
+
 def runs_on() -> str:
-    """The engine and where it runs, for the dub's progress line: "faster-whisper, CPU" or "faster-whisper, GPU"."""
+    """The engine and where it runs, for the dub's progress line: "tinyasr, CPU" or "faster-whisper, GPU"."""
+    if engine() == "tinyasr":
+        return "tinyasr, CPU"
     if config.IS_APPLE_SILICON:
-        return engine_name()
-    return f"{engine_name()}, {'GPU' if faster_device()[0] == 'cuda' else 'CPU'}"
+        return whisper_engine()
+    return f"{whisper_engine()}, {'GPU' if faster_device()[0] == 'cuda' else 'CPU'}"
 
 
 def model_name() -> str:
-    """WHISPER_MODEL; tên repo mlx-community/* chỉ dùng được với mlx, nơi khác quay về mặc định faster-whisper."""
+    """Whisper's model (WHISPER_MODEL); tên repo mlx-community/* chỉ dùng được với mlx, nơi khác quay về mặc định."""
     name = config.env("WHISPER_MODEL") or config.env("FASTER_WHISPER_MODEL")
     if config.IS_APPLE_SILICON:
         return name or MLX_DEFAULT
@@ -113,7 +190,10 @@ def faster_device() -> tuple[str, str]:
 
 
 def device_state() -> dict:
-    """What Whisper runs on here, for Settings → Tools: {device, compute_type, gpu, problem}."""
+    """What listening runs on here, for Settings → Tools: {device, compute_type, gpu, problem}. tinyasr runs on the
+    CPU (int4) and needs no GPU: gpu False."""
+    if engine() == "tinyasr":
+        return {"device": "cpu", "compute_type": "int4", "gpu": False, "problem": None}
     if config.IS_APPLE_SILICON:
         return {"device": "metal", "compute_type": None, "gpu": True, "problem": None}
     device, kind = faster_device()
@@ -248,6 +328,195 @@ def _whisper(wav: Path) -> tuple[list[dict], str | None]:
         return run()
 
 
+# ---- tinyasr ---------------------------------------------------------------------------------------------------------
+
+_files_lock = threading.Lock()
+
+
+def tinyasr_dir() -> Path:
+    """Where tinyasr's model files live, one folder per pinned commit."""
+    return config.DATA / "models" / "tinyasr" / TINYASR_REV[:12]
+
+
+def tinyasr_bin() -> str | None:
+    """Motio's tinyasr program (asr/): the bundled bin/, PATH, then asr/bin/ of a source checkout. Named motio-asr, not
+    tinyasr, which is another project's command with other arguments."""
+    found = config.find("motio-asr")
+    if found:
+        return found
+    own = config.ROOT / "asr" / "bin" / ("motio-asr.exe" if config.IS_WIN else "motio-asr")
+    return str(own) if own.is_file() else None
+
+
+def languages() -> list[str]:
+    """The languages tinyasr has a recognizer for (the codes in the .tzf file names), for tinylid to choose among."""
+    out: list[str] = []
+    for name in TINYASR_FILES:
+        if name.endswith(".tzf"):
+            out += [c for c in name[:-4].split("-") if c not in out]
+    return out
+
+
+def model_for(lang: str) -> str | None:
+    """The recognizer file for a language code ("zh", "uz-Cyrl": its first part), None when tinyasr has none."""
+    base = (lang or "").strip().replace("_", "-").split("-")[0].lower()
+    if not base:
+        return None
+    if base in TINYASR_PREFER:
+        return TINYASR_PREFER[base]
+    if f"{base}.tzf" in TINYASR_FILES:
+        return f"{base}.tzf"
+    return next((n for n in TINYASR_FILES if n.endswith(".tzf") and base in n[:-4].split("-")), None)
+
+
+def tinyasr_has(name: str) -> bool:
+    return (tinyasr_dir() / name).is_file()
+
+
+def tinyasr_file(name: str) -> Path:
+    """A model file on disk, downloaded and unpacked the first time (the .gz checked against its SHA-256)."""
+    out = tinyasr_dir() / name
+    if out.is_file():
+        return out
+    if name not in TINYASR_FILES:
+        raise RuntimeError(f"unknown tinyasr file {name}")
+    import httpx
+
+    want, size = TINYASR_FILES[name]
+    with _files_lock:
+        if out.is_file():
+            return out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        part = out.with_name(out.name + f".{os.getpid()}.gz.part")
+        try:
+            h = hashlib.sha256()
+            with httpx.stream("GET", TINYASR_URL.format(rev=TINYASR_REV, name=name), follow_redirects=True,
+                              timeout=httpx.Timeout(60, read=120)) as r:
+                r.raise_for_status()
+                with open(part, "wb") as f:
+                    for chunk in r.iter_bytes(1 << 20):
+                        h.update(chunk)
+                        f.write(chunk)
+            if h.hexdigest() != want:
+                raise RuntimeError(tr("The listening model {name} did not download correctly (checksum): try again",
+                                      name=name))
+            unpacked = out.with_name(out.name + f".{os.getpid()}.part")
+            with gzip.open(part, "rb") as src, open(unpacked, "wb") as dst:
+                while chunk := src.read(1 << 20):
+                    dst.write(chunk)
+            os.replace(unpacked, out)
+        except httpx.HTTPError as e:
+            raise RuntimeError(tr("Could not download the listening model {name}: {error}", name=name,
+                                  error=str(e)[:200])) from e
+        finally:
+            for p in out.parent.glob(out.name + f".{os.getpid()}.*part"):
+                p.unlink(missing_ok=True)
+    return out
+
+
+def tinyasr_ready() -> bool:
+    """The program and the files a first dub needs (VAD, language ID, the Chinese recognizer, or ASR_LANGUAGE's)."""
+    return bool(tinyasr_bin()) and all(tinyasr_has(n) for n in tinyasr_basics())
+
+
+def tinyasr_basics() -> list[str]:
+    lang = (config.env("ASR_LANGUAGE") or "").strip()
+    names = ["silero_vad.onnx", "tinylid.bin", model_for(lang) or model_for(DEFAULT_LANGUAGE)]
+    return [n for n in names if n]
+
+
+def download_tinyasr() -> None:
+    for name in tinyasr_basics():
+        tinyasr_file(name)
+
+
+def _run(args: list[str], limit: float) -> str:
+    exe = tinyasr_bin()
+    if not exe:
+        raise RuntimeError(tr("The listening program tinyasr is missing from this engine: update Motio, or build it "
+                              "with tools/build_asr.py"))
+    try:
+        r = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", timeout=limit,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired as e:
+        raise Stuck(tr("Transcription did not finish after {minutes} min: restart Motio, then continue the dub",
+                       minutes=round(limit / 60))) from e
+    if r.returncode != 0:
+        why = (r.stderr or "").strip().splitlines()
+        raise RuntimeError(tr("tinyasr failed: {error}", error=(why[-1] if why else f"exit {r.returncode}")[:300]))
+    return r.stdout
+
+
+def detect_language(wav: Path) -> str | None:
+    """The spoken language (tinylid, over the speech of the first minutes), among those tinyasr can recognize."""
+    out = _run(["detect", "--lid", str(tinyasr_file("tinylid.bin")), "--vad", str(tinyasr_file("silero_vad.onnx")),
+                "--candidates", ",".join(languages()), str(wav)], 30 * 60)
+    try:
+        return json.loads(out.strip().splitlines()[-1]).get("language")
+    except (ValueError, IndexError):
+        return None
+
+
+SENTENCE_END = tuple("。！？!?…")
+SOFT_END = tuple("，,、；;：:")
+GAP = 0.8  # a pause this long (s) starts a new line
+SOFT_AT = 4.0  # a line this long (s) ends at the next comma
+LONGEST = 10.0  # and at any word once this long
+
+
+def lines(pieces: list[list], gap: float = GAP) -> list[dict]:
+    """tinyasr's pieces (lists of [text, start, end, join] words) as lines like Whisper's segments: one per sentence,
+    cut at a pause, and long sentences at a comma."""
+    out: list[dict] = []
+    cur: list = []
+
+    def close():
+        if cur:
+            text = ""
+            for w in cur:
+                text += w[0] if (w[3] or not text) else " " + w[0]
+            out.append({"start": round(float(cur[0][1]), 2), "end": round(float(cur[-1][2]), 2),
+                        "text": text.strip()})
+            cur.clear()
+
+    for piece in pieces:
+        for w in piece:
+            text = str(w[0]).strip()
+            if not text:
+                continue
+            w = [text, float(w[1]), float(w[2]), bool(w[3])]
+            if cur and w[1] - cur[-1][2] >= gap:
+                close()
+            cur.append(w)
+            took = w[2] - cur[0][1]
+            if (text.endswith(SENTENCE_END) or (text.endswith(".") and not w[3])) and took >= 1.0:
+                close()
+            elif (text.endswith(SOFT_END) and took >= SOFT_AT) or took >= LONGEST:
+                close()
+        close()  # a piece ends at a pause
+    return out
+
+
+def _tinyasr(wav: Path) -> tuple[list[dict], str | None]:
+    limit = time_limit(wav)
+    lang = (config.env("ASR_LANGUAGE") or "").strip() or detect_language(wav)
+    if not lang:
+        return [], None
+    model = model_for(lang)
+    if not model:
+        raise RuntimeError(tr("tinyasr cannot listen to {lang} yet: set the dub's listening engine to Whisper",
+                              lang=lang))
+    out = _run(["transcribe", "--model", str(tinyasr_file(model)), "--vad", str(tinyasr_file("silero_vad.onnx")),
+                "--lang", lang, str(wav)], limit)
+    pieces = []
+    for row in out.splitlines():
+        try:
+            pieces.append(json.loads(row)["words"])
+        except (ValueError, KeyError, TypeError):
+            continue
+    return lines(pieces), lang.split("-")[0].lower()
+
+
 def transcribe(src: Path) -> dict:
     src = Path(src)
     cache = src.with_suffix(".transcript.json")
@@ -257,7 +526,10 @@ def transcribe(src: Path) -> dict:
         result = {"language": None, "segments": []}
     else:
         wav = _wav(src)
-        segs, lang = bounded(lambda: _whisper(wav), time_limit(wav))
-        result = {"language": lang, "segments": [s for s in segs if s["text"]]}
+        if engine() == "tinyasr":
+            segs, lang = _tinyasr(wav)
+        else:
+            segs, lang = bounded(lambda: _whisper(wav), time_limit(wav))
+        result = {"language": lang, "engine": engine_name(), "segments": [s for s in segs if s["text"]]}
     cache.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     return result

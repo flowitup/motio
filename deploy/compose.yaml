@@ -53,6 +53,8 @@ services:
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}
       ELEVENLABS_MODEL: ${ELEVENLABS_MODEL:-}
+      ASR_ENGINE: ${ASR_ENGINE:-}
+      ASR_LANGUAGE: ${ASR_LANGUAGE:-}
       WHISPER_MODEL: ${WHISPER_MODEL:-}
       # NewsNow tự host trong cùng stack (dịch vụ newsnow bên dưới); tự cập nhật tin mỗi 30 phút.
       NEWSNOW_URL: ${NEWSNOW_URL:-http://newsnow:4444}

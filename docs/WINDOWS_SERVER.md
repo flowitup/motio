@@ -24,8 +24,10 @@ trạng. Cả luồng dưới đây **chưa chạy trên máy Windows thật** (
 - **Tài khoản Windows** bạn dùng hằng ngày, để máy tự đăng nhập (netplwiz) hoặc luôn đăng nhập: engine chạy trong
   phiên của tài khoản đó, nên cookie trình duyệt của tài khoản đó là cái engine nhìn thấy.
 - **Claude** (viết kịch bản): engine gọi Claude API; vào Cài đặt nhập `ANTHROPIC_API_KEY` (tính tiền theo token, không cần cài Claude Code).
-- **Bóc lời** trên Windows là faster-whisper (mlx chỉ có trên Mac): CPU (int8) mặc định; GPU NVIDIA chỉ được dùng nếu
-  máy đã cài CUDA 12 và cuDNN 9 (bản đóng gói không kèm các thư viện này). Chưa đo tốc độ trên máy của bạn.
+- **Bóc lời** là tinyasr (từ 30/12/2026, mọi máy): chạy bằng CPU, không cần GPU hay CUDA; lần lồng tiếng đầu tải
+  khoảng 43 MB model (VAD, nhận ngôn ngữ, tiếng Trung) vào `data\models\tinyasr`. Whisper (faster-whisper, CPU int8;
+  GPU NVIDIA chỉ khi có CUDA 12 và cuDNN 9) vẫn chọn được ở Cài đặt → Lồng tiếng → Nghe. Đo trên PC 30/12: Whisper
+  large-v3-turbo CPU nghe phim 142 s mất khoảng 58 s.
 
 ## 2. Cài engine chạy nền
 
