@@ -54,8 +54,11 @@ the project files as `motio/plans/plan-261228-motio-y-tuong.md`.
   country through the YouTube Data API and the owner's own key (YouTube removed its Trending page in 07/2025), TikTok
   Creative Center's top hashtags of the country read as a visitor in a headless Chrome, with each hashtag's videos (its
   video tab asks for a login since 12/2026), the Reels Facebook shows the owner's second
-  account (cookies.txt, not per country), Bilibili and Douyin for China; each video shows its rank and how it moved, a
-  list is read again after 3 hours. Followed sources move to a **Following** tab. Scan becomes one box (words, `#tag` or
+  account (cookies.txt, not per country), Bilibili for China; each video shows its rank and how it moved, a
+  list is read again after 3 hours. **2026-12-30** (owner: "phần thị trường không cần phải có douyin ... tập trung tối
+  ưu hoá bilibili và tiktok"): Douyin leaves the Market and Scan's platform chips (a Douyin scan still opens from a
+  Trending word); Bilibili and TikTok show the most viewed videos posted in the last 24 h, 72 h, week or month; Trending
+  keeps every Douyin hot word it reads and lists those of the same four windows, each word with "Scan" and "Copy". Followed sources move to a **Following** tab. Scan becomes one box (words, `#tag` or
   a link) with country and platform chips, last 30 days and hottest first by default, advanced filters folded, "Scan
   next", "Follow this keyword" and a CSV export. Market, Following and Scan share one video browser: a grid of large
   covers or one video at a time, a player embedded in the app, keys Space (preview), J / K (next, previous), P (pick for

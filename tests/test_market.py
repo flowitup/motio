@@ -81,8 +81,8 @@ def test_search_in_a_country(youtube):
 
 
 def test_keys_per_country():
-    assert market.keys("fr") == ["youtube:FR:0", "tiktok:FR", "facebook:reels", "douyin:featured", "bilibili:popular"]
-    assert market.keys("CN") == ["douyin:featured", "bilibili:popular"]  # Douyin's 精选 (owner: "top pick")
+    assert market.keys("fr") == ["youtube:FR:0", "tiktok:FR", "facebook:reels", "bilibili:popular"]
+    assert market.keys("CN") == ["bilibili:popular"]  # Douyin left the Market (owner, 2026-12-30)
     with pytest.raises(ValueError):
         market.keys("XX")
     with pytest.raises(ValueError):
@@ -113,7 +113,7 @@ def test_view_reads_stale_lists_in_the_background(monkeypatch):
     def fake(key):
         read.append(key)
         return [{"id": f"tiktok:{len(read)}", "site": "tiktok", "url": "https://www.tiktok.com/@a/video/1",
-                 "title": key, "rank": 1}]
+                 "title": key, "rank": 1, "pubdate": time.time() - 3600}]
 
     monkeypatch.setattr(market, "read", fake)
     first = market.view("VN")
@@ -143,7 +143,9 @@ def test_api_market_and_seen(monkeypatch):
         assert opts["countries"][0] == "FR" and opts["youtube_key"] is False and "26" in opts["youtube_categories"]
         assert c.get("/api/market?country=ZZ", headers=H).status_code == 400
         body = c.get("/api/market?country=FR", headers=H).json()
-        assert [x["site"] for x in body["lists"]] == ["youtube", "tiktok", "facebook", "douyin", "bilibili"]
+        assert [x["site"] for x in body["lists"]] == ["youtube", "tiktok", "facebook", "bilibili"]
+        assert body["window"] == "24h" and [x["windowed"] for x in body["lists"]] == [False, True, False, True]
+        assert c.get("/api/market?country=FR&window=2y", headers=H).status_code == 400
         db.market_save("tiktok:FR", [{"id": "tiktok:9", "site": "tiktok", "url": "https://www.tiktok.com/@a/video/9",
                                       "title": "x", "rank": 1}], None)
         assert c.post("/api/clips/tiktok:9/seen", headers=H).status_code == 200
@@ -164,7 +166,7 @@ def test_scan_youtube_keyword_in_a_country(youtube):
     assert json.dumps(job)  # the app reads it as JSON
 
 
-def test_tiktok_trending_keeps_recent_videos_in_the_country_language_fastest_growing_first(monkeypatch):
+def test_tiktok_trending_keeps_recent_videos_in_the_country_language_most_viewed_first(monkeypatch):
     pages: list[str] = []
 
     def page(url, script, **kw):
@@ -190,10 +192,12 @@ def test_tiktok_trending_keeps_recent_videos_in_the_country_language_fastest_gro
     monkeypatch.setattr(tiktok, "tag_items", lambda tag, want: pages_items[tag])
     monkeypatch.setattr(tiktok, "video", lambda *a, **k: pytest.fail("a tag page card is enough"))
     rows = tiktok.trending_videos("fr", take=12, lang="fr")
-    assert "countryCode=FR&region=FR" in pages[0]
+    assert "countryCode=FR&region=FR" in pages[0] and "period=7" in pages[0] and "period=30" in pages[1]
     assert [(r["id"], r["views"], r["category"], r["rank"]) for r in rows] == [
-        ("tiktok:" + "7" * 18, 2000, "#merrychristmas", 1), ("tiktok:" + "2" * 18, 9000, "#doumbe", 2),
+        ("tiktok:" + "2" * 18, 9000, "#doumbe", 1), ("tiktok:" + "7" * 18, 2000, "#merrychristmas", 2),
         ("tiktok:" + "1" * 18, 500, "#doumbe", 3)]
+    month = tiktok.trending_videos("fr", take=12, lang="fr", days=30)  # the Market's pool: 30 days
+    assert ("tiktok:" + "8" * 18) in [r["id"] for r in month] and ("tiktok:" + "3" * 18) not in [r["id"] for r in month]
     pages_items["doumbe"] = pages_items["merrychristmas"] = [("u", "5" * 18, card(10**7, lang="en"))]
     with pytest.raises(tiktok.FeedError, match=r"\(#doumbe, #merrychristmas\) had no recent video"):
         tiktok.trending_videos("fr", lang="fr")
@@ -215,7 +219,6 @@ def _row(site: str, vid: str, rank: int) -> dict:
 
 def test_more_appends_the_next_videos_of_a_list(monkeypatch):
     """The Market's endless scroll (owner, 2026-12-29): ranks go on, nothing shows as new or moved."""
-    from motio import douyin_feed, trending
     db.market_save("youtube:FR:0", [_row("youtube", f"y{i}", i) for i in range(1, 51)], None)
     asked = []
     monkeypatch.setattr(youtube_api, "most_popular", lambda c, cat, take: asked.append(take) or
@@ -225,26 +228,37 @@ def test_more_appends_the_next_videos_of_a_list(monkeypatch):
     assert len(rows) == 100 and rows[-1]["rank"] == 100 and rows[-1]["prev_rank"] == 100 and asked == [100]
     assert market.more("youtube:FR:0") == {"added": 20, "end": True}  # the chart ends at 120
 
-    pages = {2: [_row("bilibili", f"b{i}", i) for i in range(1, 4)], 3: [_row("bilibili", "b9", 1)]}
-    monkeypatch.setattr(trending, "fetch", lambda target, take, page=1: pages.get(page, []))
     db.market_save("bilibili:popular", [_row("bilibili", "b0", 1)], None)
-    assert market.more("bilibili:popular")["added"] == 3
-    assert market.more("bilibili:popular") == {"added": 1, "end": False}  # page 2 known: page 3
-    assert market.more("bilibili:popular") == {"added": 0, "end": True}
-
-    monkeypatch.setattr(douyin_feed, "fetch", lambda target, take: [_row("douyin", "d1", 1), _row("douyin", "d2", 2)])
-    db.market_save("douyin:featured", [_row("douyin", "d1", 1)], None)
-    monkeypatch.setattr(douyin_feed, "_cookies", lambda: {})  # a visitor: the same ~25 picks every time, end at once
-    guest = market.more("douyin:featured")
-    assert guest["added"] == 0 and guest["end"] and "douyin.com cookies" in guest["note"]
-    monkeypatch.setattr(douyin_feed, "_cookies", lambda: {"sessionid": "x"})  # the owner's account goes on
-    assert market.more("douyin:featured") == {"added": 1, "end": False}  # another round of the feed, new picks
-    assert market.more("douyin:featured") == {"added": 0, "end": False}  # the feed may bring new ones next time
+    assert market.more("bilibili:popular") == {"added": 0, "end": True}  # a pool shows all of a window at once
     assert market.more("tiktok:FR") == {"added": 0, "end": True}
-    assert market.more(market.FACEBOOK) == {"added": 0, "end": True}
 
 
 def test_api_market_more(monkeypatch):
     monkeypatch.setattr(market, "more", lambda key: {"added": 2, "end": False, "key": key})
     with TestClient(api.create_app(TOKEN)) as c:
         assert c.post("/api/market/more", headers=H, json={"key": "douyin:featured"}).json()["key"] == "douyin:featured"
+
+
+def test_a_windowed_list_keeps_a_pool_of_30_days_and_shows_one_window():
+    """Bilibili and TikTok by window (owner, 2026-12-30): the most viewed videos posted in it."""
+    now = time.time()
+    h = 3600
+
+    def row(vid, views, hours):
+        return {**_row("bilibili", vid, 0), "views": views, "pubdate": now - hours * h}
+
+    first = [row("a", 900, 2), row("b", 5000, 50), row("c", 10**6, 24 * 20), row("old", 10**7, 24 * 40)]
+    rows, kept = market._pool(first, [], now)
+    assert [r["id"] for r in rows] == ["bilibili:c", "bilibili:b", "bilibili:a"] and not kept  # 40 days: out
+    db.market_save("bilibili:popular", rows, None, kept)
+    rows, kept = market._pool([row("d", 300, 1), {**row("a", 2000, 2)}], db.market_clips("bilibili:popular", 900), now)
+    assert [r["id"] for r in rows] == ["bilibili:a", "bilibili:d"]  # this read, with a's new count
+    assert [r["id"] for r in kept] == ["bilibili:c", "bilibili:b"]  # the last read's, not seen again: they stay
+    db.market_save("bilibili:popular", rows, None, kept)
+    pool = db.market_clips("bilibili:popular", 900)
+    day = market.windowed(pool, "24h", now)
+    assert [(v["id"], v["views"], v["rank"]) for v in day] == [("bilibili:a", 2000, 1), ("bilibili:d", 300, 2)]
+    assert [v["id"] for v in market.windowed(pool, "72h", now)] == ["bilibili:b", "bilibili:a", "bilibili:d"]
+    assert [v["id"] for v in market.windowed(pool, "30d", now)][0] == "bilibili:c"
+    with pytest.raises(ValueError):
+        market.check_window("1y")

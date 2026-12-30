@@ -433,3 +433,45 @@ def test_bilibili_scans_read_in_the_order_they_were_started(monkeypatch):
     for job in jobs:
         _wait(job)
     assert order == ["猫", "狗", "鱼", "鸟"]
+
+
+def test_a_window_lists_every_word_seen_in_it(monkeypatch):
+    """24 h … 30 days (owner, 2026-12-30): Motio remembers each read, as no board gives a visitor its past."""
+    words = {"now": [{"keyword": "黎曼猜想", "heat_score": 7000}, {"keyword": "流浪地球3", "heat_score": 6000}]}
+    monkeypatch.setattr(trends, "_transport", httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"list": words["now"]})))
+    trends._cache.clear()
+    with db.conn() as c:
+        c.execute("DELETE FROM trend_word")
+    day = 86400
+    trends.view("bilibili", now=100 * day - 10 * day)  # ten days ago
+    words["now"] = [{"keyword": "跨年", "heat_score": 9000}, {"keyword": "黎曼猜想", "heat_score": 5000}]
+    trends.view("bilibili", now=100 * day - 2 * day)  # two days ago
+    words["now"] = [{"keyword": "元旦", "heat_score": 100}]
+    now = trends.view("bilibili", now=100 * day)
+    assert [i["word"] for i in now["items"]] == ["元旦"] and now["window"] == "now"
+    assert now["since"] == 90 * day
+    day1 = trends.view("bilibili", now=100 * day, window="24h")
+    assert [i["word"] for i in day1["items"]] == ["元旦"]
+    week = trends.view("bilibili", now=100 * day, window="7d")
+    assert [(i["word"], i["heat"], i["rank"]) for i in week["items"]] == [
+        ("跨年", 9000, 1), ("黎曼猜想", 7000, 2), ("元旦", 100, 3)]  # its best heat, hottest first
+    assert week["items"][1]["first_at"] == 90 * day and week["items"][1]["reads"] == 2
+    month = trends.view("bilibili", now=100 * day, window="30d")
+    assert {i["word"] for i in month["items"]} == {"跨年", "黎曼猜想", "流浪地球3", "元旦"}
+    with pytest.raises(ValueError):
+        trends.view("bilibili", window="1y")
+
+
+def test_keep_reading_fills_the_china_boards(monkeypatch):
+    read = []
+    monkeypatch.setattr(trends, "_read", lambda board, country: read.append(board) or [
+        {"word": f"{board}词", "heat": 1, "rank": 1}])
+    trends._cache.clear()
+    with db.conn() as c:
+        c.execute("DELETE FROM trend_word")
+    trends.keep_reading(now=5000)
+    assert read == list(trends.HISTORY_BOARDS)
+    trends.keep_reading(now=5000 + 60)  # fresh: not read again
+    assert read == list(trends.HISTORY_BOARDS)
+    assert db.trend_words("douyin", "CN", 0)[0]["word"] == "douyin词"

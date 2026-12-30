@@ -8,17 +8,25 @@ A list is a key `<site>:<country>[:<category>]`:
   visitor), read in a headless Chrome (tiktok.py), only those of the last 10 days in French, by views per hour;
 - `facebook:reels`: the Reels Facebook's Reels tab suggests to the owner's account (their cookies.txt): Facebook's pick
   for that account, not a country's chart, shown with every country but China;
-- `douyin:featured` and `bilibili:popular`: Douyin's 精选 tab ("Topick", owner 2026-12-28: "phần douyin tôi muốn
-  fetching phần top pick") and Bilibili's popular list: China's market, shown with every country as ideas to remake.
-  Their titles get a Vietnamese line (translate.py, Claude Haiku with the dub's key) when the key is set.
+- `bilibili:popular`: Bilibili's popular list: China's market, shown with every country as ideas to remake. Its titles
+  get a Vietnamese line (translate.py, Claude Haiku with the dub's key) when the key is set.
+
+Douyin left the Market on 2026-12-30 (owner: "phần thị trường không cần phải có douyin, vì tôi có nick douyin và app
+douyin hàng ngày tôi có thể xem"): its hot keywords are on the Trending screen (trends.py) and its accounts in
+Following.
 
 Each read keeps the list (ranked) and the rank every video had at the read before, so the app shows what climbs. A list
 is read again when it is older than `REST` and someone looks at it, one background read per list at a time.
+
+Windows (owner, 2026-12-30: "tôi muốn xem những video nhiều lượt xem nhất trong vòng 24h trước, 72 giờ trước, 1
+tuần trước, 1 tháng trước"): the Bilibili and TikTok lists are a pool of the videos of the last 30 days. Each read
+adds what it found to what the last reads found (`db.market_save(kept=…)`), and the app picks a window: the videos
+posted in it, most viewed first. A video read again gets its new numbers; one not seen again keeps its last ones.
 """
 import threading
 import time
 
-from . import db, douyin_feed, facebook, google_trends, growth, tiktok, topics, translate, trending, youtube_api
+from . import db, facebook, google_trends, growth, tiktok, topics, translate, trending, youtube_api
 from .i18n import tr
 
 COUNTRIES = ("FR", "DE", "VN", "US", "CN")  # owner's plan 2026-12-28; more can be added here
@@ -28,9 +36,13 @@ TAKE = 50
 MORE_STEP = 50  # the endless scroll reads this many more videos of a list each time
 MORE_MAX = 300  # a list never holds more
 YOUTUBE_MAX = 200  # YouTube's most popular chart has at most 200 videos
-BILIBILI_PAGES = 10  # Bilibili's popular list: 50 a page
 FACEBOOK = "facebook:reels"
-CHINA = ["douyin:featured", "bilibili:popular"]  # the same lists whatever the country
+CHINA = ["bilibili:popular"]  # the same list whatever the country
+WINDOWS = {"24h": 86400, "72h": 3 * 86400, "7d": 7 * 86400, "30d": 30 * 86400}
+WINDOWED = ("bilibili", "tiktok")  # sites whose list is a pool of the last POOL_DAYS days, shown by window
+POOL_DAYS = 30
+POOL_PER_WINDOW = 200  # each window keeps at least its most viewed this many in the pool
+POOL_MAX = 900
 
 _lock = threading.Lock()
 _reading: set[str] = set()
@@ -60,19 +72,15 @@ def read(key: str) -> list[dict]:
     if site == "youtube":
         return youtube_api.most_popular(country, category or "0", TAKE)
     if site == "tiktok":
-        return tiktok.trending_videos(country, 30, LANGUAGE.get(country))
+        return tiktok.trending_videos(country, POOL_MAX, LANGUAGE.get(country), days=POOL_DAYS)
     if key == FACEBOOK:
         return facebook.reels_videos(20)
     if key == "bilibili:popular":
-        return trending.fetch(f"{trending.PREFIX}{trending.POPULAR}", TAKE)
-    if key == "douyin:featured":
-        return [{**c, "rank": c.get("rank") or i}
-                for i, c in enumerate(douyin_feed.fetch(douyin_feed.FEATURED, TAKE), 1)]
+        return trending.market_pool()
     raise ValueError(key)
 
 
-ERRORS = (youtube_api.ApiError, tiktok.FeedError, facebook.FeedError, trending.TrendingError, douyin_feed.FeedError,
-          ValueError)
+ERRORS = (youtube_api.ApiError, tiktok.FeedError, facebook.FeedError, trending.TrendingError, ValueError)
 
 
 def refresh(key: str) -> None:
@@ -84,7 +92,10 @@ def refresh(key: str) -> None:
     except Exception as e:  # a source that changed its page must not kill the background thread
         db.market_save(key, None, f"{type(e).__name__}: {e}"[:300])
     else:
-        db.market_save(key, rows, None)
+        kept = None
+        if key.split(":")[0] in WINDOWED:
+            rows, kept = _pool(rows, db.market_clips(key, POOL_MAX))
+        db.market_save(key, rows, None, kept)
         if key.startswith("youtube:"):
             _channel_medians(rows)
         if key in CHINA:  # their titles in Vietnamese, while the app still sees the list as being read
@@ -92,6 +103,47 @@ def refresh(key: str) -> None:
     finally:
         with _lock:
             _reading.discard(key)
+
+
+def _views(r: dict) -> int:
+    return r.get("views") or 0
+
+
+def _pool(rows: list[dict], before: list[dict], now: float | None = None) -> tuple[list[dict], list[dict]]:
+    """A read of a windowed list joined to the pool its last reads left: (this read's videos, the earlier ones it did
+    not see again), each of the last POOL_DAYS days, most viewed first. A window's top POOL_PER_WINDOW always stay; the
+    rest fill up to POOL_MAX."""
+    now = now or time.time()
+    oldest = now - POOL_DAYS * 86400
+    seen = {r["id"] for r in rows}
+    fresh = [r for r in rows if (r.get("pubdate") or now) >= oldest]
+    old = [r for r in before if r["id"] not in seen and (r.get("pubdate") or 0) >= oldest]
+    both = sorted([(r, True) for r in fresh] + [(r, False) for r in old], key=lambda x: _views(x[0]), reverse=True)
+    keep: set[str] = set()
+    for span in WINDOWS.values():
+        inside = [r for r, _ in both if (r.get("pubdate") or now) >= now - span]
+        keep.update(r["id"] for r in inside[:POOL_PER_WINDOW])
+    for r, _ in both:
+        if len(keep) >= POOL_MAX:
+            break
+        keep.add(r["id"])
+    picked = [(r, new) for r, new in both if r["id"] in keep]
+    return ([{**r, "rank": n} for n, (r, new) in enumerate(picked, 1) if new],
+            [r for r, new in picked if not new])
+
+
+def windowed(videos: list[dict], window: str, now: float | None = None) -> list[dict]:
+    """The videos of a pool posted in `window`, most viewed first, ranked again from 1 (no move shown)."""
+    now = now or time.time()
+    since = now - WINDOWS[window]
+    inside = sorted((v for v in videos if (v.get("pubdate") or 0) >= since), key=_views, reverse=True)
+    return [{**v, "rank": n, "prev_rank": n} for n, v in enumerate(inside[:MORE_MAX], 1)]
+
+
+def check_window(window: str) -> str:
+    if window not in WINDOWS:
+        raise ValueError(tr("Unknown time window: {window}", window=str(window)[:8]))
+    return window
 
 
 def _vietnamese(ids: list[str]) -> None:
@@ -133,9 +185,11 @@ def start(key: str, unless_read_after: float | None = None) -> bool:
     return True
 
 
-def view(country: str, category: str = "0", force: bool = False, now: float | None = None) -> dict:
+def view(country: str, category: str = "0", force: bool = False, now: float | None = None,
+         window: str = "24h") -> dict:
     """The country's lists with their videos. Lists never read, older than REST, or all of them with `force` are read
-    again in the background; the app asks again while `reading` is true."""
+    again in the background; the app asks again while `reading` is true. Bilibili and TikTok show `window`."""
+    window = check_window(window)
     now = now or time.time()
     ks = keys(country, category)
     meta = db.market_meta(ks)
@@ -148,54 +202,37 @@ def view(country: str, category: str = "0", force: bool = False, now: float | No
             start(k, unless_read_after=now - REST)
         with _lock:
             busy = k in _reading
-        out.append({"key": k, "site": k.split(":")[0], "checked_at": m.get("checked_at"), "error": m.get("error"),
-                    "reading": busy, "videos": growth.annotate(db.market_clips(k, MORE_MAX), now)})
-    return {"country": check_country(country), "category": category, "lists": out,
+        site = k.split(":")[0]
+        videos = (windowed(db.market_clips(k, POOL_MAX), window, now) if site in WINDOWED
+                  else db.market_clips(k, MORE_MAX))
+        out.append({"key": k, "site": site, "checked_at": m.get("checked_at"), "error": m.get("error"),
+                    "reading": busy, "windowed": site in WINDOWED, "videos": growth.annotate(videos, now)})
+    return {"country": check_country(country), "category": category, "window": window, "lists": out,
             "reading": any(x["reading"] for x in out)}
 
 
 def more(key: str) -> dict:
     """The next videos of one list, after those it holds, for the Market's endless scroll (owner, 2026-12-29: "tôi cần
     cứ kéo xuống (scroll down) thì load liên tục như douyin top pick", "cả ở phần thị trường nữa"). YouTube reads
-    deeper into its chart (200 at most), Bilibili its next popular page, Douyin's 精选 another round of its feed with
-    the owner's douyin.com cookies (a visitor gets the same ~25 picks each time, so it ends at once with a `note`).
-    TikTok (3 hashtags for a visitor) and Facebook (one page of Reels) have no more.
-    {"added": n, "end": bool[, "note": why it ends]}; the source's own error is raised."""
+    deeper into its chart (200 at most). Bilibili and TikTok show their whole pool for a window at once, Facebook one
+    page of Reels: they have no more.
+    {"added": n, "end": bool}; the source's own error is raised."""
     site, _, rest = key.partition(":")
     country, _, category = rest.partition(":")
     have = db.market_ids(key)
-    if site not in ("youtube", "bilibili", "douyin") or len(have) >= MORE_MAX:
+    if site != "youtube" or len(have) >= MORE_MAX:
         return {"added": 0, "end": True}
     with _lock:
         if key in _reading:  # a read of the whole list is on: it brings its own videos
             return {"added": 0, "end": False}
         _reading.add(key)
     try:
-        end = False
-        if site == "youtube":
-            take = min(len(have) + MORE_STEP, YOUTUBE_MAX)
-            rows = youtube_api.most_popular(check_country(country), category or "0", take)
-            end = take >= YOUTUBE_MAX or len(rows) < take
-        elif key == "bilibili:popular":
-            rows = []
-            for page in range(2, BILIBILI_PAGES + 1):  # the first page unread yet (most of a page may be left out)
-                rows = trending.fetch(f"{trending.PREFIX}{trending.POPULAR}", TAKE, page)
-                if not rows or any(r["id"] not in have for r in rows):
-                    break
-            end = not rows or page == BILIBILI_PAGES
-        elif key == "douyin:featured":
-            if not douyin_feed.signed_in():  # a visitor's feed repeats its ~25 picks: say so at once, no 25 s read
-                return {"added": 0, "end": True, "note": tr(
-                    "Douyin shows a visitor without an account about 25 picks, the same on every read. Set your own "
-                    "douyin.com cookies in Settings → Advanced to read more")}
-            rows = douyin_feed.fetch(douyin_feed.FEATURED, MORE_STEP)
-        else:
-            return {"added": 0, "end": True}
+        take = min(len(have) + MORE_STEP, YOUTUBE_MAX)
+        rows = youtube_api.most_popular(check_country(country), category or "0", take)
+        end = take >= YOUTUBE_MAX or len(rows) < take
         fresh = [r for r in rows if r["id"] not in have][:MORE_MAX - len(have)]
         db.market_append(key, fresh)
-        if key in CHINA:
-            _vietnamese([r["id"] for r in fresh])
-        return {"added": len(fresh), "end": end or not fresh and site != "douyin"}
+        return {"added": len(fresh), "end": end or not fresh}
     finally:
         with _lock:
             _reading.discard(key)
@@ -205,7 +242,8 @@ def rising(country: str, category: str = "0", force: bool = False, now: float | 
     """The country's rising topics (topics.py, from its Market lists as last read) and what Google searches rise there
     (google_trends.py). Nothing is read from the platforms here: the lists are read by view()."""
     now = now or time.time()
-    clips = [c for k in keys(country, category) for c in growth.annotate(db.market_clips(k, MORE_MAX), now)]
+    clips = [c for k in keys(country, category) for c in growth.annotate(db.market_clips(k, MORE_MAX), now)
+             if k.split(":")[0] not in WINDOWED or (c.get("pubdate") or 0) >= now - WINDOWS["7d"]]
     country = check_country(country)
     google = (google_trends.searches(country, force, now) if country in google_trends.COUNTRIES
               else {"items": [], "checked_at": None, "error": None})

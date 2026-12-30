@@ -42,7 +42,11 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     (`bilibili:ranking:<rid>`, `bilibili:popular`, `bilibili:weekly`), original uploads only; plus the Trending screen's
     categories (`CATEGORIES`: a ranking and / or Chinese tags, `bilibili:category:<key>`) and free tags (`bilibili:tag:<word>`,
     Bilibili search with the public wbi signature, most played of the last 7 days (a Scan keyword can ask for 30, `WINDOWS`, owner 2026-12-29), paid / film flags read from `wbi/view`);
-    Bilibili's "no reprint" tick (~99 % of a ranking) is ignored (owner, 2026-10-16);
+    Bilibili's "no reprint" tick (~99 % of a ranking) is ignored (owner, 2026-10-16); `usable` drops only `copyright` 2
+    (a reprint): 3 means the uploader left it empty, and dropping it lost 26 of the 50 popular videos (2026-12-30);
+    `market_pool` is the Market's Bilibili list (2026-12-30): popular pages, the all-site ranking and
+    `x/web-interface/newlist_rank` (the most played videos of each sub-category, `ZONES`, posted in a date range, no
+    signature; its index runs about a day and a half behind) over 3, 7 and 30 days, joined by id, the last 31 days;
     Bilibili redrew its categories in 2025 and froze the old ranking ids, so a ranking is asked with today's id
     (`CURRENT_RID`; the target keeps the old one) and a ranking whose newest video is over `STALE_DAYS` old is reported
     as no longer updated (Life and Chinese animation have none, checked 2026-11-13)
@@ -119,7 +123,11 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     Google Trends for a country (YouTube has no list since its Trending page closed) and TikTok's hashtags from Creative
     Center (`tiktok.trending_tags`: a visitor sees 3 a country, and the page's "View more" button sends a visitor to
     the login page, so it is pressed only with the owner's TikTok For Business cookies, `tiktok.signed_in`). A word opens a scan of it (`SCAN_SITE`: Baidu and
-    Toutiao on Douyin, Google on YouTube). `scan_history.py` keeps the last 200 finished or failed scans (`scan_run`; `GET /api/scan/{id}` falls back to it
+    Toutiao on Douyin, Google on YouTube) or is copied (owner, 2026-12-30: "cho 2 nút, 1 là mở trong quét 2 là chép
+    riêng"). No board gives its past, so every read is kept in `trend_word` (first and last seen, best rank and heat,
+    reads; 45 days) and the engine reads the China boards every 30 min on its own (`keep_reading`); a window (`WINDOWS`
+    24h, 72h, 7d, 30d; owner: "tất cả từ khoá hot trending 24h trước, 72h trước, 1 tuần và 1 tháng trước") lists every
+    word seen in it, and `since` says how far back Motio remembers. `scan_history.py` keeps the last 200 finished or failed scans (`scan_run`; `GET /api/scan/{id}` falls back to it
     after a restart), reopens one
     and compares a scan with the same scan before it (gain and gain per hour of each video, `fresh` for a new one).
     `batch.py` many links (or Scan rows) downloaded under a batch name; `connector._download` gives a video known only by its link the
@@ -156,8 +164,9 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     numbers is read by yt-dlp on its own page, because from the owner's Windows PC (home, France, 2026-12-28) TikTok
     answered every yt-dlp video page with "Unexpected response" while the tag page gave 30 videos with numbers. The owner's tiktok.com
     cookies are set if they exist, never needed. Followed as kind `search`, site `tiktok` (`#tag` or the tag link); the Market's `trending_videos(country)` reads the 3 hashtags TikTok
-    Creative Center's hashtag tab shows a visitor for a country (its video tab falls back to the US and asks for a login
-    since 12/2026, checked from a home connection), then each hashtag's tag page the same way (60 videos each). A tag page is the same in every country and TikTok gives a visitor no country per video (`locationCreated` empty), so the
+    Creative Center's hashtag tab shows a visitor for a country over 7 and 30 days (its video tab falls back to the US and
+    asks for a login since 12/2026, checked from a home connection; `&industry=` in the link changes nothing for a
+    visitor, 2026-12-30), then each hashtag's tag page the same way (150 videos each), the last 30 days, most viewed first. A tag page is the same in every country and TikTok gives a visitor no country per video (`locationCreated` empty), so the
     Market keeps only videos of the last 10 days whose text TikTok detected as the country's language (`textLanguage`,
     `market.LANGUAGE`), drops TikTok's LIVE paid-partnership ads (`_PROMO`), and sorts by views per hour since posting
     (a tag page lists the hashtag's all-time top, so by total views month-old videos led; owner 2026-12-29: "nó không
@@ -189,21 +198,24 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     `videos.list chart=mostPopular regionCode=`, the owner's own key `YOUTUBE_API_KEY`, 1 quota unit a read; YouTube
     removed its Trending page on 2025-07-21), `tiktok:FR` the videos of the hashtags TikTok Creative Center shows as trending in that
     country over 7 days (`tiktok.trending_videos`: the hashtag tab in a headless Chrome as a visitor, 3 hashtags, its
-    internal API is not called; then each tag page; the page answers 403 from a cloud machine), `facebook:reels` the Reels tab Facebook shows the owner's own account
+    internal API is not called; then each tag page; it answered a cloud machine on 2026-12-30), `facebook:reels` the Reels tab Facebook shows the owner's own account
     (`facebook.reels_videos`, cookies.txt, a second account is safer; Facebook's pick for that account, not a country's
-    chart), and for CN `bilibili:CN` (popular list) and `douyin:CN` (hot board). AcFun, Pear and Haokan are not in the
+    chart), and `bilibili:popular` (`trending.market_pool`). Douyin left the Market on 2026-12-30 (owner: "phần thị
+    trường không cần phải có douyin, vì tôi có nick douyin và app douyin hàng ngày"): its hot words are on Trending.
+    Bilibili and TikTok are windowed (`WINDOWED`, owner 2026-12-30: "những video nhiều lượt xem nhất trong vòng 24h
+    trước, 72 giờ trước, 1 tuần trước, 1 tháng trước"): each read keeps a pool of the last `POOL_DAYS` (30), the top 200
+    of each window and up to 900 in all, earlier reads' videos included, and `view(window=)` shows the videos posted in
+    the window, most viewed first (`windowed` on the list; no endless scroll). AcFun, Pear and Haokan are not in the
     Market (still followable). A list is read in a background thread when someone looks at it and it is older than
     `REST` (3 h) or on "Refresh"; `db.market_save` keeps the ranked list (`market`, `market_rank`) and the rank each
     video had at the read before, so the app shows new and climbing videos (the first read shows none as moved); a
     failed read keeps the last list and its error. New videos are stored with status `market`, so they stay out of
-    Following's "New". `GET /api/market/options`, `GET /api/market?country=&category=&force=`. Endless scroll (owner,
+    Following's "New". `GET /api/market/options` (`tiktok_login`: the app says when TikTok is read as a visitor),
+    `GET /api/market?country=&category=&force=&window=`. Endless scroll (owner,
     2026-12-29: "tôi cần cứ kéo xuống (scroll down) thì load liên tục như douyin top pick", "cả ở phần thị trường
     nữa"): `POST /api/market/more {key}` → `market.more` appends the next videos to one list (`db.market_append`,
-    ranks go on, none counts as new or moved): YouTube deeper into its chart (200 at most), Bilibili its next popular
-    page, Douyin 精选 another round of its feed with the owner's douyin.com cookies (a visitor gets the same ~25 picks
-    on every read, checked 2026-12-29 on the cloud, a Mac and the owner's PC: refresh_index 1-40 and presented_ids
-    brought no more, so without cookies it ends at once and says why in `note`); TikTok and Facebook have no more; a list
-    holds 300 at most and the next scheduled read starts it over. The Douyin and Bilibili lists get a Vietnamese line
+    ranks go on, none counts as new or moved): YouTube deeper into its chart (200 at most); the windowed lists and
+    Facebook have no more; a list holds 300 at most and the next scheduled read starts it over. The Bilibili list gets a Vietnamese line
     under each title (`translate.py`, below). `youtube_api.search` is
     the YouTube keyword search in one country (`search.list regionCode= relevanceLanguage=`, 100 units), which Scan uses
     when a key is set. The key goes in the query string to googleapis.com only; an error carries Google's reason, never

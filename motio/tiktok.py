@@ -224,8 +224,12 @@ def tag_videos(tag: str, limit: int = 15, watch_id: int | None = None, offset: i
 # Its hashtag tab still shows a visitor the top 3 hashtags of the country over 7 days, by name in its page data
 # (`"hashtagName":"…"`). So the Market reads those hashtags (the page in a headless Chrome, its signed API is not
 # called), then the videos TikTok's tag page shows for each (`tag_items`, with their numbers: `read`).
-# The tag page itself is not per country; the hashtags are. From a cloud machine Creative Center answers 403.
-TRENDING_PAGE = "https://ads.tiktok.com/creative/creativeCenter/trends/hashtag?countryCode={country}&region={country}&period=7"
+# The tag page itself is not per country; the hashtags are. A visitor gets the same 3 hashtags whatever industry the
+# link names (`&industry=`, checked 2026-12-30), so a window of 24 hours often has only a handful of videos: the
+# owner's TikTok For Business cookies (up to 100 hashtags) are what fills it.
+TRENDING_PAGE = ("https://ads.tiktok.com/creative/creativeCenter/trends/hashtag?countryCode={country}&region={country}"
+                 "&period={period}")
+TRENDING_PERIODS = (7, 30)  # Creative Center's "last 7 days" and "last 30 days" hashtags: more of them for the windows
 TRENDING_SCRIPT = r"""
 (async () => {
   const names = () => {
@@ -253,7 +257,7 @@ TRENDING_SCRIPT = r"""
   return {tags: seen, href};
 })()
 """
-TRENDING_PER_TAG = 60  # read per hashtag: most are dropped by the checks below
+TRENDING_PER_TAG = 150  # read per hashtag (the page is scrolled): most are dropped by the checks below
 # A tag page shows the hashtag's most viewed videos of all time, so a month-old video with millions of views led the
 # list over this week's (owner, 2026-12-29: "nó không đúng với các trending hiện nay"). Keep the last 10 days and rank
 # by views per hour since posting, so what is rising now comes first.
@@ -280,8 +284,9 @@ def signed_in(cookies: dict | None) -> bool:
     return any((cookies or {}).get(k) for k in LOGIN_COOKIES)
 
 
-def trending_tags(country: str) -> list[str]:
-    """The hashtags Creative Center shows as trending in `country` (ISO code) over 7 days, in its order.
+def trending_tags(country: str, period: int = 7) -> list[str]:
+    """The hashtags Creative Center shows as trending in `country` (ISO code) over `period` days (7 or 30), in its
+    order.
 
     A visitor sees the top 3. With the owner's own TikTok For Business login in their cookies.txt (tiktok.com
     cookies: Creative Center is on ads.tiktok.com) the page lists up to 100, and the script presses its own "View
@@ -291,7 +296,7 @@ def trending_tags(country: str) -> list[str]:
     cookies = search.site_cookies("tiktok.com")
     script = TRENDING_SCRIPT.replace("SIGNED", "true" if signed_in(cookies) else "false")
     try:
-        answer = chrome.evaluate(TRENDING_PAGE.format(country=country), script, timeout=120,
+        answer = chrome.evaluate(TRENDING_PAGE.format(country=country, period=period), script, timeout=120,
                                  cookies=cookies or None, cookie_domain="tiktok.com")
     except chrome.Missing as e:
         raise FeedError(tr("TikTok trending needs Google Chrome, Chromium or Edge installed")) from e
@@ -315,20 +320,24 @@ def trending_tags(country: str) -> list[str]:
     return tags
 
 
-def _per_hour(row: dict, now: float | None = None) -> float:
-    """Views per hour since the video was posted (at least one hour old, so a fresh video is not inflated)."""
-    age = (now or time.time()) - (_num(row.get("pubdate")) or 0)
-    return (row.get("views") or 0) / max(age / 3600, 1.0)
-
-
-def trending_videos(country: str, take: int = 30, lang: str | None = None) -> list[dict]:
-    """The videos of the hashtags trending on TikTok in `country`, fastest growing first (views per hour), each with
-    `category` = "#tag".
-    Only videos of the last TRENDING_DAYS days, no LIVE ads, and with `lang` (ISO 639-1) only those whose text TikTok
+def trending_videos(country: str, take: int = 30, lang: str | None = None, days: int = TRENDING_DAYS) -> list[dict]:
+    """The videos of the hashtags trending on TikTok in `country` (Creative Center's 7-day and 30-day lists), most
+    viewed first, each with `category` = "#tag" (the Market shows them by window: owner, 2026-12-30, "tôi muốn xem
+    những video nhiều lượt xem nhất trong vòng 24h trước, 72 giờ trước, 1 tuần trước, 1 tháng trước").
+    Only videos of the last `days` days, no LIVE ads, and with `lang` (ISO 639-1) only those whose text TikTok
     detected as that language: a tag page is the same in every country, so a hashtag like #merrychristmas brings videos
     from everywhere. FeedError when nothing is left, naming the hashtags, rather than filling the list with others."""
-    tags = trending_tags(country)
-    since = time.time() - TRENDING_DAYS * 86400
+    tags: list[str] = []
+    error: FeedError | None = None
+    for period in TRENDING_PERIODS:
+        try:
+            tags += [t for t in trending_tags(country, period) if t not in tags]
+        except FeedError as e:
+            error = error or e
+    if not tags:
+        raise error or FeedError(tr("TikTok Creative Center showed no hashtag for {country} (it may block this "
+                                    "connection or have changed its page)", country=country))
+    since = time.time() - days * 86400
     picked: list[tuple] = []
     seen: set[str] = set()
     for tag in tags:
@@ -343,7 +352,7 @@ def trending_videos(country: str, take: int = 30, lang: str | None = None) -> li
                 picked.append((x[0], x[1], card, tag))
     rows = [({**r, "category": f"#{tag}"}) for (*_, tag), r in zip(picked, read([x[:3] for x in picked]), strict=True)
             if r]
-    rows.sort(key=_per_hour, reverse=True)
+    rows.sort(key=lambda r: r.get("views") or 0, reverse=True)
     if not rows:
         raise FeedError(tr("TikTok's trending hashtags for {country} ({tags}) had no recent video in its language",
                            country=country, tags=", ".join(f"#{t}" for t in tags)))
