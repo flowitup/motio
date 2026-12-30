@@ -435,7 +435,12 @@ def test_a_film_with_every_setting_is_made_and_cut(fakes, tmp_path):
 def test_logo_boxes_are_checked_and_drawn_with_delogo():
     assert dub.clean_delogo([]) is None
     assert dub.clean_delogo([{"x": -0.1, "y": 0.9, "w": 0.2, "h": 0.2}]) == [{"x": 0.0, "y": 0.9, "w": 0.2, "h": 0.1}]
-    for bad in ([{"x": 0.1}], [{"x": 0, "y": 0, "w": 0.9, "h": 0.1}], [{"x": 0, "y": 0, "w": 0.1, "h": 0.1}] * 5, {}):
+    # the vertical text Find found on the QA film (PC test 2026-12-30): tall and narrow is a box Motio covers
+    column = {"x": 0.9583, "y": 0.2593, "w": 0.0417, "h": 0.4852}
+    assert dub.clean_delogo([column]) == [column]
+    too_tall = [{"x": 0, "y": 0, "w": 0.3, "h": 0.5}]
+    five = [{"x": 0, "y": 0, "w": 0.1, "h": 0.1}] * 5
+    for bad in ([{"x": 0.1}], [{"x": 0, "y": 0, "w": 0.9, "h": 0.1}], too_tall, five, {}):
         with pytest.raises(ValueError):
             dub.clean_delogo(bad)
     corners = [{"x": 0.0, "y": 0.0, "w": 0.1, "h": 0.1}, {"x": 0.9, "y": 0.9, "w": 0.1, "h": 0.1}]

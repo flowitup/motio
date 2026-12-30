@@ -45,7 +45,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config, db, drive, llm, separate, subtitles, tts
+from . import config, db, drive, findbox, llm, separate, subtitles, tts
 from .asr import has_audio
 from .i18n import tr
 
@@ -1107,8 +1107,9 @@ def clean_delogo(raw) -> list[dict] | None:
             raise ValueError(tr("Invalid box")) from None
         x, y = max(x, 0.0), max(y, 0.0)
         w, h = min(w, 1 - x), min(h, 1 - y)
-        if w < 0.005 or h < 0.005 or w > 0.6 or h > 0.4:
-            raise ValueError(tr("A logo box must be inside the picture and smaller than 60 % of it"))
+        if not findbox.fits(w, h):
+            raise ValueError(tr("A logo box must be inside the picture, at most 60 % wide and 40 % tall "
+                                "(80 % tall when 12 % wide or less)"))
         out.append({"x": round(x, 4), "y": round(y, 4), "w": round(w, 4), "h": round(h, 4)})
     return out
 

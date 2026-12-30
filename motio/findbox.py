@@ -192,6 +192,12 @@ def _joined(found: list[tuple], gap: int) -> list[tuple]:
     return out
 
 
+def fits(w: float, h: float) -> bool:
+    """Whether a logo box (shares of the frame) is one Motio covers: at most 60 % wide and 40 % tall, or a column of
+    letters down one side, at most 12 % wide and 80 % tall. `dub.clean_delogo` takes the same boxes."""
+    return 0.005 <= w <= 0.6 and 0.005 <= h <= (0.8 if w <= 0.12 else 0.4)
+
+
 def find_static(frames: np.ndarray) -> tuple[list[dict], str | None]:
     """Logos that stand still: edges at the same place in most frames while the picture behind them moves.
 
@@ -220,7 +226,7 @@ def find_static(frames: np.ndarray) -> tuple[list[dict], str | None]:
     found = []
     for y0, x0, y1, x1 in _components(_dilate(static, r)):
         # a logo or a line of text: wide and low, or a column of letters down one side (tall and narrow)
-        if x1 - x0 > 0.6 * w or (y1 - y0 > 0.4 * h and (y1 - y0 > 0.8 * h or x1 - x0 > 0.12 * w)):
+        if not fits((x1 - x0) / w, (y1 - y0) / h):
             continue
         ys, xs = np.nonzero(static[y0:y1, x0:x1])
         if ys.size == 0:
@@ -236,6 +242,8 @@ def find_static(frames: np.ndarray) -> tuple[list[dict], str | None]:
     for _, y0, x0, y1, x1 in found[:MAX_BOXES]:
         bx, by = max(x0 - pad, 0), max(y0 - pad, 0)
         bw, bh = min(x1 + pad, w) - bx, min(y1 + pad, h) - by
+        if not fits(bw / w, bh / h):  # padded or joined past what a box may cover
+            continue
         boxes.append({"x": round(float(bx) / w, 4), "y": round(float(by) / h, 4), "w": round(float(bw) / w, 4),
                       "h": round(float(bh) / h, 4)})
     return boxes, None if boxes else tr("No static logo found: draw a box by hand")
