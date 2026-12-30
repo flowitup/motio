@@ -119,8 +119,8 @@ VI = {
     "Logo turned on": "Đã bật logo",
     "Logo turned off": "Đã tắt logo",
     "The subtitle box is one of {choices}": "Khung che là một trong: {choices}",
-    "A logo box must be inside the picture and smaller than 60 % of it":
-        "Khung logo phải nằm trong hình và nhỏ hơn 60 % hình",
+    "A logo box must be inside the picture, at most 60 % wide and 40 % tall (80 % tall when 12 % wide or less)":
+        "Khung logo phải nằm trong hình, rộng tối đa 60 % và cao tối đa 40 % (cao tới 80 % nếu rộng không quá 12 %)",
     "At most {n} boxes": "Tối đa {n} khung",
     "FFmpeg could not read the video: {error}": "FFmpeg không đọc được video: {error}",
     "Invalid box": "Khung không hợp lệ",

@@ -213,7 +213,7 @@ export function DubCaptions({ api, dub, band, setBand, boxes, setBoxes, drawing,
                 {t.dub.boxN(k + 1)}
                 <span className="ml-2 text-[12.5px] text-ink-3 tabular-nums">{t.dub.boxAt(pct(b.x), pct(b.y), pct(b.w), pct(b.h))}</span>
               </span>
-              <Button variant="ghost" size="icon-sm" aria-label={t.dub.removeBox} title={t.dub.removeBox} onClick={() => setBoxes(boxes.filter((_, j) => j !== k))}>
+              <Button variant="ghost" size="icon-sm" aria-label={t.dub.removeBox(k + 1)} title={t.dub.removeBox(k + 1)} onClick={() => setBoxes(boxes.filter((_, j) => j !== k))}>
                 <XIcon weight="bold" />
               </Button>
             </li>

@@ -246,7 +246,9 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     97cc225) proposes them and saves nothing. It reads 24 frames inside the spoken lines (the script's, else what
     Whisper heard), counts a row's letters from the frames that have them (a subtitle is up in a quarter of the frames),
     and finds logos in colour (red letters), a line of text as one box and a column of letters down one side
-    (QA 2026-12-29 on a real Douyin film: the bottom subtitle, red warning words and a vertical line were missed). What the owner sets per film after Poiiky's "Việt hoá 1-Click"
+    (QA 2026-12-29 on a real Douyin film: the bottom subtitle, red warning words and a vertical line were missed).
+    A box is at most 60 % wide and 40 % tall, or 12 % wide and 80 % tall for such a column: `findbox.fits`, which
+    `clean_delogo` checks too, so every box Find gives can be saved (PC test 2026-12-30: a 48 % column was refused). What the owner sets per film after Poiiky's "Việt hoá 1-Click"
     (2026-12-29): the tone of the translation (`style`), the sound (voice and background volume, ElevenLabs speed,
     pitch, loudness -14 LUFS), caption colours and outline, the original line above the French (`bilingual`) and his
     own logo in a corner (`logo`, one picture `data/dubs/logo.png`); a new dub starts with the last dub's sound,
