@@ -304,12 +304,18 @@ def create_app(token: str, headless: bool = False) -> FastAPI:
             "data_dir": str(config.DATA),
             "disk": config.disk(),
             "dub": {"anthropic": bool(config.env("ANTHROPIC_API_KEY")),
-                    "elevenlabs": bool(config.env("ELEVENLABS_API_KEY")), "whisper": _whisper_name()},
+                    "elevenlabs": bool(config.env("ELEVENLABS_API_KEY")), "whisper": _whisper_name(),
+                    "listening": _listening()},
         }
 
     def _whisper_name() -> str:
+        """Whisper's model as Whisper would run here (the placeholder of Settings → Dub → Whisper model)."""
         from . import asr
-        return f"{asr.engine_name()} · {asr.model_name()}"
+        return f"{asr.whisper_engine()} · {asr.model_name()}"
+
+    def _listening() -> str:
+        from . import asr
+        return asr.describe()
 
     @app.get("/api/state", dependencies=[Depends(auth)])
     def get_state():

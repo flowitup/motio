@@ -10,9 +10,9 @@ from pathlib import Path
 KEYS = ("REFRESH_EVERY_MIN", "YTDLP_COOKIES_FROM_BROWSER", "YTDLP_COOKIES_FILE", "UI_LANG",
         "SOURCE_QUALITY", "CONNECTOR_ENABLED", "CONNECTOR_URL", "CONNECTOR_PASSWORD", "YOUTUBE_API_KEY",
         "DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN",
-        # dubbing a film (motio/dub.py): Claude translates, ElevenLabs reads, Whisper listens
+        # dubbing a film (motio/dub.py): Claude translates, ElevenLabs reads, tinyasr (or Whisper) listens
         "ANTHROPIC_API_KEY", "LLM_MODEL", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "ELEVENLABS_MODEL",
-        "WHISPER_MODEL")
+        "ASR_ENGINE", "ASR_LANGUAGE", "WHISPER_MODEL")
 SECRETS = ("CONNECTOR_PASSWORD", "YOUTUBE_API_KEY", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN",
            "ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY")
 MASK = "••••"

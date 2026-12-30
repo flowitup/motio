@@ -35,8 +35,16 @@ VI = {
     "Could not reach ElevenLabs: {error}": "Không kết nối được ElevenLabs: {error}",
     "Transcription did not finish after {minutes} min: restart Motio, then continue the dub":
         "Bóc lời chưa xong sau {minutes} phút: hãy khởi động lại Motio rồi chạy tiếp bản lồng tiếng",
-    "Listening to the film with Whisper ({engine}): a long film takes a while":
-        "Whisper ({engine}) đang nghe lời thoại của phim: phim dài thì mất một lúc",
+    "Listening to the film ({engine}): a long film takes a while":
+        "Đang nghe lời thoại của phim ({engine}): phim dài thì mất một lúc",
+    "The listening model {name} did not download correctly (checksum): try again":
+        "Model nghe {name} tải về bị lỗi (sai mã kiểm tra): hãy thử lại",
+    "Could not download the listening model {name}: {error}": "Không tải được model nghe {name}: {error}",
+    "The listening program tinyasr is missing from this engine: update Motio, or build it with tools/build_asr.py":
+        "Engine này thiếu chương trình nghe tinyasr: hãy cập nhật Motio, hoặc dựng nó bằng tools/build_asr.py",
+    "tinyasr failed: {error}": "tinyasr bị lỗi: {error}",
+    "tinyasr cannot listen to {lang} yet: set the dub's listening engine to Whisper":
+        "tinyasr chưa nghe được tiếng {lang}: hãy chọn Whisper làm bộ nghe trong phần lồng tiếng của Cài đặt",
     "ElevenLabs is reading {n} French lines": "ElevenLabs đang đọc {n} câu tiếng Pháp",
     "Placing the French lines": "Đặt các câu tiếng Pháp vào đúng chỗ",
     "Making the dubbed film: {length}": "Đang dựng phim đã lồng tiếng: {length}",

@@ -12,3 +12,6 @@ tests
 tools
 **/__pycache__
 **/*.pyc
+asr/target
+asr/.tinyasr
+asr/bin

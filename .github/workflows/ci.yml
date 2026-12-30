@@ -31,6 +31,34 @@ jobs:
       - run: uv run ruff check motio tests
       - run: uv run pytest
 
+  asr:
+    name: Listening program (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: asr
+      - run: uv sync --locked
+      # fetches tinyasr at the pinned commit, builds motio-asr, then runs it on the real model files over silence
+      - run: uv run python tools/build_asr.py --smoke
+      - name: Clippy and tests
+        working-directory: asr
+        run: |
+          cargo clippy --locked --release --all-targets -- -D warnings
+          cargo test --locked --release
+
   app:
     name: Desktop app
     runs-on: ubuntu-latest

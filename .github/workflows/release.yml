@@ -15,6 +15,8 @@ on:
       - "tools/build_engine.py"
       - "tools/engine_entry.py"
       - "tools/fetch_ffmpeg.py"
+      - "tools/build_asr.py"
+      - "asr/**"
   workflow_dispatch:
 
 concurrency:
@@ -64,6 +66,15 @@ jobs:
             exit 1
           fi
 
+      # Rust before the engine: tools/build_engine.py builds motio-asr (asr/, the dub's tinyasr) into its bin/
+      - uses: dtolnay/rust-toolchain@stable
+      # A tag can only read caches saved on master (each tag is a new ref), so the Rust dependencies come from the
+      # cache that warm-rust-cache.yml keeps on master under this shared key; tag and PR builds only read it.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+          shared-key: tauri-release
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
@@ -82,14 +93,6 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
-      - uses: dtolnay/rust-toolchain@stable
-      # A tag can only read caches saved on master (each tag is a new ref), so the Rust dependencies come from the
-      # cache that warm-rust-cache.yml keeps on master under this shared key; tag and PR builds only read it.
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: app/src-tauri
-          shared-key: tauri-release
-          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - run: pnpm install --frozen-lockfile
       - name: Build installers

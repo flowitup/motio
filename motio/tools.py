@@ -1,8 +1,9 @@
 """Settings → App & engine → Tools: what the dub and the downloads need on this machine, checked in one place (owner,
 2026-12-29, from Poiiky's "Quản lý Model AI"): FFmpeg and FFprobe (path and version), the JavaScript runtime yt-dlp
-needs for YouTube, Google Chrome (TikTok, Facebook, Douyin pages), the Whisper model, the MDX-Net model that separates
-the voice from the music, and the GPU. "Download models now" fetches the two models before the first dub instead of
-during it. Nothing is installed outside Motio's own data and cache folders.
+needs for YouTube, Google Chrome (TikTok, Facebook, Douyin pages), the listening program and model (tinyasr, or
+Whisper), the MDX-Net model that separates the voice from the music, and the GPU (Whisper only). "Download models now"
+fetches the models before the first dub instead of during it. Nothing is installed outside Motio's own data and cache
+folders.
 """
 import subprocess
 import threading
@@ -27,12 +28,18 @@ def _version(path: str | None, flag: str = "-version") -> str | None:
 
 
 def _whisper_repo() -> tuple[str, str]:
-    """(engine, Hugging Face repo or faster-whisper name) of the model the dub uses."""
-    return asr.engine_name(), asr.model_name()
+    """(engine, model) the dub listens with: ("tinyasr", the files of its first dub) or (Whisper's engine, Hugging
+    Face repo or faster-whisper name)."""
+    if asr.engine() == "tinyasr":
+        return "tinyasr", " + ".join(n.split(".")[0] for n in asr.tinyasr_basics())
+    return asr.whisper_engine(), asr.model_name()
 
 
 def whisper_ready() -> bool:
+    """The listening program and model are on this machine (named for Whisper, the engine it was first)."""
     engine, name = _whisper_repo()
+    if engine == "tinyasr":
+        return asr.tinyasr_ready()
     try:
         if engine == "mlx-whisper":
             from huggingface_hub import snapshot_download
@@ -48,6 +55,8 @@ def whisper_ready() -> bool:
 def gpu() -> dict:
     """{"kind": "cuda" | "metal" | None, "name", "usable", "problem"}: the GPU, and whether Whisper really runs on
     it (a card that cannot, like a GTX 1050 without float16 or the CUDA 12 libraries, leaves Whisper on the CPU)."""
+    if asr.engine() == "tinyasr":  # tinyasr runs on the CPU: no GPU to use
+        return {"kind": None, "name": None, "usable": False, "problem": None}
     if config.IS_APPLE_SILICON:
         return {"kind": "metal", "name": "Apple Silicon", "usable": True, "problem": None}
     state = asr.device_state()
@@ -103,7 +112,9 @@ def _download() -> None:
         separate.ensure_model()
         engine, name = _whisper_repo()
         _set(message="whisper")
-        if engine == "mlx-whisper":
+        if engine == "tinyasr":
+            asr.download_tinyasr()
+        elif engine == "mlx-whisper":
             from huggingface_hub import snapshot_download
             snapshot_download(name)
         else:

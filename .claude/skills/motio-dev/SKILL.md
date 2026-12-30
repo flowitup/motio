@@ -101,6 +101,7 @@ cd app && pnpm install && cd ..              # only if touching the app
 | UI strings | `app/src/i18n.ts` (`en` + `vi` catalogs, `t`, `setLang`, `useLang`) |
 | Engine connection (local/remote) | `app/src/lib/engine.tsx`, `app/src-tauri/src/engine.rs` |
 | In-app updater | `app/src-tauri/src/updater.rs`, `app/src/lib/updater.tsx`, `tools/updater_manifest.py` |
+| The dub's listening (tinyasr, Whisper) | `motio/asr.py` (`TINYASR_REV`, `TINYASR_FILES`, `lines`), `asr/` (the `motio-asr` Rust command), `tools/build_asr.py` (`--smoke`); tests `tests/test_asr.py`, `cargo test` in `asr/` |
 | Engine packaging (installers) | `tools/build_engine.py` (PyInstaller onedir), `tools/engine_entry.py`, `tools/fetch_ffmpeg.py` → `app/src-tauri/resources/motio-engine/` |
 | Windows PC at home as the 24/7 engine | `tools/windows/motio-server.ps1`, `docs/WINDOWS_SERVER.md` |
 | Server stack | `Dockerfile`, `deploy/` (compose, Caddyfile, env.example, bootstrap.sh), `docs/DEPLOY.md` |
@@ -112,7 +113,7 @@ cd app && pnpm install && cd ..              # only if touching the app
   find binaries through `config.which()` (honours `MOTIO_FFMPEG`, `MOTIO_FFPROBE`, bundled `bin/`). No `/opt/homebrew`
   or `C:\` outside that lookup helper.
 - **No model call to judge ideas** (owner, 2026-12-28): the Content project judges them. How hot a video is comes from
-  its own figures. The French dub (`motio/dub.py`, owner 2026-12-29) is the one place Motio calls Whisper, Claude and
+  its own figures. The French dub (`motio/dub.py`, owner 2026-12-29) is the one place Motio listens (tinyasr, or Whisper), calls Claude and
   ElevenLabs, and only when the owner starts a dub in the app.
 - **Language.** The UI is English (default) or Vietnamese (Settings → General). Every new UI string goes into **both**
   catalogs in `app/src/i18n.ts` (`vi: Messages`, so a missing one fails `pnpm build`); read `t.…` while rendering, never
@@ -229,7 +230,8 @@ Watch any run with `gh run list --workflow <file> --limit 3` and `gh run watch <
 3. The workflow leaves a **draft** Release with installers and `latest.json`. Installed apps only see an
    update once the owner **publishes** the draft.
 4. Installers are unsigned (Gatekeeper "Open Anyway" / SmartScreen "Run anyway") and **bundle the engine**
-   (PyInstaller onedir + static ffmpeg; Whisper, mlx on a Mac, came back with the dub on 2026-12-29). Settings → App & engine → "Another
+   (PyInstaller onedir + static ffmpeg + `motio-asr`, the tinyasr program `tools/build_asr.py` builds with Rust; Whisper,
+   mlx on a Mac, came back with the dub on 2026-12-29 and is the fallback since tinyasr, 2026-12-30). Settings → App & engine → "Another
    computer" (address + token) points the app at an engine on another machine, such as the Hetzner server.
 5. Updater: the app checks the latest published release on launch and from Settings → App & engine.
    From 0.3.1 (PR #8, repo public) it reads `releases/latest/download/latest.json` with no token, and
