@@ -31,3 +31,10 @@ def no_douyin_network(monkeypatch):
     monkeypatch.setattr(douyin, "_f2", off)
 
 
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    """With NO_SKIP=1 (CI on Linux) a skipped test counts as a failure."""
+    report = yield
+    if os.environ.get("NO_SKIP") and report.skipped and not hasattr(report, "wasxfail"):
+        report.outcome, report.longrepr = "failed", f"skipped, but CI must run it: {report.longrepr}"
+    return report
