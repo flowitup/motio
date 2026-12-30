@@ -300,7 +300,8 @@ export default function ScanPage() {
       <PageHead>
         <HeadRow>
           <ChipRow label={t.scan.pickPlatform}>
-            {SITES.map((s) => (
+            {/* Douyin's words come from Trending (owner, 2026-12-30): its chip shows only for a scan opened there */}
+            {SITES.filter((s) => s !== "douyin" || site === "douyin").map((s) => (
               <Chip key={s} on={site === s} onClick={() => setSite(s)}>
                 {t.market.tabs[s] ?? s}
                 {!!history.data?.counts[s] && site !== s && <span className="font-normal text-ink-3">{history.data.counts[s]}</span>}

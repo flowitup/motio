@@ -1,10 +1,10 @@
-import { ArrowClockwiseIcon, CircleNotchIcon, MagnifyingGlassIcon, TranslateIcon, WarningIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, CheckIcon, CircleNotchIcon, CopyIcon, MagnifyingGlassIcon, TranslateIcon, WarningIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Empty, FilterMenu, Filters, HeadRow, HeadTabs, Notice, PageHead } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { useApi, type TrendBoard, type TrendItem } from "@/lib/api";
+import { TIME_WINDOWS, useApi, type TrendBoard, type TrendItem, type TrendWindow } from "@/lib/api";
 import { store } from "@/lib/store";
 import { t } from "@/i18n";
 
@@ -15,8 +15,12 @@ const COUNTRIES = { google: ["FR", "DE", "VN", "US"], tiktok: ["FR", "DE", "VN",
 /**
  * Trending: the keywords people search for right now, one platform at a time (owner, 2026-12-29). Douyin, Bilibili,
  * Baidu and Toutiao are China's; Google and TikTok are per country (in the filter). A keyword opens a scan of it on its
- * platform (Baidu's and Toutiao's on Douyin, Google's on YouTube). The Chinese words can be put into Vietnamese.
+ * platform (Baidu's and Toutiao's on Douyin, Google's on YouTube), or is copied to be pasted in the Douyin app (owner,
+ * 2026-12-30: "cho 2 nút, 1 là mở trong quét 2 là chép riêng"). The Chinese words can be put into Vietnamese.
+ * A window (24 h … a month) lists every word the engine saw on the board in that time (it reads the China boards every
+ * 30 minutes on its own): no board gives its past.
  */
+const WINDOWS: TrendWindow[] = ["now", ...TIME_WINDOWS];
 export default function TrendsPage() {
   const api = useApi()!;
   const qc = useQueryClient();
@@ -26,6 +30,15 @@ export default function TrendsPage() {
     return BOARDS.includes(b) ? b : "douyin";
   });
   const [country, setCountryState] = useState(() => store.get("motio.trends.country", "FR"));
+  const [win, setWinState] = useState<TrendWindow>(() => {
+    const w = store.get("motio.trends.window", "now") as TrendWindow;
+    return WINDOWS.includes(w) ? w : "now";
+  });
+  const setWin = (w: TrendWindow) => {
+    setWinState(w);
+    store.set("motio.trends.window", w);
+  };
+  const [copied, setCopied] = useState<string | null>(null);
   const setBoard = (b: TrendBoard) => {
     setBoardState(b);
     store.set("motio.trends.board", b);
@@ -35,18 +48,24 @@ export default function TrendsPage() {
     store.set("motio.trends.country", c);
   };
   const where = COUNTRY_BOARDS.includes(board) ? country : "CN";
-  const list = useQuery({ queryKey: ["trends", board, where], queryFn: () => api.trends(board, where), staleTime: 10 * 60_000 });
+  const key = ["trends", board, where, win];
+  const list = useQuery({ queryKey: key, queryFn: () => api.trends(board, where, false, win), staleTime: 10 * 60_000 });
   const refresh = useMutation({
-    mutationFn: () => api.trends(board, where, true),
-    onSuccess: (d) => qc.setQueryData(["trends", board, where], d),
+    mutationFn: () => api.trends(board, where, true, win),
+    onSuccess: (d) => qc.setQueryData(key, d),
   });
   const translate = useMutation({
-    mutationFn: () => api.trendsTranslate(board, where),
-    onSuccess: (d) => qc.setQueryData(["trends", board, where], d),
+    mutationFn: () => api.trendsTranslate(board, where, win),
+    onSuccess: (d) => qc.setQueryData(key, d),
   });
   const data = list.data;
   const site = data?.scan_site ?? "douyin";
   const scan = (item: TrendItem) => navigate("/scan", { state: { text: item.word, site } });
+  const copy = async (item: TrendItem) => {
+    await navigator.clipboard.writeText(item.word);
+    setCopied(item.word);
+    setTimeout(() => setCopied((w) => (w === item.word ? null : w)), 1500);
+  };
   const chinese = !COUNTRY_BOARDS.includes(board);
   const top = Math.max(1, ...(data?.items ?? []).map((i) => i.heat ?? 0));
 
@@ -56,6 +75,7 @@ export default function TrendsPage() {
         <HeadRow>
           <HeadTabs<TrendBoard> label={t.trends.title} value={board} onChange={setBoard} tabs={BOARDS.map((b) => ({ id: b, label: t.trends.boards[b] }))} />
           <Filters>
+            <FilterMenu label={t.trends.window} value={win} onChange={setWin} options={WINDOWS.map((w): [TrendWindow, string] => [w, t.trends.windows[w]])} />
             {COUNTRY_BOARDS.includes(board) && (
               <FilterMenu
                 label={t.trends.country}
@@ -79,6 +99,7 @@ export default function TrendsPage() {
         <HeadRow className="flex-wrap gap-x-4 text-[13px] text-ink-3">
           <span>{t.trends.about[board]}</span>
           {data?.checked_at && <span>{t.trends.checked(t.since(data.checked_at, "long"))}</span>}
+          {win !== "now" && data?.since != null && <span>{t.trends.since(t.day(data.since))}</span>}
           {board === "google" && <span>{t.trends.youtube}</span>}
         </HeadRow>
       </PageHead>
@@ -107,28 +128,35 @@ export default function TrendsPage() {
             {data.items.map((i) => {
               const moved = i.prev_rank == null ? null : i.prev_rank - i.rank;
               return (
-                <li key={i.word} className="border-b border-line">
-                  <button type="button" onClick={() => scan(i)} title={t.trends.scanIt(t.market.tabs[site] ?? site)} className="group flex w-full items-center gap-3 py-2.5 text-left">
-                    <span className="w-7 shrink-0 text-right text-[13px] text-ink-3 tabular-nums">{i.rank}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium group-hover:text-white">{i.word}</span>
-                      {(i.vi || i.note) && <span className="block truncate text-[12.5px] text-ink-3">{i.vi ?? i.note}</span>}
+                <li key={i.word} className="group flex items-center gap-3 border-b border-line py-1.5">
+                  <span className="w-7 shrink-0 text-right text-[13px] text-ink-3 tabular-nums">{i.rank}</span>
+                  <span className="min-w-0 flex-1" title={i.reads && i.last_at ? t.trends.seen(i.reads, t.since(i.last_at, "long")) : undefined}>
+                    <span className="block truncate text-[15px] font-medium">{i.word}</span>
+                    {(i.vi || i.note) && <span className="block truncate text-[12.5px] text-ink-3">{i.vi ?? i.note}</span>}
+                  </span>
+                  {data.items.some((x) => x.prev_rank !== undefined) && (
+                    <span className="w-10 shrink-0 text-right text-[12px] text-ink-3">
+                      {i.prev_rank === null ? t.trends.new : moved ? (moved > 0 ? t.trends.up(moved) : t.trends.down(-moved)) : ""}
                     </span>
-                    {data.items.some((x) => x.prev_rank !== undefined) && (
-                      <span className="w-10 shrink-0 text-right text-[12px] text-ink-3">
-                        {i.prev_rank === null ? t.trends.new : moved ? (moved > 0 ? t.trends.up(moved) : t.trends.down(-moved)) : ""}
+                  )}
+                  {i.heat != null && (
+                    <span className="flex w-24 shrink-0 items-center gap-2" title={`${t.trends.heat}: ${i.heat.toLocaleString()}`}>
+                      <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/8">
+                        <span className="block h-full rounded-full bg-ink-2" style={{ width: `${Math.max(4, (i.heat / top) * 100)}%` }} />
                       </span>
-                    )}
-                    {i.heat != null && (
-                      <span className="flex w-24 shrink-0 items-center gap-2" title={`${t.trends.heat}: ${i.heat.toLocaleString()}`}>
-                        <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/8">
-                          <span className="block h-full rounded-full bg-ink-2" style={{ width: `${Math.max(4, (i.heat / top) * 100)}%` }} />
-                        </span>
-                        <span className="w-10 text-right text-[12px] text-ink-3 tabular-nums">{t.short(i.heat)}</span>
-                      </span>
-                    )}
-                    <MagnifyingGlassIcon className="size-4 shrink-0 text-ink-3 opacity-0 group-hover:opacity-100" />
-                  </button>
+                      <span className="w-10 text-right text-[12px] text-ink-3 tabular-nums">{t.short(i.heat)}</span>
+                    </span>
+                  )}
+                  <span className="flex shrink-0 items-center gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => scan(i)} title={t.trends.scanIt(t.market.tabs[site] ?? site)}>
+                      <MagnifyingGlassIcon />
+                      {t.trends.scan}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => copy(i)} title={t.trends.copyIt} aria-live="polite">
+                      {copied === i.word ? <CheckIcon /> : <CopyIcon />}
+                      {copied === i.word ? t.trends.copied : t.trends.copy}
+                    </Button>
+                  </span>
                 </li>
               );
             })}
