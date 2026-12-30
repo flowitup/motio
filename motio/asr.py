@@ -23,6 +23,13 @@ def engine_name() -> str:
     return "mlx-whisper" if config.IS_APPLE_SILICON else "faster-whisper"
 
 
+def runs_on() -> str:
+    """The engine and where it runs, for the dub's progress line: "faster-whisper, CPU" or "faster-whisper, GPU"."""
+    if config.IS_APPLE_SILICON:
+        return engine_name()
+    return f"{engine_name()}, {'GPU' if faster_device()[0] == 'cuda' else 'CPU'}"
+
+
 def model_name() -> str:
     """WHISPER_MODEL; tên repo mlx-community/* chỉ dùng được với mlx, nơi khác quay về mặc định faster-whisper."""
     name = config.env("WHISPER_MODEL") or config.env("FASTER_WHISPER_MODEL")
@@ -33,15 +40,84 @@ def model_name() -> str:
     return name
 
 
-def faster_device() -> tuple[str, str]:
-    """(device, compute_type): cuda float16 nếu có GPU NVIDIA, không thì cpu int8."""
+CPU = ("cpu", "int8")
+# CTranslate2 types worth using on an NVIDIA card, best first. A GTX 10xx (compute 6.x) has no efficient float16, so
+# picking float16 whenever a GPU shows up failed every dub on the owner's PC (QA 2026-12-29).
+CUDA_TYPES = ("float16", "int8_float16", "int8_float32", "int8")
+# The CUDA 12 libraries CTranslate2 4.5+ loads when it first runs a model on the GPU, not when it counts the cards
+CUDA_LIBS = {"Windows": ("cublas64_12.dll", "cudnn64_9.dll"), "Linux": ("libcublas.so.12", "libcudnn_ops.so.9")}
+
+# Why the GPU failed in this engine since it started: Whisper then stays on the CPU until a restart
+_cuda_failed: dict = {"error": None}
+
+
+def _cuda_type() -> str | None:
+    """The best CTranslate2 type this NVIDIA card runs, None without a card or a usable type."""
     try:
         import ctranslate2
-        if ctranslate2.get_cuda_device_count() > 0:
-            return "cuda", "float16"
+        if ctranslate2.get_cuda_device_count() <= 0:
+            return None
+        have = ctranslate2.get_supported_compute_types("cuda")
     except Exception:
-        pass
-    return "cpu", "int8"
+        return None
+    return next((t for t in CUDA_TYPES if t in have), None)
+
+
+def _has_gpu() -> bool:
+    try:
+        import ctranslate2
+        return ctranslate2.get_cuda_device_count() > 0
+    except Exception:
+        return False
+
+
+def _missing_libs() -> list[str]:
+    """CUDA libraries the GPU path needs that this machine cannot load (only checked on Windows and Linux)."""
+    import ctypes
+    import platform
+    names = CUDA_LIBS.get(platform.system(), ())
+    missing = []
+    for name in names:
+        try:
+            try:  # CTranslate2's own folder first (a wheel may carry them), then the system search path
+                import ctranslate2
+                own = Path(ctranslate2.__file__).parent / name
+                ctypes.CDLL(str(own) if own.exists() else name)
+            except ImportError:
+                ctypes.CDLL(name)
+        except OSError:
+            missing.append(name)
+    return missing
+
+
+def cuda_problem() -> str | None:
+    """Why Whisper will not use this machine's NVIDIA card, None when it will (or there is no card)."""
+    if not _has_gpu():
+        return None
+    if _cuda_failed["error"]:
+        return _cuda_failed["error"]
+    if not _cuda_type():
+        return "this card has no compute type Whisper can use"
+    missing = _missing_libs()
+    if missing:
+        return "CUDA 12 libraries not found: " + ", ".join(missing)
+    return None
+
+
+def faster_device() -> tuple[str, str]:
+    """(device, compute_type) for faster-whisper: the NVIDIA card when it can run Whisper, otherwise the CPU (int8)."""
+    kind = _cuda_type()
+    if kind and not cuda_problem():
+        return "cuda", kind
+    return CPU
+
+
+def device_state() -> dict:
+    """What Whisper runs on here, for Settings → Tools: {device, compute_type, gpu, problem}."""
+    if config.IS_APPLE_SILICON:
+        return {"device": "metal", "compute_type": None, "gpu": True, "problem": None}
+    device, kind = faster_device()
+    return {"device": device, "compute_type": kind, "gpu": _has_gpu(), "problem": cuda_problem()}
 
 
 def _wav(src: Path) -> Path:
@@ -107,15 +183,39 @@ _faster: dict = {}
 _faster_lock = threading.Lock()
 
 
-def faster_model():
-    """Model faster-whisper, nạp một lần cho mỗi (tên, thiết bị): trước đây mỗi nguồn nạp lại từ đĩa."""
+def _load(name: str, device: str, compute_type: str):
     from faster_whisper import WhisperModel
+    model = WhisperModel(name, device=device, compute_type=compute_type)
+    if device == "cuda":
+        # CTranslate2 loads cuBLAS / cuDNN only when the model first runs: run one second of silence now, so a card
+        # that cannot run Whisper fails here and the CPU takes over, not halfway through a film
+        import numpy as np
+        segments, _ = model.transcribe(np.zeros(16000, dtype=np.float32), language="en", vad_filter=False)
+        list(segments)
+    return model
+
+
+def _gpu_failed(e: BaseException) -> None:
+    _cuda_failed["error"] = (str(e).strip().splitlines() or [type(e).__name__])[0][:200]
+    print(f"[motio] Whisper cannot run on the GPU ({_cuda_failed['error']}): using the CPU", flush=True)
+
+
+def faster_model():
+    """Model faster-whisper, nạp một lần cho mỗi (tên, thiết bị): trước đây mỗi nguồn nạp lại từ đĩa. GPU hỏng thì nạp
+    lại trên CPU (int8) và nhớ lý do đến khi engine khởi động lại."""
     device, compute_type = faster_device()
     key = (model_name(), device, compute_type)
     with _faster_lock:
         if key not in _faster:
             _faster.clear()  # đổi model trong Cài đặt: bỏ model cũ khỏi bộ nhớ
-            _faster[key] = WhisperModel(key[0], device=device, compute_type=compute_type)
+            try:
+                _faster[key] = _load(*key)
+            except Exception as e:
+                if device != "cuda":
+                    raise
+                _gpu_failed(e)
+                key = (key[0], *CPU)
+                _faster[key] = _load(*key)
         return _faster[key]
 
 
@@ -129,9 +229,23 @@ def _whisper(wav: Path) -> tuple[list[dict], str | None]:
                  for s in r.get("segments", [])], r.get("language"))
     # faster-whisper opens a path with PyAV's open(metadata_errors=), which PyAV 15+ no longer takes: hand it the
     # 16 kHz samples instead (the wav _wav wrote: mono, 16 bit)
-    it, info = faster_model().transcribe(samples(wav), vad_filter=True)
-    return ([{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()} for s in it],
-            info.language)
+    audio = samples(wav)
+
+    def run():
+        it, info = faster_model().transcribe(audio, vad_filter=True)
+        return ([{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()} for s in it],
+                info.language)
+
+    try:
+        return run()
+    except Exception as e:
+        # the card passed the one-second test but failed on the film (out of memory on a small card): again on the CPU
+        if _cuda_failed["error"] or faster_device()[0] != "cuda":
+            raise
+        _gpu_failed(e)
+        with _faster_lock:
+            _faster.clear()
+        return run()
 
 
 def transcribe(src: Path) -> dict:

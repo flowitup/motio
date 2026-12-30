@@ -106,6 +106,12 @@ export default function ScanPage() {
   const job: ScanJob | undefined = opened ?? (live.data && live.data.site === site ? live.data : undefined);
   const running = live.data?.status === "running";
   const history = useQuery({ queryKey: ["scan", "history", site], queryFn: () => api.scanRuns(site), refetchInterval: running ? 5000 : false });
+  // a scan that just ended is saved in History a moment later: read History again then, not only while it runs (QA
+  // 2026-12-29: the finished scan showed only after reloading the page)
+  const savedId = live.data?.saved ? live.data.id : null;
+  useEffect(() => {
+    if (savedId) qc.invalidateQueries({ queryKey: ["scan", "history"] });
+  }, [savedId, qc]);
 
   const setSite = (s: Site) => {
     setSiteState(s);

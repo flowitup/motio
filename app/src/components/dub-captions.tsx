@@ -3,13 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { isBusy } from "@/components/dub-state";
 import { Pills, Row } from "@/components/form";
-import { SaveBar } from "@/components/save-bar";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import type { Api, Dub, DubBand, DubBox, DubCaptionLook, DubEdit, DubLogo } from "@/lib/api";
-import { useDubChange } from "@/lib/dub";
+import type { Api, Dub, DubBand, DubBox, DubCaptionLook, DubLogo } from "@/lib/api";
+import type { DubDraft } from "@/lib/dub";
 import { t } from "@/i18n";
 
 /** Where the box over the film's own subtitles sits, as parts of the picture's height. */
@@ -60,7 +59,7 @@ function Preview({ look, bilingual, size }: { look: DubCaptionLook; bilingual: b
 
 /** The French captions, the boxes over the source's own subtitles and logo, and the owner's logo. The boxes are drawn
  * on the player while this tab is open; they are for this film only. */
-export function DubCaptions({ api, dub, band, setBand, boxes, setBoxes, drawing, setDrawing, setDirty }: {
+export function DubCaptions({ api, dub, band, setBand, boxes, setBoxes, drawing, setDrawing, draft }: {
   api: Api;
   dub: Dub;
   band: Band;
@@ -69,7 +68,7 @@ export function DubCaptions({ api, dub, band, setBand, boxes, setBoxes, drawing,
   setBoxes: (b: Boxes) => void;
   drawing: boolean;
   setDrawing: (on: boolean) => void;
-  setDirty: (n: number) => void;
+  draft: (d: DubDraft) => void;
 }) {
   const qc = useQueryClient();
   const [size, setSize] = useState(dub.caption_size);
@@ -89,7 +88,6 @@ export function DubCaptions({ api, dub, band, setBand, boxes, setBoxes, drawing,
     !sameLogo(logo, dub.logo),
     !sameBoxes(boxes, saved),
   ].filter(Boolean).length;
-  useEffect(() => setDirty(n), [n, setDirty]);
   const reset = () => {
     setSize(dub.caption_size);
     setBurn(dub.burn);
@@ -100,7 +98,22 @@ export function DubCaptions({ api, dub, band, setBand, boxes, setBoxes, drawing,
     setBoxes(saved);
     setDrawing(false);
   };
-  const save = useDubChange(dub.id, (body: DubEdit) => api.editDub(dub.id, body), () => setDrawing(false));
+  useEffect(() =>
+    draft({
+      n,
+      body: () => ({
+        ...(size !== dub.caption_size ? { caption_size: size } : {}),
+        ...(burn !== dub.burn ? { burn } : {}),
+        ...(sameBand(band, dub.band) ? {} : { band }),
+        ...(lookChanged.length ? { caption_look: Object.fromEntries(lookChanged.map((k) => [k, look[k]])) } : {}),
+        ...(bilingual !== dub.bilingual ? { bilingual } : {}),
+        ...(sameLogo(logo, dub.logo) ? {} : { logo }),
+        ...(sameBoxes(boxes, saved) ? {} : { delogo: boxes.length ? boxes : null }),
+      }),
+      saved: () => setDrawing(false),
+      discard: reset,
+    }),
+  );
   const find = useMutation({
     mutationFn: (what: "subtitles" | "logos") => api.findOnDub(dub.id, what),
     onSuccess: (r, what) => {
@@ -264,25 +277,6 @@ export function DubCaptions({ api, dub, band, setBand, boxes, setBoxes, drawing,
           </>
         )}
       </Section>
-      {!isBusy(dub) && (
-        <SaveBar
-          n={n}
-          pending={save.isPending}
-          error={save.error?.message}
-          onDiscard={reset}
-          onSave={() =>
-            save.mutate({
-              ...(size !== dub.caption_size ? { caption_size: size } : {}),
-              ...(burn !== dub.burn ? { burn } : {}),
-              ...(sameBand(band, dub.band) ? {} : { band }),
-              ...(lookChanged.length ? { caption_look: Object.fromEntries(lookChanged.map((k) => [k, look[k]])) } : {}),
-              ...(bilingual !== dub.bilingual ? { bilingual } : {}),
-              ...(sameLogo(logo, dub.logo) ? {} : { logo }),
-              ...(sameBoxes(boxes, saved) ? {} : { delogo: boxes.length ? boxes : null }),
-            })
-          }
-        />
-      )}
     </div>
   );
 }

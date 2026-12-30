@@ -46,13 +46,20 @@ def whisper_ready() -> bool:
 
 
 def gpu() -> dict:
-    """{"kind": "cuda" | "metal" | None, "name"}: what Whisper can run on."""
+    """{"kind": "cuda" | "metal" | None, "name", "usable", "problem"}: the GPU, and whether Whisper really runs on
+    it (a card that cannot, like a GTX 1050 without float16 or the CUDA 12 libraries, leaves Whisper on the CPU)."""
     if config.IS_APPLE_SILICON:
-        return {"kind": "metal", "name": "Apple Silicon"}
-    device, _ = asr.faster_device()
-    if device == "cuda":
-        return {"kind": "cuda", "name": "NVIDIA CUDA"}
-    return {"kind": None, "name": None}
+        return {"kind": "metal", "name": "Apple Silicon", "usable": True, "problem": None}
+    state = asr.device_state()
+    if state["gpu"]:
+        return {"kind": "cuda", "name": "NVIDIA CUDA", "usable": state["device"] == "cuda", "problem": state["problem"]}
+    return {"kind": None, "name": None, "usable": False, "problem": None}
+
+
+def _runs_on() -> dict:
+    """{"device", "compute_type"}: where the dub's Whisper runs (cpu, cuda or metal) and in which precision."""
+    state = asr.device_state()
+    return {"device": state["device"], "compute_type": state["compute_type"]}
 
 
 def check() -> dict:
@@ -76,10 +83,10 @@ def check() -> dict:
                                                                                          "--version"),
                        "name": js[0]},
         "chrome": {"ok": bool(browser), "path": str(browser) if browser else None},
-        "whisper": {"ok": whisper_ready(), "engine": engine, "model": name},
+        "whisper": {"ok": whisper_ready(), "engine": engine, "model": name, **_runs_on()},
         "separation": {"ok": separate.model_ready(), "model": separate.MODEL_FILE,
                        "size_mb": round(separate.MODEL_BYTES / 1e6)},
-        "gpu": {"ok": bool(g["kind"]), **g},
+        "gpu": {"ok": bool(g["kind"]) and g["usable"], **g},
         "download": fetch,
         "checked_at": time.time(),
     }

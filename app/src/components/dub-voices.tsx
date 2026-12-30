@@ -1,29 +1,33 @@
 import { PlayIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { isBusy } from "@/components/dub-state";
 import { Choice, Row } from "@/components/form";
 import { Notice } from "@/components/page";
-import { SaveBar } from "@/components/save-bar";
 import { Button } from "@/components/ui/button";
-import type { Api, Dub, DubEdit } from "@/lib/api";
-import { useDubChange } from "@/lib/dub";
+import type { Api, Dub } from "@/lib/api";
+import type { DubDraft } from "@/lib/dub";
 import { t } from "@/i18n";
 
 /** Who reads the film: the main voice, then one for each speaker. */
-export function DubVoices({ api, dub, setDirty }: { api: Api; dub: Dub; setDirty: (n: number) => void }) {
+export function DubVoices({ api, dub, draft }: { api: Api; dub: Dub; draft: (d: DubDraft) => void }) {
   const voices = useQuery({ queryKey: ["voices"], queryFn: () => api.voices(), staleTime: 10 * 60_000, retry: 0 });
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [main, setMain] = useState<string | null>(null);
   const changes = Object.entries(picks).filter(([k, v]) => (dub.voices[k] ?? "") !== v);
   const mainChanged = main !== null && main !== (dub.main_voice ?? "");
   const n = changes.length + (mainChanged ? 1 : 0);
-  useEffect(() => setDirty(n), [n, setDirty]);
   const reset = () => {
     setPicks({});
     setMain(null);
   };
-  const save = useDubChange(dub.id, (body: DubEdit) => api.editDub(dub.id, body), reset);
+  useEffect(() =>
+    draft({
+      n,
+      body: () => ({ ...(changes.length ? { voices: Object.fromEntries(changes) } : {}), ...(mainChanged ? { main_voice: main ?? "" } : {}) }),
+      saved: reset,
+      discard: reset,
+    }),
+  );
   const list = voices.data ?? [];
   const name = (id: string) => list.find((v) => v.voice_id === id)?.name ?? dub.voice_names[id] ?? id;
   const options: [string, string][] = [["", t.dub.voiceAuto], ...list.map((v): [string, string] => [v.voice_id, [v.name, v.labels.gender, v.labels.accent].filter(Boolean).join(" · ")])];
@@ -66,15 +70,6 @@ export function DubVoices({ api, dub, setDirty }: { api: Api; dub: Dub; setDirty
           );
         })}
       </div>
-      {!isBusy(dub) && (
-        <SaveBar
-          n={n}
-          pending={save.isPending}
-          error={save.error?.message}
-          onDiscard={reset}
-          onSave={() => save.mutate({ ...(changes.length ? { voices: Object.fromEntries(changes) } : {}), ...(mainChanged ? { main_voice: main ?? "" } : {}) })}
-        />
-      )}
     </div>
   );
 }

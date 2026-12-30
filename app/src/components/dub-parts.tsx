@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import type { Api, Dub, DubPart, PartDraft, PartFormat } from "@/lib/api";
+import type { DubDraft } from "@/lib/dub";
 import { clock, parseClock } from "@/lib/timecode";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -106,7 +107,7 @@ function Num({ value, onChange, label, min, max }: { value: string; onChange: (v
 }
 
 /** The dubbed film cut into parts: evenly, where Claude finds the best moments, or by hand from the player's time. */
-export function DubParts({ api, dub, video, setDirty }: { api: Api; dub: Dub; video: RefObject<HTMLVideoElement | null>; setDirty: (n: number) => void }) {
+export function DubParts({ api, dub, video, draft }: { api: Api; dub: Dub; video: RefObject<HTMLVideoElement | null>; draft: (d: DubDraft) => void }) {
   const [rows, setRows] = useState<Row[] | null>(null); // null: the saved parts, live
   const [every, setEvery] = useState("75");
   const [count, setCount] = useState("6");
@@ -115,7 +116,6 @@ export function DubParts({ api, dub, video, setDirty }: { api: Api; dub: Dub; vi
   const [format, setFormat] = useState<PartFormat>("tall");
   const shown = rows ?? dub.parts.map(toRow);
   const savedById = new Map(dub.parts.map((p) => [p.id, p]));
-  useEffect(() => setDirty(rows ? 1 : 0), [rows, setDirty]);
   const qc = useQueryClient();
   const put = (d: Dub) => qc.setQueryData(["dub", dub.id], d);
   const after = (d: Dub) => {
@@ -123,7 +123,14 @@ export function DubParts({ api, dub, video, setDirty }: { api: Api; dub: Dub; vi
     setRows(null);
   };
   const clean = (list: Row[]): PartDraft[] => list.map(({ id, start, end, format, title }) => ({ ...(id ? { id } : {}), start, end, format, title }));
-  const save = useMutation({ mutationFn: () => api.saveParts(dub.id, clean(shown)), onSuccess: after });
+  useEffect(() =>
+    draft({
+      n: rows ? 1 : 0,
+      save: () => (shown.some(isBad) ? Promise.reject(new Error(t.dub.partsBad)) : api.saveParts(dub.id, clean(shown))),
+      saved: () => setRows(null),
+      discard: () => setRows(null),
+    }),
+  );
   const make = useMutation({
     mutationFn: async () => {
       const d = rows ? await api.saveParts(dub.id, clean(rows)) : dub;
@@ -151,7 +158,7 @@ export function DubParts({ api, dub, video, setDirty }: { api: Api; dub: Dub; vi
     const end = Math.min(start + 75, dub.length ?? start + 75);
     setRows([...shown, toRow({ start, end, format, title: "" }, shown.length)]);
   };
-  const error = save.error || make.error || makeOne.error || split.error || suggest.error;
+  const error = make.error || makeOne.error || split.error || suggest.error;
   if (dub.status !== "done" || dub.stale) return <p className="px-2.5 py-3 text-sm text-ink-3">{t.dub.partsNeedFilm}</p>;
   return (
     <div className="grid gap-4">
@@ -218,17 +225,6 @@ export function DubParts({ api, dub, video, setDirty }: { api: Api; dub: Dub; vi
             {make.isPending ? <CircleNotchIcon className="animate-spin" /> : <ScissorsIcon weight="bold" />}
             {t.dub.renderParts}
           </Button>
-        )}
-        {rows && (
-          <>
-            <Button variant="secondary" onClick={() => save.mutate()} disabled={locked || shown.some(isBad) || save.isPending}>
-              {save.isPending && <CircleNotchIcon className="animate-spin" />}
-              {t.dub.saveParts}
-            </Button>
-            <Button variant="ghost" onClick={() => setRows(null)}>
-              {t.common.discard}
-            </Button>
-          </>
         )}
         <FilterButton onClick={add} disabled={locked}>
           <PlusIcon weight="bold" className="size-4" />

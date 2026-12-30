@@ -66,3 +66,48 @@ def test_no_logo_or_no_motion_gives_no_box():
     boxes, note = findbox.find_static(np.repeat(_panning(n=1), 24, axis=0))
     assert boxes == [] and "barely moves" in note
     assert findbox.find_static(_panning(n=3))[0] == []
+
+
+# ---------- from the real dub on the owner's PC (QA 2026-12-29) ----------
+def test_subtitles_shown_in_only_a_third_of_the_frames_are_still_found():
+    """Frames taken between two subtitles have none: half the frames without one hid them from the median."""
+    frames = _frames(n=24)
+    for k, f in enumerate(frames):
+        if k % 3:
+            f[150:162] = f[100:112]  # no subtitle in two frames of three
+    band = findbox.band(frames)
+    assert band and band["top"] <= 150 / 180 <= band["top"] + band["height"]
+
+
+def test_moments_fall_inside_the_spoken_lines():
+    spans = [(0.0, 2.0), (10.0, 20.0), (30.0, 31.0)]
+    got = findbox.moments(spans)
+    assert len(got) == 24 and all(any(a < t < b for a, b in spans) for t in got)
+    assert sum(10 < t < 20 for t in got) == 8  # several inside a long line, not only its middle
+    many = [(float(k), k + 0.5) for k in range(100)]
+    assert len(findbox.moments(many)) == 24
+
+
+def test_red_letters_on_a_dark_picture_are_found_in_colour():
+    """Red and the dark picture are about the same grey: only the colour shows the letters' edges."""
+    g = _panning(logo=False) // 2 + 0  # a dark picture, grey 0-127
+    rgb = np.repeat(g[..., None], 3, axis=3)
+    red = np.array([200, 0, 30], np.uint8)  # grey ≈ 63: inside the picture's own range
+    for y in (20, 34):
+        rgb[:, y:y + 3, 380:460] = red
+    rgb[:, 20:37, 380:383] = red
+    rgb[:, 20:37, 457:460] = red
+    assert not any(_holds(b, 382, 22, 76, 13) for b in findbox.find_static(findbox.gray(rgb))[0])  # grey misses it
+    boxes, note = findbox.find_static(rgb)
+    assert note is None and boxes and _holds(boxes[0], 382, 22, 76, 13)
+
+
+def test_a_column_of_letters_down_one_side_is_kept_and_one_line_of_text_is_one_box():
+    frames = _panning(logo=False)
+    frames[:, 60:200:10, 462:470] = 255  # letters down the right side: 140 px of 270, 8 px wide
+    frames[:, 15:25, 100:160:4] = 255  # one line of text in two parts...
+    frames[:, 15:25, 172:240:4] = 255  # ...12 px apart
+    boxes, note = findbox.find_static(frames)
+    assert note is None and len(boxes) == 2
+    assert any(_holds(b, 462, 60, 8, 131) for b in boxes)
+    assert any(_holds(b, 100, 15, 137, 10) for b in boxes)

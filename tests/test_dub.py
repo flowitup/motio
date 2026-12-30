@@ -454,3 +454,20 @@ def test_logo_boxes_stay_on_their_film():
     assert dub.view(d)["delogo"] == d["meta"]["delogo"]
     nxt = dub.create("https://example.com/v/2")
     assert "delogo" not in dub.get(nxt)["meta"]
+
+
+def test_find_subtitles_before_the_translation_looks_where_whisper_heard_speech(monkeypatch):
+    """QA 2026-12-29: frames spread evenly over the film mostly fell between two lines, where no subtitle shows."""
+    from motio import findbox
+    did = _dub_with_source()
+    asked = []
+    monkeypatch.setattr(findbox, "subtitles", lambda f, spans: asked.append(spans) or (None, "none"))
+    f = dub.source_path(dub.get(did))
+    f.with_suffix(".transcript.json").write_text(json.dumps({"language": "zh", "segments": [
+        {"start": 1.0, "end": 2.0, "text": "一"}, {"start": 4.0, "end": 5.5, "text": "二"},
+        {"start": 7.0, "end": 9.0, "text": "三"}]}), encoding="utf-8")
+    dub.suggest(did, "subtitles")
+    assert asked[-1] == [(1.0, 2.0), (4.0, 5.5), (7.0, 9.0)]
+    f.with_suffix(".transcript.json").unlink()
+    dub.suggest(did, "subtitles")
+    assert len(asked[-1]) == 24 and all(0 < a < b < 12 for a, b in asked[-1])  # nothing heard yet: spread over 12 s

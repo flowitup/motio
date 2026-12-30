@@ -326,3 +326,23 @@ def test_a_ranking_bilibili_stopped_updating_is_reported(bili):
     bili.answers["/x/web-interface/ranking/v2"] = {"code": 0, "data": {"list": [
         _video("BV1a", pubdate=old), _video("BV1new")]}}  # one fresh video: the list is alive, old ones stay
     assert len(trending.fetch("bilibili:ranking:160")) == 2
+
+
+def test_a_scan_batch_reads_again_what_bilibili_refused_and_counts_what_it_still_refuses(bili, monkeypatch):
+    """QA 2026-12-29: three Bilibili scans at once kept 51 videos instead of 197, without a word."""
+    monkeypatch.setattr(trending, "RETRY_WAITS", (0.0, 0.0))
+    hits = ["BV1a", "BV1b", "BV1c", "BV1d"]
+    _bilibili_tags(bili, hits, {b: _video(b) for b in hits})
+    refusals = {"BV1b": 1, "BV1d": 9}  # BV1b is refused once, BV1d every time
+
+    def view(req):
+        b = req.url.params["bvid"]
+        if refusals.get(b, 0) > 0:
+            refusals[b] -= 1
+            return {"code": -412, "message": "request was banned"}
+        return {"code": 0, "data": _video(b)}
+
+    bili.answers["/x/web-interface/wbi/view"] = view
+    out = trending.search_tag("猫", 0, 50)
+    assert [r["id"] for r in out] == ["bilibili:BV1a", "bilibili:BV1b", "bilibili:BV1c"]  # the search's order
+    assert out.hits == 4 and out.blocked == 1
