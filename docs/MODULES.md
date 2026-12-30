@@ -100,7 +100,7 @@ projects and pipeline; the other video modes, AI films and the masking pages, mi
     quét") the app scans one platform at a time, as a table with a # column, up to 1000 videos in one go (`LIMITS`;
     Bilibili is read 100 at a time, `PAGED`, until its search gives fewer hits than asked: `trending.Batch.hits` counts
     them before `usable` drops reposts and paid videos; the others in one read). One Bilibili scan reads at a time, the
-    others wait (`_bilibili_turn`); videos Bilibili refuses for too many requests (`trending.Blocked`) are read again
+    others wait in the order they were started (`_bilibili_turn`); videos Bilibili refuses for too many requests (`trending.Blocked`) are read again
     one at a time after a pause (`RETRY_WAITS`), and those still refused are counted (`Batch.blocked`) and said in the
     scan's errors (QA 2026-12-29: three at once kept 51 of 197 videos without a word); a Douyin or Bilibili keyword is first put into
     Chinese by `zh.py` unless the scan says `translate: false` (the owner's switch, for English words that Douyin uses

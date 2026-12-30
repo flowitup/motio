@@ -400,4 +400,36 @@ def test_a_waiting_bilibili_scan_can_be_stopped(monkeypatch):
     gate.set()
     assert _wait(first)["status"] == "done"
     time.sleep(1.2)
-    assert not scan._bilibili_turn.locked()
+    assert not scan._bilibili_turn.busy()
+
+
+def test_bilibili_scans_read_in_the_order_they_were_started(monkeypatch):
+    """PC test 2026-12-30: the third scan read before the second."""
+    import threading
+    gate, order = threading.Event(), []
+
+    def read(site, mode, line, limit, offset=0):
+        order.append(line)
+        if line == "猫":
+            gate.wait(5)
+        return []
+
+    def waiting(job):
+        for _ in range(300):
+            if "Waiting for the other Bilibili scan" in (scan.view(job)["message"] or ""):
+                return
+            time.sleep(0.01)
+
+    monkeypatch.setattr(scan, "_read", read)
+    jobs = [scan.start("bilibili", "keyword", "猫", 20, translate=False)["id"]]
+    for _ in range(200):
+        if order:
+            break
+        time.sleep(0.01)
+    for word in ("狗", "鱼", "鸟"):
+        jobs.append(scan.start("bilibili", "keyword", word, 20, translate=False)["id"])
+        waiting(jobs[-1])
+    gate.set()
+    for job in jobs:
+        _wait(job)
+    assert order == ["猫", "狗", "鱼", "鸟"]

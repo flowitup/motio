@@ -61,8 +61,41 @@ _jobs: dict[str, dict] = {}
 _stops: dict[str, threading.Event] = {}
 _lock = threading.Lock()
 # One Bilibili scan reads at a time: three at once got refused for too many requests and each kept far fewer videos
-# without a word (QA 2026-12-29, "猫" 197 alone, 51 beside two others). The others wait their turn.
-_bilibili_turn = threading.Lock()
+# without a word (QA 2026-12-29, "猫" 197 alone, 51 beside two others). The others wait their turn, in the order
+# they were started.
+
+
+class _Turn:
+    """A first-come, first-served turn: `wait()` returns True once it is this caller's turn, False if `stop` is set
+    while it waits (its place is given up); `done()` passes the turn on."""
+
+    def __init__(self) -> None:
+        self._cond = threading.Condition()
+        self._queue: list[object] = []
+
+    def busy(self) -> bool:
+        with self._cond:
+            return bool(self._queue)
+
+    def wait(self, stop: threading.Event) -> bool:
+        me = object()
+        with self._cond:
+            self._queue.append(me)
+            while self._queue[0] is not me:
+                if stop.is_set():
+                    self._queue.remove(me)
+                    self._cond.notify_all()
+                    return False
+                self._cond.wait(timeout=1)
+        return True
+
+    def done(self) -> None:
+        with self._cond:
+            self._queue.pop(0)
+            self._cond.notify_all()
+
+
+_bilibili_turn = _Turn()
 
 
 def options() -> dict:
@@ -259,17 +292,17 @@ def _run(job_id: str, site: str, mode: str, lines: list[str], limit: int, keywor
         errors.append(tr("Not translated: {error}", error=str(e)[:200]))
     _set(job_id, translated=translated, errors=list(errors))
     turn = _bilibili_turn if site == "bilibili" else None
-    if turn and not turn.acquire(blocking=False):
-        _set(job_id, message=tr("Waiting for the other Bilibili scan to finish…"))
-        while not turn.acquire(timeout=1):
-            if stop.is_set():
-                return
+    if turn:
+        if turn.busy():
+            _set(job_id, message=tr("Waiting for the other Bilibili scan to finish…"))
+        if not turn.wait(stop):
+            return
     try:
         _lines_of(job_id, site, mode, lines, limit, offset, by_api, country, days, stop, window, pos, translated,
                   rows, read, words, lang, since, errors, carry_read, more)
     finally:
         if turn:
-            turn.release()
+            turn.done()
     if stop.is_set():
         return
     status = "done" if rows or read or not errors else "failed"
