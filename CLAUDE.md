@@ -24,6 +24,9 @@ head -8 motio/__main__.py                                      # every command: 
 **Proof and merging**
 - No proof, no merge. A pull request says what was run and what was seen: a screenshot for a screen, in English and
   Vietnamese. Say plainly what was not checked.
+- **Someone else reviews.** A pull request with more than 500 lines of code is reviewed by an agent that did not write
+  it and has not read the chat: `.github/REVIEW_PROMPT.md`. It blocks only on a bug it made appear, for 2 rounds at
+  most, then signs in the description. The check "Proof and separate review" stays red without it.
 - Open pull requests without asking (owner, 2026-12-25). An agent may merge docs, tests, wording and changes behind a
   switch that is off, once CI is green, as a merge commit. The owner merges everything else, and he alone does what
   publishes a video, spends money, deletes, deploys or releases.
