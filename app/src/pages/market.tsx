@@ -208,7 +208,8 @@ export default function MarketPage() {
   const wantedIds = topic ? new Set(topic.clip_ids) : null;
   const videos = useStableOrder(
     sorted(list?.videos ?? [], sort).filter((c) => (!wantedIds || wantedIds.has(c.id)) && matches(c, words)),
-    [list?.key, list?.checked_at, sort, topic?.tag, words.join(" ")].join("|"),
+    // the window and country are part of the key: a new window is a new list, ranked afresh (PC QA 2026-12-30)
+    [list?.key, list?.checked_at, country, win, sort, topic?.tag, words.join(" ")].join("|"),
   );
   const narrowed = !!topic || words.length > 0;
 
@@ -217,7 +218,7 @@ export default function MarketPage() {
     const r = await api.marketMore(list.key);
     await qc.invalidateQueries({ queryKey: ["market", country, category] });
     return r;
-  }, `${list?.key}:${list?.checked_at}`);
+  }, `${list?.key}:${list?.checked_at}:${country}:${win}`);
   // a window is the whole list the engine keeps: nothing more to load at its end
   const loads = !!list && !list.reading && !!list.videos.length && !narrowed && !list.windowed;
   const browse = useBrowse(api, videos, { hideSeen, onNearEnd: loads && !endless.end ? endless.run : undefined });
