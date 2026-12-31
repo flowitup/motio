@@ -1,5 +1,5 @@
 """dub.py: the whole film dubbed, edited and cut. Whisper, Claude, ElevenLabs and the separation model are faked; the
-FFmpeg steps run for real when FFmpeg is installed (CI on Ubuntu has none)."""
+FFmpeg steps run for real when FFmpeg is installed (CI on Linux installs it)."""
 import json
 import subprocess
 from pathlib import Path

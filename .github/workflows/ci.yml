@@ -29,7 +29,13 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - run: uv run ruff check motio tests
+      - name: Install FFmpeg (six tests make a real film)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # On Linux a skipped test is a failure, or it would stop running without anyone noticing.
       - run: uv run pytest
+        env:
+          NO_SKIP: ${{ runner.os == 'Linux' && '1' || '' }}
 
   asr:
     name: Listening program (${{ matrix.os }})
