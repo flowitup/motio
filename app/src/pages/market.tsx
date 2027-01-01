@@ -208,8 +208,9 @@ export default function MarketPage() {
   const wantedIds = topic ? new Set(topic.clip_ids) : null;
   const videos = useStableOrder(
     sorted(list?.videos ?? [], sort).filter((c) => (!wantedIds || wantedIds.has(c.id)) && matches(c, words)),
-    // the window and country are part of the key: a new window is a new list, ranked afresh (PC QA 2026-12-30)
-    [list?.key, list?.checked_at, country, win, sort, topic?.tag, words.join(" ")].join("|"),
+    // a new window is a new list, ranked afresh. The window and country come from the data, not from the menus: while
+    // the new list loads, the old one stays on screen, and its order must not be kept for the new one (QA 2027-01-01)
+    [list?.key, list?.checked_at, market.data?.country, market.data?.window, sort, topic?.tag, words.join(" ")].join("|"),
   );
   const narrowed = !!topic || words.length > 0;
 
